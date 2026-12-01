@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore'
 import { useAuth } from '../store/useAuth'
+import { OPEN_ACCESS } from '../lib/supabase'
 import { TODAY } from '../lib/date'
 import { Button, Kbd, cx } from './ui'
 import { CalendarIcon, CheckIcon, GearIcon, InboxIcon, ListIcon, PersonIcon, SearchIcon, TrailerIcon } from './icons'
@@ -124,11 +125,15 @@ export function Shell() {
           <div className="flex items-center justify-between gap-2 px-2.5 py-2 text-xs text-muted">
             <span className="flex min-w-0 items-center gap-2" title={email ?? ''}>
               <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-ink text-[9px] font-semibold text-white">{(email ?? 'A').slice(0, 2).toUpperCase()}</span>
-              <span className="truncate">{email?.split('@')[0] ?? 'Admin'}</span>
+              <span className="truncate">{OPEN_ACCESS ? 'Admin' : email?.split('@')[0] ?? 'Admin'}</span>
             </span>
-            <button type="button" className="shrink-0 text-[11px] text-faint hover:text-brand" onClick={() => void signOut().then(() => navigate('/'))}>
-              Sign out
-            </button>
+            {OPEN_ACCESS ? (
+              <span className="shrink-0 text-[11px] text-faint" title="Sign-in is switched off while the app is being set up">open access</span>
+            ) : (
+              <button type="button" className="shrink-0 text-[11px] text-faint hover:text-brand" onClick={() => void signOut().then(() => navigate('/'))}>
+                Sign out
+              </button>
+            )}
           </div>
           <div className={cx('px-2.5 pb-1 text-[10.5px]', storeError ? 'text-bad-ink' : 'text-faint')} title={storeError ?? ''}>
             {storeError ? 'Save failed · check connection' : lastSync ? `Live · synced ${lastSync.slice(11)}` : ''}
