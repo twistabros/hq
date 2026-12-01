@@ -37,11 +37,11 @@ export function StaffPage() {
   }
 
   const cell = (sid: string, d: string) => {
-    if (events.some((e) => e.date === d && e.runSheet.team.includes(sid))) return 'bg-ink border-ink'
+    if (events.some((e) => e.date === d && e.runSheet.team.includes(sid))) return 'bg-ink border-ink text-white'
     const w = availability.find((a) => a.weekStart === weekStart(d))
     const r = w?.replies[sid]
-    if (!r) return 'bg-surface-3 border-line'
-    return r.days[d] === 'yes' ? 'bg-ok-tint border-[#b9e6c6]' : 'bg-bad-tint border-[#f3b4b4]'
+    if (!r) return 'bg-surface-3 border-line text-faint'
+    return r.days[d] === 'yes' ? 'bg-ok-tint border-[#b9e6c6] text-ok-ink' : 'bg-bad-tint border-[#f3b4b4] text-bad-ink'
   }
 
   const cols = 'grid-cols-[minmax(0,1.6fr)_160px_120px_108px_96px_84px]'
@@ -104,9 +104,11 @@ export function StaffPage() {
                     {s.suburb}
                     <span className="block text-[11px] text-muted">{s.kmToWarehouse} km to warehouse</span>
                   </span>
-                  <span className="inline-flex gap-0.5">
-                    {next7.map((d) => (
-                      <i key={d} className={cx('block h-3.5 w-3 rounded-[3px] border', cell(s.id, d))} title={dayShort(d)} />
+                  <span className="inline-flex gap-[3px]">
+                    {next7.map((d, i) => (
+                      <i key={d} className={cx('flex h-4 w-3.5 items-center justify-center rounded-[3px] border text-[9px] not-italic font-semibold leading-none', cell(s.id, d))} title={dayShort(d)}>
+                        {'MTWTFSS'[i]}
+                      </i>
                     ))}
                   </span>
                   <span className="text-[12.5px]">
