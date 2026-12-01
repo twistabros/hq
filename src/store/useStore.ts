@@ -43,6 +43,14 @@ interface Actions {
   subscribe: () => () => void
   reset: () => void
   setSetting: (key: string, value: unknown) => void
+  createEvent: (e: EventInput) => Promise<string>
+  updateEvent: (id: string, patch: Partial<EventInput>) => Promise<void>
+  deleteEvent: (id: string) => Promise<void>
+  addTrailer: (name: string, otherBrand?: boolean) => void
+  updateTrailer: (id: string, patch: Partial<Trailer>) => void
+  addCar: (name: string, tows: Car['tows']) => void
+  updateCar: (id: string, patch: Partial<Car>) => void
+  addEquipment: (name: string, kind: Equipment['kind'], detail: string) => void
   syncNow: () => Promise<void>
   recalcDriveTimes: (staffId?: string) => Promise<string>
 
@@ -69,6 +77,11 @@ interface Actions {
 }
 
 export type Store = State & Actions
+
+export interface EventInput {
+  title: string; date: string; start: string; end: string; venue: string; address: string; suburb: string; type: Event['type']
+  crowd: number | null; arrival: string; closing: string; neededCrew: number; km: number; mins: number
+}
 
 /* ---------- row ↔ type mapping ---------- */
 
@@ -249,6 +262,93 @@ export const useStore = create<Store>()((set, get) => ({
   setSetting: (key, value) => {
     set((s) => ({ settings: { ...s.settings, [key]: value } }))
     void db.from('settings').upsert({ key, value }).then(fail('settings'))
+  },
+
+  createEvent: async (e) => {
+    const id = crypto.randomUUID()
+    const res = await db.from('events').insert({
+      id, source: 'manual', title: e.title, date: e.date, start_time: e.start, end_time: e.end, venue: e.venue, address: e.address, suburb: e.suburb, type: e.type,
+      crowd: e.crowd, arrival: e.arrival, closing: e.closing, needed_crew: e.neededCrew, km: e.km, mins: e.mins,
+    })
+    fail('add event')(res)
+    await get().load()
+    if (!e.km && e.address) void get().syncNow()
+    return id
+  },
+
+  updateEvent: async (id, p) => {
+    const r: Row = {}
+    if ('title' in p) r.title = p.title
+    if ('date' in p) r.date = p.date
+    if ('start' in p) r.start_time = p.start
+    if ('end' in p) r.end_time = p.end
+    if ('venue' in p) r.venue = p.venue
+    if ('address' in p) r.address = p.address
+    if ('suburb' in p) r.suburb = p.suburb
+    if ('type' in p) r.type = p.type
+    if ('crowd' in p) r.crowd = p.crowd
+    if ('arrival' in p) r.arrival = p.arrival
+    if ('closing' in p) r.closing = p.closing
+    if ('neededCrew' in p) r.needed_crew = p.neededCrew
+    if ('km' in p) r.km = p.km
+    if ('mins' in p) r.mins = p.mins
+    fail('edit event')(await db.from('events').update(r).eq('id', id))
+    await get().load()
+  },
+
+  deleteEvent: async (id) => {
+    set((s) => ({ events: s.events.filter((e) => e.id !== id) }))
+    const ev = get().events.find((e) => e.id === id)
+    // calendar events are hidden (cancelled) rather than deleted, so the sync doesn't bring them back
+    fail('delete event')(ev?.source === 'gcal' ? await db.from('events').update({ cancelled: true }).eq('id', id) : await db.from('events').delete().eq('id', id))
+    await get().load()
+  },
+
+  addTrailer: (name, otherBrand = false) => {
+    const id = crypto.randomUUID()
+    set((s) => ({ trailers: [...s.trailers, { id, name, otherBrand, gasChecked: '', oilChecked: '', oilEventsSince: 0, tyresChecked: '', regoDue: '', gasCompliance: '', status: 'ready' }] }))
+    void db.from('trailers').insert({ id, name, other_brand: otherBrand, sort: get().trailers.length }).then(fail('add trailer'))
+  },
+
+  updateTrailer: (id, patch) => {
+    set((s) => ({ trailers: s.trailers.map((t) => (t.id === id ? { ...t, ...patch } : t)) }))
+    const r: Row = {}
+    if ('name' in patch) r.name = patch.name
+    if ('otherBrand' in patch) r.other_brand = !!patch.otherBrand
+    if ('status' in patch) r.status = patch.status
+    if ('note' in patch) r.note = patch.note ?? null
+    if ('gasChecked' in patch) r.gas_checked = patch.gasChecked || null
+    if ('oilChecked' in patch) r.oil_checked = patch.oilChecked || null
+    if ('tyresChecked' in patch) r.tyres_checked = patch.tyresChecked || null
+    if ('regoDue' in patch) r.rego_due = patch.regoDue || null
+    if ('gasCompliance' in patch) r.gas_compliance = patch.gasCompliance || null
+    void db.from('trailers').update(r).eq('id', id).then(fail('trailer'))
+  },
+
+  addCar: (name, tows) => {
+    const id = crypto.randomUUID()
+    set((s) => ({ cars: [...s.cars, { id, name, tows, regoDue: '', serviceKm: 0, odometer: 0, tyres: 'ok', fuelCard: '' }] }))
+    void db.from('cars').insert({ id, name, tows, sort: get().cars.length }).then(fail('add car'))
+  },
+
+  updateCar: (id, patch) => {
+    set((s) => ({ cars: s.cars.map((c) => (c.id === id ? { ...c, ...patch } : c)) }))
+    const r: Row = {}
+    if ('name' in patch) r.name = patch.name
+    if ('tows' in patch) r.tows = patch.tows
+    if ('regoDue' in patch) r.rego_due = patch.regoDue || null
+    if ('serviceKm' in patch) r.service_km = patch.serviceKm
+    if ('odometer' in patch) r.odometer = patch.odometer
+    if ('tyres' in patch) r.tyres = patch.tyres
+    if ('fuelCard' in patch) r.fuel_card = patch.fuelCard
+    void db.from('cars').update(r).eq('id', id).then(fail('car'))
+  },
+
+  addEquipment: (name, kind, detail) => {
+    const id = crypto.randomUUID()
+    const where = kind === 'generator' ? 'Warehouse · bay A' : 'Warehouse · shelf 2'
+    set((s) => ({ equipment: [...s.equipment, { id, name, kind, detail, where, returned: true, service: 'ok' }] }))
+    void db.from('equipment').insert({ id, name, kind, detail, where_now: where }).then(fail('add equipment'))
   },
 
   syncNow: async () => {

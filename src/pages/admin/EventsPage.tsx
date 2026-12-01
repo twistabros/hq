@@ -4,6 +4,7 @@ import { eventStatus, trailerClashes, trailerLabel, useStore } from '../../store
 import { TODAY, dayLong, fmtDuration, weekStart } from '../../lib/date'
 import { Avatar, Button, Chip, EmptySlot, TrailerPill, cx } from '../../components/ui'
 import { statusMeta } from '../../components/EventPanel'
+import { EventForm } from '../../components/EventForm'
 
 type Filter = 'upcoming' | 'needs' | 'past' | 'all'
 
@@ -13,6 +14,7 @@ export function EventsPage() {
   const trailers = useStore((s) => s.trailers)
   const [filter, setFilter] = useState<Filter>('upcoming')
   const [q, setQ] = useState('')
+  const [adding, setAdding] = useState(false)
 
   const list = useMemo(() => {
     let xs = [...events].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start))
@@ -28,6 +30,7 @@ export function EventsPage() {
 
   return (
     <div className="flex min-h-screen flex-col">
+      {adding && <EventForm onClose={() => setAdding(false)} />}
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 md:px-6">
         <div className="flex flex-wrap items-center gap-4">
           <h1 className="text-[16px] font-semibold tracking-tight">Events</h1>
@@ -48,7 +51,7 @@ export function EventsPage() {
         </div>
         <div className="flex items-center gap-2">
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search events…" className="h-[30px] w-[200px] rounded-md border border-[#dcdcd9] px-2.5 text-[12.5px] outline-none focus:border-ink" />
-          <Button variant="primary" onClick={() => alert('In the real app this opens Google Calendar to add an event. The app reads the calendar; it never writes it.')}>
+          <Button variant="primary" onClick={() => setAdding(true)}>
             + Event
           </Button>
         </div>

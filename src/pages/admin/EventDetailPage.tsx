@@ -6,6 +6,7 @@ import { TODAY, dayFull, dayLong, fmtDuration, stamp, weekStart } from '../../li
 import { Button, Card, CardHeader, Chip, Kbd, Tag, cx } from '../../components/ui'
 import { EventPanel, statusMeta } from '../../components/EventPanel'
 import { AssignPanel } from '../../components/AssignPanel'
+import { EventForm } from '../../components/EventForm'
 
 export function EventDetailPage() {
   const { id } = useParams()
@@ -14,6 +15,7 @@ export function EventDetailPage() {
   const messages = useStore((s) => s.messages)
   const sendRoster = useStore((s) => s.sendRoster)
   const [assign, setAssign] = useState<null | 'staff' | 'trailer' | 'car'>(null)
+  const [editing, setEditing] = useState(false)
 
   const event = events.find((e) => e.id === id)
   if (!event) {
@@ -33,6 +35,7 @@ export function EventDetailPage() {
 
   return (
     <div className="flex min-h-screen flex-col">
+      {editing && <EventForm event={event} onClose={() => setEditing(false)} />}
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 md:px-6">
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[13px] text-muted">
           <Link to={`/?week=${weekStart(event.date)}`} className="hover:text-ink">
@@ -45,7 +48,7 @@ export function EventDetailPage() {
         </nav>
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => window.print()}>Print day sheet</Button>
-          <Button onClick={() => alert('Opens the event in Google Calendar (read-only here).')}>Open in Google Calendar</Button>
+          <Button onClick={() => setEditing(true)}>Edit event</Button>
           <Button variant="primary" disabled={unsent.length === 0} onClick={() => sendRoster(event.id)}>
             Send roster to team {unsent.length > 0 && <span className="opacity-70">· {unsent.length}</span>} <Kbd>⌘↵</Kbd>
           </Button>

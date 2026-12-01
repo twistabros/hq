@@ -26,11 +26,61 @@ export function FleetPage() {
             ))}
           </div>
         </div>
+        <AddFleetItem />
       </header>
       {tab === 'week' && <WeekTab />}
       {tab === 'maintenance' && <MaintenanceTab />}
       {tab === 'equipment' && <EquipmentTab />}
     </div>
+  )
+}
+
+/* ---------- Add trailer / car / equipment ---------- */
+
+function AddFleetItem() {
+  const addTrailer = useStore((s) => s.addTrailer)
+  const addCar = useStore((s) => s.addCar)
+  const addEquipment = useStore((s) => s.addEquipment)
+  const [open, setOpen] = useState(false)
+  const [kind, setKind] = useState<'trailer' | 'car' | 'generator' | 'lights'>('trailer')
+  const [name, setName] = useState('')
+  const [detail, setDetail] = useState('')
+  const [tows, setTows] = useState<'large' | 'small' | 'none'>('large')
+  const [other, setOther] = useState(false)
+  if (!open) return <Button variant="primary" onClick={() => setOpen(true)}>＋ Add</Button>
+  return (
+    <form
+      className="flex flex-wrap items-end gap-2 rounded-lg border border-line bg-surface-2 p-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        const n = name.trim()
+        if (!n) return
+        if (kind === 'trailer') addTrailer(n, other)
+        else if (kind === 'car') addCar(n, tows)
+        else addEquipment(n, kind, detail.trim())
+        setName(''); setDetail(''); setOpen(false)
+      }}
+    >
+      <Field label="What">
+        <select className={inputCls} value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+          <option value="trailer">Trailer</option><option value="car">Car</option><option value="generator">Generator</option><option value="lights">Lights</option>
+        </select>
+      </Field>
+      <Field label="Name"><input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === 'car' ? 'e.g. White ute' : kind === 'trailer' ? 'e.g. Crown 5' : 'e.g. Generator 4'} autoFocus /></Field>
+      {kind === 'car' && (
+        <Field label="Tows">
+          <select className={inputCls} value={tows} onChange={(e) => setTows(e.target.value as typeof tows)}>
+            <option value="large">Any trailer</option><option value="small">Small trailers only</option><option value="none">Can't tow</option>
+          </select>
+        </Field>
+      )}
+      {kind === 'trailer' && (
+        <label className="flex h-8 items-center gap-1.5 text-xs text-muted"><input type="checkbox" checked={other} onChange={(e) => setOther(e.target.checked)} />Other brand</label>
+      )}
+      {(kind === 'generator' || kind === 'lights') && <Field label="Detail"><input className={inputCls} value={detail} onChange={(e) => setDetail(e.target.value)} placeholder="e.g. Honda 2.2 kVA" /></Field>}
+      <Button type="submit" variant="primary">Add</Button>
+      <Button type="button" onClick={() => setOpen(false)}>Cancel</Button>
+    </form>
   )
 }
 

@@ -125,6 +125,17 @@ Deno.serve(async (req) => {
   const state = { last_at: started, status: 'running', added: 0, updated: 0, cancelled: 0, error: null as string | null }
 
   try {
+    const { data: wh0 } = await db.from('settings').select('value').eq('key', 'warehouse').maybeSingle()
+    const warehouseAddr: string = wh0?.value?.address || ''
+    // drive times for events missing them (manual ones too); independent of the calendar
+    if (warehouseAddr && env('GOOGLE_MAPS_KEY')) {
+      const { data: missing } = await db.from('events').select('id, address').eq('km', 0).neq('address', '').eq('cancelled', false).limit(20)
+      for (const m of missing ?? []) {
+        const d = await driveFromWarehouse(warehouseAddr, m.address)
+        if (d) await db.from('events').update(d).eq('id', m.id)
+      }
+    }
+
     const calendarId = env('GOOGLE_CALENDAR_ID')
     if (!calendarId) throw new Error('GOOGLE_CALENDAR_ID not set')
     const token = await googleToken('https://www.googleapis.com/auth/calendar.readonly')
@@ -158,8 +169,6 @@ Deno.serve(async (req) => {
 
     const { data: existing } = await db.from('events').select('id, gcal_id, title, date, start_time, end_time, venue, address, km, cancelled').not('gcal_id', 'is', null)
     const byG = new Map((existing ?? []).map((e: any) => [e.gcal_id, e]))
-    const { data: wh } = await db.from('settings').select('value').eq('key', 'warehouse').maybeSingle()
-    const warehouseAddr: string = wh?.value?.address || ''
 
     for (const it of items) {
       const gid = it.id as string
@@ -213,14 +222,6 @@ Deno.serve(async (req) => {
       }
     }
 
-    // fill in missing drive times for anything we can
-    if (warehouseAddr && env('GOOGLE_MAPS_KEY')) {
-      const { data: missing } = await db.from('events').select('id, address').eq('km', 0).neq('address', '').eq('cancelled', false).limit(20)
-      for (const m of missing ?? []) {
-        const d = await driveFromWarehouse(warehouseAddr, m.address)
-        if (d) await db.from('events').update(d).eq('id', m.id)
-      }
-    }
     state.status = 'ok'
   } catch (err) {
     state.status = 'error'

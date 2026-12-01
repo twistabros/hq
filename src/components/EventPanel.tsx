@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { EventForm } from './EventForm'
 import type { CrewStatus, Event } from '../data/types'
 import { carClashes, carLabel, driveToVenue, eventStatus, findGenerator, isCustom, trailerClashes, trailerLabel, useStore } from '../store/useStore'
-import { TODAY, dayFull, fmtDuration, stamp } from '../lib/date'
+import { NOW, TODAY, dayFull, fmtDuration, stamp, toMin } from '../lib/date'
 import { Avatar, Button, Chip, EmptySlot, Kbd, Tag, cx, inputCls, type Tone } from './ui'
 import { ExternalIcon, PinIcon, XIcon } from './icons'
 
@@ -43,6 +45,7 @@ export function EventPanel({
   const nudgeCrew = useStore((s) => s.nudgeCrew)
   const unassignStaff = useStore((s) => s.unassignStaff)
 
+  const [editing, setEditing] = useState(false)
   const st = eventStatus(event, TODAY)
   const meta = statusMeta[st]
   const trailer = trailers.find((t) => t.id === event.runSheet.trailerId)
@@ -67,6 +70,7 @@ export function EventPanel({
 
   return (
     <aside className={cx('flex h-full w-full flex-col bg-surface', !wide && 'md:w-[420px] md:border-l md:border-line')}>
+      {editing && <EventForm event={event} onClose={() => setEditing(false)} />}
       {!wide && (
         <div className="border-b border-line-2 px-4 pt-4 pb-3">
           <div className="flex items-start justify-between gap-2">
@@ -89,6 +93,7 @@ export function EventPanel({
               Send roster{unsent.length > 0 && <span className="opacity-70">· {unsent.length}</span>}
             </Button>
             <Button onClick={() => onAssign('staff')}>Assign staff</Button>
+            <Button onClick={() => setEditing(true)}>Edit</Button>
             <Link to={`/events/${event.id}`} className="inline-flex h-[30px] items-center gap-1.5 rounded-md border border-[#dcdcd9] px-2.5 text-[12.5px] font-medium text-ink-2 hover:border-[#b8b8b4]">
               Full page <ExternalIcon width={13} height={13} />
             </Link>
@@ -237,6 +242,13 @@ export function EventPanel({
                       <span className="block truncate text-[11px] text-muted">
                         {s.suburb} · {d.km} km via warehouse
                         {(event.date <= TODAY || checked > 0 || photos > 0) && cs === 'confirmed' && ` · check ${checked}/9 · photos ${photos}/2`}
+                        {(() => {
+                          const left = event.leftAt?.[id]
+                          if (!left) return event.date === TODAY && cs === 'confirmed' && event.runSheet.leave && NOW.slice(11) > event.runSheet.leave ? <span className="text-bad-ink"> · no leave check-in yet</span> : null
+                          const t = left.slice(11, 16)
+                          const late = event.runSheet.leave ? toMin(t) - toMin(event.runSheet.leave) : 0
+                          return late > 5 ? <span className="font-semibold text-bad-ink"> · left {t} ({late} min late)</span> : <span className="text-ok-ink"> · left {t}</span>
+                        })()}
                       </span>
                     </span>
                     <span className="flex items-center gap-1.5">

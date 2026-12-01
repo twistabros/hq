@@ -6,6 +6,7 @@ import { Avatar, Button, Dot, EmptySlot, Kbd, cx } from '../../components/ui'
 import { ChevronLeft, ChevronRight } from '../../components/icons'
 import { EventPanel, statusMeta } from '../../components/EventPanel'
 import { AssignPanel } from '../../components/AssignPanel'
+import { EventForm } from '../../components/EventForm'
 import type { Event } from '../../data/types'
 
 const borderByStatus: Record<ReturnType<typeof eventStatus>, string> = {
@@ -26,6 +27,7 @@ export function WeekBoard() {
   const sync = useStore((s) => s.settings.gcal_sync as { status?: string; last_at?: string; error?: string } | undefined)
   const syncing = useStore((s) => s.syncing)
   const syncNow = useStore((s) => s.syncNow)
+  const [adding, setAdding] = useState(false)
   const [panel, setPanel] = useState<{ mode: 'event' } | { mode: 'assign'; tab: 'staff' | 'trailer' | 'car' }>({ mode: 'event' })
 
   const ws = weekStart(params.get('week') ?? TODAY)
@@ -108,6 +110,7 @@ export function WeekBoard() {
 
   return (
     <div className="flex min-h-screen md:h-full md:min-h-0">
+      {adding && <EventForm onClose={() => setAdding(false)} onSaved={(id) => select(id)} />}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 md:px-6">
           <div className="flex flex-wrap items-center gap-3">
@@ -136,6 +139,7 @@ export function WeekBoard() {
             </button>
           </div>
           <div className="flex items-center gap-2">
+            <Button onClick={() => setAdding(true)}>+ Event</Button>
             <Button variant="primary" disabled={counts.unsent === 0} onClick={sendAll}>
               Send rosters {counts.unsent > 0 && <span className="opacity-70">· {counts.unsent}</span>}
             </Button>
