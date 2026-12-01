@@ -5,6 +5,8 @@ import { createClient } from 'jsr:@supabase/supabase-js@2'
 
 const env = (k: string) => Deno.env.get(k) ?? ''
 
+let lastRouteError: string | null = null
+
 /** Google Routes API. */
 async function routeMatrix(key: string, origin: string, dest: string): Promise<{ km: number; mins: number } | null> {
   const r = await fetch('https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix', {
@@ -21,7 +23,8 @@ async function routeMatrix(key: string, origin: string, dest: string): Promise<{
   const j = await r.json().catch(() => null)
   const el = Array.isArray(j) ? j[0] : null
   if (!r.ok || !el || el.condition !== 'ROUTE_EXISTS' || !el.distanceMeters) {
-    console.error('routes api:', r.status, JSON.stringify(j).slice(0, 300))
+    lastRouteError = `routes api ${r.status}: ${JSON.stringify(j).slice(0, 300)}`
+    console.error(lastRouteError)
     return null
   }
   return { km: Math.round(el.distanceMeters / 1000), mins: Math.round(parseFloat(String(el.duration).replace('s', '')) / 60) }
@@ -52,5 +55,5 @@ Deno.serve(async (req) => {
       done++
     }
   }
-  return new Response(JSON.stringify({ updated: done }), { headers: { 'Content-Type': 'application/json' } })
+  return new Response(JSON.stringify({ updated: done, error: done === 0 ? lastRouteError : undefined }), { headers: { 'Content-Type': 'application/json' } })
 })
