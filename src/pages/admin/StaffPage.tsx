@@ -1,0 +1,250 @@
+import { useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useStore } from '../../store/useStore'
+import type { Role, Staff } from '../../data/types'
+import { TODAY, addDays, dayShort, stamp, toMin, weekDays, weekStart } from '../../lib/date'
+import { Avatar, Button, CardHeader, Field, Tag, cx, inputCls } from '../../components/ui'
+import { XIcon } from '../../components/icons'
+
+const roleLabel: Record<Role, string> = { lead: 'Lead', tows: 'Tows', fryer: 'Fryer', register: 'Register' }
+
+export function StaffPage() {
+  const [params, setParams] = useSearchParams()
+  const staff = useStore((s) => s.staff)
+  const events = useStore((s) => s.events)
+  const availability = useStore((s) => s.availability)
+  const requestAvailability = useStore((s) => s.requestAvailability)
+  const updateStaff = useStore((s) => s.updateStaff)
+  const addStaff = useStore((s) => s.addStaff)
+  const [showInactive, setShowInactive] = useState(false)
+  const [editing, setEditing] = useState(false)
+
+  const selectedId = params.get('id')
+  const selected = staff.find((s) => s.id === selectedId) ?? null
+  const select = (id: string | null) => {
+    setParams(id ? { id } : {}, { replace: true })
+    setEditing(false)
+  }
+
+  const next7 = weekDays(weekStart(addDays(TODAY, 7)))
+  const monthStart = TODAY.slice(0, 8) + '01'
+  const list = useMemo(() => staff.filter((s) => showInactive || s.active), [staff, showInactive])
+
+  const stats = (s: Staff) => {
+    const month = events.filter((e) => e.date >= monthStart && e.date <= TODAY && e.runSheet.team.includes(s.id))
+    const hours = month.reduce((n, e) => n + (toMin(e.end) - toMin(e.runSheet.leave ?? e.start)) / 60, 0)
+    return { shifts: month.length, hours: Math.round(hours) }
+  }
+
+  const cell = (sid: string, d: string) => {
+    if (events.some((e) => e.date === d && e.runSheet.team.includes(sid))) return 'bg-ink border-ink'
+    const w = availability.find((a) => a.weekStart === weekStart(d))
+    const r = w?.replies[sid]
+    if (!r) return 'bg-surface-3 border-line'
+    return r.days[d] === 'yes' ? 'bg-ok-tint border-[#b9e6c6]' : 'bg-surface border-dashed border-[#d9d9d5]'
+  }
+
+  const cols = 'grid-cols-[minmax(0,1.6fr)_160px_120px_108px_96px_84px]'
+
+  return (
+    <div className="flex min-h-screen md:h-screen">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 md:px-6">
+          <div className="flex items-center gap-3">
+            <h1 className="text-[16px] font-semibold tracking-tight">Staff</h1>
+            <span className="text-[12.5px] text-muted">
+              {staff.filter((s) => s.active).length} active · {staff.filter((s) => !s.active).length} inactive
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => setShowInactive((v) => !v)}>{showInactive ? 'Hide inactive' : 'Show inactive'}</Button>
+            <Button onClick={() => requestAvailability(weekStart(addDays(TODAY, 7)), staff.filter((s) => s.active).map((s) => s.id))}>Ask everyone for next week</Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                const id = addStaff({ name: 'New staff member', phone: '', suburb: 'Melbourne', kmToWarehouse: 20, minToWarehouse: 25, roles: ['register'], since: TODAY.slice(0, 7), licence: 'Full', usualDays: '', notes: '', active: true, reliability: null, trial: true })
+                select(id)
+                setEditing(true)
+              }}
+            >
+              + Add staff
+            </Button>
+          </div>
+        </header>
+
+        <section className="min-h-0 flex-1 overflow-auto px-4 py-4 md:px-5">
+          <div className="min-w-[860px] overflow-hidden rounded-[10px] border border-line bg-surface">
+            <div className={cx('grid h-9 items-center gap-3.5 bg-surface-2 px-4 text-[11.5px] font-semibold tracking-[.04em] text-muted uppercase', cols)}>
+              <span>Name</span><span>Can do</span><span>Home</span><span>Next week</span><span>This month</span><span>Reliability</span>
+            </div>
+            {list.map((s) => {
+              const st = stats(s)
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => select(s.id === selectedId ? null : s.id)}
+                  className={cx('grid h-14 w-full items-center gap-3.5 border-t border-line-2 px-4 text-left hover:bg-surface-2', cols, s.id === selectedId && 'bg-brand-tint shadow-[inset_3px_0_0_#d40000]', !s.active && 'opacity-60')}
+                >
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <Avatar name={s.name} size={30} />
+                    <span className="min-w-0">
+                      <span className="block truncate text-[13.5px] font-medium">{s.name}</span>
+                      <span className="block truncate text-[11.5px] text-muted">
+                        {s.roles.includes('lead') ? 'Lead · ' : ''}since {s.since.slice(0, 4)}{s.trial ? ' · trial' : ''}{!s.active ? ' · inactive' : ''}
+                      </span>
+                    </span>
+                  </span>
+                  <span className="flex flex-wrap gap-1">
+                    {s.roles.map((r) => (
+                      <Tag key={r}>{roleLabel[r]}</Tag>
+                    ))}
+                  </span>
+                  <span className="text-[12.5px]">
+                    {s.suburb}
+                    <span className="block text-[11px] text-muted">{s.kmToWarehouse} km to warehouse</span>
+                  </span>
+                  <span className="inline-flex gap-0.5">
+                    {next7.map((d) => (
+                      <i key={d} className={cx('block h-3.5 w-3 rounded-[3px] border', cell(s.id, d))} title={dayShort(d)} />
+                    ))}
+                  </span>
+                  <span className="text-[12.5px]">
+                    <b className="font-semibold">{st.shifts}</b> shifts
+                    <span className="block text-[11px] text-muted">{st.hours} h</span>
+                  </span>
+                  <span>
+                    {s.reliability == null ? (
+                      <Tag>new</Tag>
+                    ) : (
+                      <Tag tone={s.reliability >= 95 ? 'ok' : s.reliability >= 85 ? 'warn' : 'bad'}>{s.reliability}%</Tag>
+                    )}
+                  </span>
+                </button>
+              )
+            })}
+            <div className="border-t border-line-2 bg-surface-2 px-4 py-2.5 text-xs text-muted">
+              Reliability = on-time leave check-ins + setup photos sent + reports submitted, last 90 days. Next-week squares: green available, black rostered, dashed not available, grey no reply.
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {selected && (
+        <div className="fixed inset-0 z-40 bg-surface md:static md:z-auto md:w-[360px] md:shrink-0 md:border-l md:border-line">
+          <div className="flex h-full flex-col overflow-auto md:sticky md:top-0 md:h-screen">
+            <div className="flex items-center gap-3 border-b border-line-2 px-4 pt-4 pb-3.5">
+              <Avatar name={selected.name} size={44} />
+              <div className="min-w-0 flex-1">
+                <h2 className="truncate text-[16px] font-semibold">{selected.name}</h2>
+                <p className="truncate text-[12.5px] text-muted">
+                  {[selected.roles.includes('lead') && 'Lead', selected.roles.includes('tows') && 'tows', selected.suburb, `since ${selected.since}`].filter(Boolean).join(' · ')}
+                </p>
+              </div>
+              <Button size="sm" onClick={() => setEditing((v) => !v)}>{editing ? 'Done' : 'Edit'}</Button>
+              <Button variant="ghost" aria-label="Close" onClick={() => select(null)}><XIcon /></Button>
+            </div>
+
+            {editing ? (
+              <EditForm s={selected} onChange={(p) => updateStaff(selected.id, p)} />
+            ) : (
+              <>
+                <div className="flex gap-2 px-4 pt-3.5">
+                  {(() => {
+                    const st = stats(selected)
+                    return (
+                      <>
+                        <Stat v={st.shifts} l="shifts this month" />
+                        <Stat v={`${st.hours} h`} l="hours" />
+                        <Stat v={selected.reliability == null ? '—' : `${selected.reliability}%`} l="reliability" tone={selected.reliability != null && selected.reliability >= 95 ? 'ok' : undefined} />
+                      </>
+                    )
+                  })()}
+                </div>
+                <dl className="grid grid-cols-[100px_minmax(0,1fr)] gap-x-3 gap-y-2 px-4 py-3.5 text-[13px]">
+                  <dt className="text-muted">Phone</dt><dd className="font-medium">{selected.phone || '—'}</dd>
+                  <dt className="text-muted">Home</dt><dd className="font-medium">{selected.suburb} · {selected.kmToWarehouse} km, ~{selected.minToWarehouse} min to warehouse</dd>
+                  <dt className="text-muted">Can do</dt><dd className="font-medium">{selected.roles.map((r) => roleLabel[r]).join(' · ')}</dd>
+                  <dt className="text-muted">Licence</dt><dd className="font-medium">{selected.licence}</dd>
+                  <dt className="text-muted">Usual days</dt><dd className="font-medium">{selected.usualDays || '—'}</dd>
+                  <dt className="text-muted">Notes</dt><dd>{selected.notes || '—'}</dd>
+                </dl>
+                <CardHeader className="border-t">Upcoming</CardHeader>
+                {events.filter((e) => e.date >= TODAY && e.runSheet.team.includes(selected.id)).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6).map((e) => (
+                  <Row key={e.id} t={dayShort(e.date)}>
+                    <Link to={`/events/${e.id}`} className="hover:text-brand">{e.title}</Link> · leave {e.runSheet.leave ?? '—'}
+                    <span className={cx('ml-1.5', e.crewStatus[selected.id] === 'confirmed' ? 'text-[#1f7a3e]' : 'text-[#8a5a00]')}>{e.crewStatus[selected.id] === 'confirmed' ? '✓' : e.crewStatus[selected.id]}</span>
+                  </Row>
+                ))}
+                {events.filter((e) => e.date >= TODAY && e.runSheet.team.includes(selected.id)).length === 0 && <p className="px-4 py-2.5 text-xs text-muted">Nothing rostered.</p>}
+                <CardHeader className="border-t">Recent</CardHeader>
+                {events.filter((e) => e.date < TODAY && e.runSheet.team.includes(selected.id)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map((e) => {
+                  const r = e.reports[selected.id]
+                  return (
+                    <Row key={e.id} t={dayShort(e.date)}>
+                      {e.title} · <span className={r ? 'text-[#1f7a3e]' : 'text-[#8a5a00]'}>{r ? `report ${stamp(r.submittedAt)}` : 'report missing'}</span>
+                    </Row>
+                  )
+                })}
+                <div className="mt-auto flex gap-2 border-t border-line-2 px-4 py-3">
+                  <Button className="flex-1" onClick={() => alert(`Opens a text to ${selected.name}.`)}>Text {selected.name.split(' ')[0]}</Button>
+                  <Link to={`/me/${selected.id}`} className="inline-flex h-[30px] flex-1 items-center justify-center rounded-md border border-[#dcdcd9] px-2.5 text-[12.5px] font-medium text-ink-2 hover:border-[#b8b8b4]">
+                    View as {selected.name.split(' ')[0]}
+                  </Link>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Stat({ v, l, tone }: { v: React.ReactNode; l: string; tone?: 'ok' }) {
+  return (
+    <div className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg border border-line bg-surface-2 px-3 py-2.5">
+      <b className={cx('text-[18px] font-semibold', tone === 'ok' && 'text-[#1f7a3e]')}>{v}</b>
+      <span className="text-[11px] text-muted">{l}</span>
+    </div>
+  )
+}
+
+function Row({ t, children }: { t: string; children: React.ReactNode }) {
+  return (
+    <div className="flex gap-2.5 border-t border-line-2 px-4 py-2 text-[12.5px] first:border-t-0">
+      <time className="w-14 shrink-0 text-[11.5px] text-muted">{t}</time>
+      <span className="min-w-0">{children}</span>
+    </div>
+  )
+}
+
+function EditForm({ s, onChange }: { s: Staff; onChange: (p: Partial<Staff>) => void }) {
+  const toggle = (r: Role) => onChange({ roles: s.roles.includes(r) ? s.roles.filter((x) => x !== r) : [...s.roles, r] })
+  return (
+    <div className="flex flex-col gap-3 px-4 py-3.5">
+      <Field label="Name"><input className={inputCls} value={s.name} onChange={(e) => onChange({ name: e.target.value })} /></Field>
+      <Field label="Phone"><input className={inputCls} value={s.phone} onChange={(e) => onChange({ phone: e.target.value })} /></Field>
+      <div className="grid grid-cols-[1fr_80px_80px] gap-2">
+        <Field label="Home suburb"><input className={inputCls} value={s.suburb} onChange={(e) => onChange({ suburb: e.target.value })} /></Field>
+        <Field label="km"><input type="number" className={inputCls} value={s.kmToWarehouse} onChange={(e) => onChange({ kmToWarehouse: Number(e.target.value) })} /></Field>
+        <Field label="min"><input type="number" className={inputCls} value={s.minToWarehouse} onChange={(e) => onChange({ minToWarehouse: Number(e.target.value) })} /></Field>
+      </div>
+      <div>
+        <p className="mb-1 text-xs text-muted">Can do</p>
+        <div className="flex flex-wrap gap-1.5">
+          {(Object.keys(roleLabel) as Role[]).map((r) => (
+            <button key={r} type="button" onClick={() => toggle(r)} className={cx('rounded-md border px-2.5 py-1 text-xs font-medium', s.roles.includes(r) ? 'border-ink bg-ink text-white' : 'border-[#dcdcd9]')}>
+              {roleLabel[r]}
+            </button>
+          ))}
+        </div>
+      </div>
+      <Field label="Licence"><input className={inputCls} value={s.licence} onChange={(e) => onChange({ licence: e.target.value })} /></Field>
+      <Field label="Usual days"><input className={inputCls} value={s.usualDays} onChange={(e) => onChange({ usualDays: e.target.value })} /></Field>
+      <Field label="Notes"><textarea rows={3} className={cx(inputCls, 'h-auto py-2')} value={s.notes} onChange={(e) => onChange({ notes: e.target.value })} /></Field>
+      <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={s.active} onChange={(e) => onChange({ active: e.target.checked })} />Active</label>
+      <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={!!s.trial} onChange={(e) => onChange({ trial: e.target.checked })} />On trial</label>
+    </div>
+  )
+}

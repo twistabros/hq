@@ -1,0 +1,148 @@
+import { useEffect, useState } from 'react'
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useStore } from '../store/useStore'
+import { TODAY } from '../lib/date'
+import { Button, Kbd, cx } from './ui'
+import { CalendarIcon, CheckIcon, GearIcon, InboxIcon, ListIcon, PersonIcon, SearchIcon, TrailerIcon } from './icons'
+import { CommandBar } from './CommandBar'
+
+const nav = [
+  { to: '/', label: 'Week board', icon: CalendarIcon, end: true },
+  { to: '/events', label: 'Events', icon: ListIcon },
+  { to: '/availability', label: 'Availability', icon: CheckIcon },
+  { to: '/reports', label: 'Reports', icon: InboxIcon, badge: true },
+  { to: '/staff', label: 'Staff', icon: PersonIcon },
+  { to: '/fleet', label: 'Trailers & cars', icon: TrailerIcon },
+]
+
+export function Shell() {
+  const [cmd, setCmd] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const navigate = useNavigate()
+  const events = useStore((s) => s.events)
+  const reset = useStore((s) => s.reset)
+
+  const overdue = events.filter((e) => e.date < TODAY).reduce((n, e) => n + e.runSheet.team.filter((id) => !e.reports[id]).length, 0)
+
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'k') {
+        ev.preventDefault()
+        setCmd((v) => !v)
+      }
+      if (ev.key === 'Escape') setCmd(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  return (
+    <div className="flex min-h-full flex-col md:flex-row">
+      {/* mobile top bar */}
+      <div className="flex items-center justify-between border-b border-line bg-surface px-4 py-2.5 md:hidden">
+        <div className="flex items-center gap-2.5">
+          <img src="/logo.png" alt="" className="size-7 object-contain" />
+          <span className="text-[13px] font-bold">Twista Bros HQ</span>
+        </div>
+        <Button variant="ghost" onClick={() => setMenu((v) => !v)} aria-label="Menu">
+          Menu
+        </Button>
+      </div>
+
+      <aside
+        className={cx(
+          'w-full shrink-0 flex-col gap-1.5 border-r border-line bg-surface p-2.5 pt-3.5 md:flex md:w-[220px] md:sticky md:top-0 md:h-screen',
+          menu ? 'flex' : 'hidden',
+        )}
+      >
+        <div className="hidden items-center gap-2.5 px-2 pt-1 pb-3.5 md:flex">
+          <img src="/logo.png" alt="Twista Bros" className="size-8 object-contain" />
+          <div className="flex flex-col leading-tight">
+            <span className="text-[13px] font-bold tracking-tight">Twista Bros</span>
+            <span className="text-[11px] text-muted">HQ · Melbourne</span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setCmd(true)}
+          className="mb-2 flex h-[30px] w-full items-center justify-between rounded-md border border-[#dcdcd9] bg-surface px-2.5 text-[12.5px] text-muted hover:border-[#b8b8b4]"
+        >
+          <span className="flex items-center gap-2">
+            <SearchIcon width={14} height={14} />
+            Search or do…
+          </span>
+          <Kbd>⌘K</Kbd>
+        </button>
+
+        <nav className="flex flex-col gap-0.5">
+          {nav.map((n) => (
+            <NavLink
+              key={n.to}
+              to={n.to}
+              end={n.end}
+              onClick={() => setMenu(false)}
+              className={({ isActive }) =>
+                cx(
+                  'flex items-center justify-between rounded-md px-2.5 py-[7px] text-[13px] font-medium',
+                  isActive ? 'bg-ink text-white' : 'text-[#444] hover:bg-surface-3 hover:text-ink',
+                )
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <span className="flex items-center gap-2.5">
+                    <n.icon />
+                    {n.label}
+                  </span>
+                  {n.badge && overdue > 0 && (
+                    <span className={cx('rounded-full px-[7px] py-px text-[11px] font-semibold', isActive ? 'bg-white text-ink' : 'bg-brand text-white')}>
+                      {overdue}
+                    </span>
+                  )}
+                </>
+              )}
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="mt-auto flex flex-col gap-0.5">
+          <NavLink
+            to="/automations"
+            onClick={() => setMenu(false)}
+            className={({ isActive }) =>
+              cx('flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-[13px] font-medium', isActive ? 'bg-ink text-white' : 'text-[#444] hover:bg-surface-3 hover:text-ink')
+            }
+          >
+            <GearIcon />
+            Automations
+          </NavLink>
+          <div className="flex items-center justify-between px-2.5 py-2 text-xs text-muted">
+            <span className="flex items-center gap-2">
+              <span className="inline-flex size-6 items-center justify-center rounded-full bg-ink text-[9px] font-semibold text-white">MU</span>
+              Musti · Admin
+            </span>
+            <button
+              type="button"
+              className="text-[11px] text-faint hover:text-brand"
+              onClick={() => {
+                if (confirm('Reset all demo data back to the start?')) {
+                  reset()
+                  navigate('/')
+                }
+              }}
+            >
+              Reset demo
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <main className="min-w-0 flex-1">
+        <Outlet />
+      </main>
+
+      {cmd && <CommandBar onClose={() => setCmd(false)} />}
+    </div>
+  )
+}

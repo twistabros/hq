@@ -1,0 +1,292 @@
+import { Link } from 'react-router-dom'
+import type { CrewStatus, Event } from '../data/types'
+import { carClashes, driveToVenue, eventStatus, potatoSuggestion, trailerClashes, useStore } from '../store/useStore'
+import { TODAY, dayFull, fmtDuration, stamp } from '../lib/date'
+import { Avatar, Button, Chip, EmptySlot, Kbd, Tag, cx, inputCls, type Tone } from './ui'
+import { ExternalIcon, PinIcon, XIcon } from './icons'
+
+export const statusMeta: Record<ReturnType<typeof eventStatus>, { label: string; tone: Tone }> = {
+  unrostered: { label: 'Unrostered', tone: 'bad' },
+  needs: { label: 'Needs staff', tone: 'bad' },
+  declined: { label: 'Someone declined', tone: 'bad' },
+  unconfirmed: { label: 'Awaiting reply', tone: 'warn' },
+  confirmed: { label: 'Confirmed', tone: 'ok' },
+  done: { label: 'Done', tone: 'neutral' },
+}
+
+export const crewMeta: Record<CrewStatus, { label: string; tone: Tone }> = {
+  unsent: { label: 'Not sent', tone: 'neutral' },
+  sent: { label: 'Sent · no reply', tone: 'warn' },
+  confirmed: { label: 'Confirmed', tone: 'ok' },
+  declined: { label: "Can't make it", tone: 'bad' },
+}
+
+export function EventPanel({
+  event,
+  onClose,
+  onAssign,
+  wide,
+}: {
+  event: Event
+  onClose?: () => void
+  onAssign: (tab?: 'staff' | 'trailer' | 'car') => void
+  wide?: boolean
+}) {
+  const staff = useStore((s) => s.staff)
+  const trailers = useStore((s) => s.trailers)
+  const cars = useStore((s) => s.cars)
+  const equipment = useStore((s) => s.equipment)
+  const events = useStore((s) => s.events)
+  const setRunSheet = useStore((s) => s.setRunSheet)
+  const setEventField = useStore((s) => s.setEventField)
+  const sendRoster = useStore((s) => s.sendRoster)
+  const nudgeCrew = useStore((s) => s.nudgeCrew)
+  const unassignStaff = useStore((s) => s.unassignStaff)
+
+  const st = eventStatus(event, TODAY)
+  const meta = statusMeta[st]
+  const trailer = trailers.find((t) => t.id === event.runSheet.trailerId)
+  const car = cars.find((c) => c.id === event.runSheet.carId)
+  const gen = equipment.find((e) => e.id === event.runSheet.generatorId)
+  const tClash = trailerClashes(events, event.date)
+  const cClash = carClashes(events, event.date)
+  const unsent = event.runSheet.team.filter((id) => event.crewStatus[id] === 'unsent')
+  const filled = [
+    event.runSheet.team.length >= event.neededCrew,
+    !!event.runSheet.leave,
+    !!event.runSheet.trailerId,
+    !!event.runSheet.carId,
+    event.runSheet.potato != null,
+    event.runSheet.lights !== null,
+    event.runSheet.generatorId !== null,
+  ].filter(Boolean).length
+
+  const row = 'grid grid-cols-[88px_minmax(0,1fr)] items-center gap-2 border-t border-line-2 py-2 first:border-t-0'
+  const lbl = 'text-[11.5px] font-semibold tracking-[.03em] text-ink-2 uppercase'
+
+  return (
+    <aside className={cx('flex h-full w-full flex-col bg-surface', !wide && 'md:w-[420px] md:border-l md:border-line')}>
+      {!wide && (
+        <div className="border-b border-line-2 px-4 pt-4 pb-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="mb-1.5 flex flex-wrap gap-1.5">
+                <Tag>{event.type}</Tag>
+                <Chip tone={meta.tone}>{meta.label}</Chip>
+              </div>
+              <h2 className="text-[16px] leading-snug font-semibold tracking-tight">{event.title}</h2>
+              <p className="mt-1 text-[12.5px] text-ink-2">
+                {dayFull(event.date)} · {event.start} – {event.end}
+              </p>
+            </div>
+            <Button variant="ghost" onClick={onClose} aria-label="Close">
+              <XIcon />
+            </Button>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button variant="primary" disabled={unsent.length === 0} onClick={() => sendRoster(event.id)}>
+              Send roster{unsent.length > 0 && <span className="opacity-70">· {unsent.length}</span>}
+            </Button>
+            <Button onClick={() => onAssign('staff')}>Assign staff</Button>
+            <Link to={`/events/${event.id}`} className="inline-flex h-[30px] items-center gap-1.5 rounded-md border border-[#dcdcd9] px-2.5 text-[12.5px] font-medium text-ink-2 hover:border-[#b8b8b4]">
+              Full page <ExternalIcon width={13} height={13} />
+            </Link>
+          </div>
+        </div>
+      )}
+
+      <div className="flex-1 overflow-auto">
+        {/* run sheet */}
+        <div className="px-4 pt-3">
+          <p className="flex items-center justify-between pb-1 text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">
+            <span>Run sheet</span>
+            <span className={cx('font-normal tracking-normal normal-case', filled === 7 ? 'text-ok-ink' : 'text-warn-ink')}>{filled} of 7 filled</span>
+          </p>
+          <div>
+            <div className={row}>
+              <span className={lbl}>Team</span>
+              <span className="flex flex-wrap items-center gap-1.5">
+                {event.runSheet.team.map((id) => {
+                  const s = staff.find((x) => x.id === id)
+                  if (!s) return null
+                  const cs = event.crewStatus[id]
+                  return (
+                    <span key={id} className="group inline-flex items-center gap-1.5 rounded-md border border-[#dcdcd9] py-[2px] pr-1.5 pl-[2px] text-xs font-medium">
+                      <Avatar name={s.name} size={22} tone={cs === 'confirmed' ? undefined : cs === 'declined' ? 'declined' : 'unconfirmed'} />
+                      {s.name.split(' ')[0]}
+                      {s.roles.includes('lead') && <span className="text-[10px] text-muted">lead</span>}
+                      <button type="button" aria-label={`Remove ${s.name}`} onClick={() => unassignStaff(event.id, id)} className="ml-0.5 hidden text-faint hover:text-brand group-hover:inline">
+                        ×
+                      </button>
+                    </span>
+                  )
+                })}
+                {Array.from({ length: Math.max(0, event.neededCrew - event.runSheet.team.length) }).map((_, i) => (
+                  <EmptySlot key={i} size={26} onClick={() => onAssign('staff')} />
+                ))}
+                <button type="button" onClick={() => setEventField(event.id, { neededCrew: event.neededCrew + 1 })} className="text-[11px] text-muted hover:text-ink">
+                  + slot
+                </button>
+              </span>
+            </div>
+            <div className={cx(row, 'rounded-md bg-brand-tint px-1 -mx-1')}>
+              <span className={cx(lbl, 'pl-1 text-brand')}>Leave</span>
+              <span className="flex flex-wrap items-center gap-2">
+                <input
+                  type="time"
+                  value={event.runSheet.leave ?? ''}
+                  onChange={(e) => setRunSheet(event.id, { leave: e.target.value || null })}
+                  className={cx(inputCls, 'h-7 w-[118px] border-brand font-semibold')}
+                />
+                <span className="text-[11px] text-bad-ink">
+                  Exit warehouse · {fmtDuration(event.mins)} drive · arrive {event.arrival} · 5 min late = 1 h unpaid
+                </span>
+              </span>
+            </div>
+            <div className={row}>
+              <span className={lbl}>Trailer</span>
+              <span className="flex flex-wrap items-center gap-2">
+                <button type="button" onClick={() => onAssign('trailer')} className={cx('rounded-md border px-2 py-1 text-xs font-medium', trailer ? (tClash.has(trailer.id) ? 'border-brand bg-brand-tint text-bad-ink' : 'border-[#dcdcd9]') : 'border-dashed border-[#b8b8b4] text-muted')}>
+                  {trailer?.name ?? '+ pick a trailer'}
+                  {trailer && tClash.has(trailer.id) && ' · clash'}
+                </button>
+                {trailer && <span className="text-[11px] text-muted">{trailer.status === 'gas-due' ? 'gas check due' : trailer.status === 'service' ? 'in service' : `gas checked ${trailer.gasChecked.slice(5)}`}</span>}
+              </span>
+            </div>
+            <div className={row}>
+              <span className={lbl}>Car</span>
+              <span className="flex flex-wrap items-center gap-2">
+                <button type="button" onClick={() => onAssign('car')} className={cx('rounded-md border px-2 py-1 text-xs font-medium', car ? (cClash.has(car.id) ? 'border-brand bg-brand-tint text-bad-ink' : 'border-[#dcdcd9]') : 'border-dashed border-[#b8b8b4] text-muted')}>
+                  {car?.name ?? '+ pick a car'}
+                  {car && cClash.has(car.id) && ' · clash'}
+                </button>
+              </span>
+            </div>
+            <div className={row}>
+              <span className={cx(lbl, 'text-[#8a5a00]')}>Potato</span>
+              <span className="flex flex-wrap items-center gap-2">
+                <input
+                  type="number"
+                  min={0}
+                  value={event.runSheet.potato ?? ''}
+                  placeholder="boxes"
+                  onChange={(e) => setRunSheet(event.id, { potato: e.target.value === '' ? null : Number(e.target.value) })}
+                  className={cx(inputCls, 'h-7 w-[72px]')}
+                />
+                <span className="text-[11px] text-muted">
+                  boxes{potatoSuggestion(event) != null && ` · suggested ${potatoSuggestion(event)} from ~${event.crowd} people`}
+                </span>
+              </span>
+            </div>
+            <div className={row}>
+              <span className={lbl}>Lights</span>
+              <select value={event.runSheet.lights ?? ''} onChange={(e) => setRunSheet(event.id, { lights: e.target.value === '' ? null : e.target.value })} className={cx(inputCls, 'h-7 w-[150px]')}>
+                <option value="">not set</option>
+                <option value="No">No</option>
+                {equipment.filter((e) => e.kind === 'lights').map((e) => (
+                  <option key={e.id} value={e.name}>{e.name}{e.note ? ` · ${e.note}` : ''}</option>
+                ))}
+              </select>
+            </div>
+            <div className={row}>
+              <span className={lbl}>Generator</span>
+              <span className="flex flex-wrap items-center gap-2">
+                <select value={event.runSheet.generatorId ?? ''} onChange={(e) => setRunSheet(event.id, { generatorId: e.target.value === '' ? null : e.target.value })} className={cx(inputCls, 'h-7 w-[150px]')}>
+                  <option value="">not set</option>
+                  <option value="none">No · power on site</option>
+                  {equipment.filter((e) => e.kind === 'generator').map((e) => (
+                    <option key={e.id} value={e.id}>{e.name} · {e.detail}</option>
+                  ))}
+                </select>
+                {gen && !gen.returned && <span className="text-[11px] text-bad-ink">not back in warehouse · {gen.where}</span>}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* where */}
+        <div className="mt-3 border-t border-line-2 px-4 py-3">
+          <div className="flex items-start gap-2.5">
+            <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-surface-3"><PinIcon width={15} height={15} /></span>
+            <div className="min-w-0 text-[12.5px]">
+              <p className="font-medium">{event.venue}</p>
+              <p className="text-muted">{event.address}</p>
+              <p className="text-muted">{event.km} km from warehouse · ~{fmtDuration(event.mins)} · arrive {event.arrival} · closes {event.closing}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* crew status */}
+        {event.runSheet.team.length > 0 && (
+          <div className="border-t border-line-2 px-4 py-3">
+            <p className="pb-1.5 text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">Team status</p>
+            <div className="flex flex-col gap-1.5">
+              {event.runSheet.team.map((id) => {
+                const s = staff.find((x) => x.id === id)
+                if (!s) return null
+                const cs = event.crewStatus[id]
+                const d = driveToVenue(s, event)
+                const checked = event.checklist[id]?.length ?? 0
+                const photos = event.photos[id] ?? 0
+                return (
+                  <div key={id} className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-2.5 text-xs">
+                    <Avatar name={s.name} size={28} />
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{s.name}</span>
+                      <span className="block truncate text-[11px] text-muted">
+                        {s.suburb} · {d.km} km via warehouse
+                        {(event.date <= TODAY || checked > 0 || photos > 0) && cs === 'confirmed' && ` · check ${checked}/9 · photos ${photos}/2`}
+                      </span>
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <Chip tone={crewMeta[cs].tone}>{crewMeta[cs].label}</Chip>
+                      {cs === 'sent' && (
+                        <Button size="sm" onClick={() => nudgeCrew(event.id, id)}>Nudge</Button>
+                      )}
+                      {cs === 'declined' && (
+                        <Button size="sm" onClick={() => unassignStaff(event.id, id)}>Replace</Button>
+                      )}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+            {event.rosterSentAt && <p className="mt-2 text-[11px] text-muted">Roster first sent {stamp(event.rosterSentAt)}</p>}
+          </div>
+        )}
+
+        {/* notes */}
+        <div className="border-t border-line-2 px-4 py-3">
+          <p className="pb-1.5 text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">Priority notes <span className="font-normal tracking-normal normal-case">· this event only</span></p>
+          <textarea
+            value={event.priorityNotes}
+            onChange={(e) => setEventField(event.id, { priorityNotes: e.target.value })}
+            placeholder="Anything the team must know for this event…"
+            rows={2}
+            className="w-full resize-y rounded-md border border-[#dcdcd9] bg-[#f3fbe3] px-2.5 py-2 text-[13px] leading-relaxed outline-none focus:border-ink"
+          />
+        </div>
+        <div className="border-t border-line-2 px-4 py-3">
+          <p className="flex items-center justify-between pb-1.5 text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">
+            <span>Management notes <span className="font-normal tracking-normal normal-case">· from the organiser</span></span>
+            <button type="button" onClick={() => setEventField(event.id, { mapAttached: !event.mapAttached })} className="font-normal tracking-normal normal-case hover:text-ink">
+              {event.mapAttached ? '🗺 map attached' : '+ attach map'}
+            </button>
+          </p>
+          <textarea
+            value={event.managementNotes}
+            onChange={(e) => setEventField(event.id, { managementNotes: e.target.value })}
+            placeholder="Paste the organiser's email here…"
+            rows={5}
+            className="w-full resize-y rounded-md border border-[#dcdcd9] px-2.5 py-2 text-[13px] leading-relaxed outline-none focus:border-ink"
+          />
+        </div>
+      </div>
+
+      <div className="hidden items-center justify-between border-t border-line-2 bg-surface-2 px-4 py-2 text-[11px] text-muted md:flex">
+        <span>Changes save as you type</span>
+        <span><Kbd>esc</Kbd> close</span>
+      </div>
+    </aside>
+  )
+}

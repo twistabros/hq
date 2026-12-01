@@ -1,0 +1,167 @@
+export type Role = 'lead' | 'tows' | 'fryer' | 'register'
+
+export interface Staff {
+  id: string
+  name: string
+  phone: string
+  suburb: string
+  kmToWarehouse: number
+  minToWarehouse: number
+  roles: Role[]
+  since: string
+  licence: string
+  usualDays: string
+  notes: string
+  active: boolean
+  reliability: number | null
+  trial?: boolean
+}
+
+export type TrailerStatus = 'ready' | 'gas-due' | 'service'
+
+export interface Trailer {
+  id: string
+  name: string
+  otherBrand?: boolean
+  gasChecked: string
+  oilChecked: string
+  oilEventsSince: number
+  tyresChecked: string
+  regoDue: string
+  gasCompliance: string
+  status: TrailerStatus
+  note?: string
+}
+
+export interface Car {
+  id: string
+  name: string
+  tows: 'large' | 'small' | 'none'
+  regoDue: string
+  serviceKm: number
+  odometer: number
+  tyres: 'ok' | 'worn'
+  fuelCard: string
+}
+
+export interface Equipment {
+  id: string
+  name: string
+  kind: 'generator' | 'lights'
+  detail: string
+  where: string
+  returned: boolean
+  fuel?: string
+  service: 'ok' | 'due'
+  note?: string
+}
+
+export type EventType =
+  | 'School'
+  | 'Market'
+  | 'Festival'
+  | 'Council'
+  | 'Corporate'
+  | 'Private'
+  | 'Cultural'
+
+export type CrewStatus = 'unsent' | 'sent' | 'confirmed' | 'declined'
+
+export interface Report {
+  start: string
+  end: string
+  sales: number
+  notes: string
+  submittedAt: string
+}
+
+export interface RunSheet {
+  team: string[]
+  leave: string | null
+  trailerId: string | null
+  carId: string | null
+  potato: number | null
+  lights: string | null
+  generatorId: string | null
+}
+
+export interface Event {
+  id: string
+  title: string
+  date: string
+  start: string
+  end: string
+  venue: string
+  address: string
+  suburb: string
+  km: number
+  mins: number
+  type: EventType
+  crowd: number | null
+  arrival: string
+  closing: string
+  neededCrew: number
+  runSheet: RunSheet
+  priorityNotes: string
+  managementNotes: string
+  mapAttached: boolean
+  crewStatus: Record<string, CrewStatus>
+  rosterSentAt: string | null
+  checklist: Record<string, string[]>
+  photos: Record<string, number>
+  reports: Record<string, Report | undefined>
+  multiDayOf?: string
+}
+
+export type Avail = 'yes' | 'no'
+
+export interface AvailabilityWeek {
+  weekStart: string
+  requestedAt: string | null
+  replies: Record<string, { at: string; days: Record<string, Avail> } | undefined>
+}
+
+export interface Message {
+  id: string
+  at: string
+  to: string
+  kind: 'roster' | 'availability' | 'reminder' | 'nudge' | 'report' | 'other'
+  text: string
+  eventId?: string
+}
+
+export interface MaintenanceLog {
+  id: string
+  at: string
+  what: string
+  target: string
+  by: string
+  cost?: number
+  note?: string
+}
+
+export const CHECKLIST = [
+  'Gas',
+  'Oil',
+  'Batter box',
+  'Flour',
+  'Flag',
+  'Speaker',
+  'Price sign',
+  'Money box',
+  'Eftpos',
+] as const
+
+export const STANDING_RULES = {
+  trailerCheck: 'Trailer check: Gas · Oil · Batter box · Flour · Flag · Speaker · Price sign · Money box · Eftpos',
+  setup: 'Setup: Hot water → send 2 photos / fill checklist. No photos → shift won\'t start.',
+  generator: 'Do not leave generator inside trailers or cars. Must be kept in the warehouse after events.',
+  cardboard: 'Cardboard → warehouse bin, cut in 4 pieces.',
+  rubbish: 'Do not put rubbish inside potato boxes.',
+  late: 'Exit warehouse on time. 5 min late = 1 hour unpaid.',
+}
+
+export const WAREHOUSE = {
+  name: 'Warehouse',
+  suburb: 'Laverton North',
+}

@@ -1,0 +1,65 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter', system-ui, sans-serif;
+
+  --color-ink: #111111;
+  --color-ink-2: #333333;
+  --color-muted: #6b6b6b;
+  --color-faint: #9a9a96;
+  --color-line: #e6e6e3;
+  --color-line-2: #ececea;
+  --color-ground: #f6f6f4;
+  --color-surface: #ffffff;
+  --color-surface-2: #fafaf8;
+  --color-surface-3: #f1f1ee;
+
+  --color-brand: #d40000;
+  --color-brand-dark: #b00000;
+  --color-brand-tint: #fff8f8;
+  --color-yellow: #fef200;
+  --color-gold: #e0a800;
+
+  --color-ok: #1f9d55;
+  --color-ok-ink: #0f5f2a;
+  --color-ok-tint: #dff5e6;
+  --color-warn: #e0a800;
+  --color-warn-ink: #5a3d00;
+  --color-warn-tint: #fff1bf;
+  --color-bad: #d40000;
+  --color-bad-ink: #8a0000;
+  --color-bad-tint: #fde2e2;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  font-size: 13px;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+/* Scrollbars that don't shout */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #d4d4d0 transparent;
+}
