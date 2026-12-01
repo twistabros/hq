@@ -37,7 +37,7 @@ export function StaffPage() {
   }
 
   const cell = (sid: string, d: string) => {
-    if (events.some((e) => e.date === d && e.runSheet.team.includes(sid))) return 'bg-ink border-ink text-white'
+    if (events.some((e) => e.date === d && e.runSheet.team.includes(sid))) return 'bg-[#dbeafe] border-[#93c5fd] text-[#1e40af]'
     const w = availability.find((a) => a.weekStart === weekStart(d))
     const r = w?.replies[sid]
     if (!r) return 'bg-surface-3 border-line text-faint'
@@ -126,7 +126,7 @@ export function StaffPage() {
               )
             })}
             <div className="border-t border-line-2 bg-surface-2 px-4 py-2.5 text-xs text-muted">
-              Reliability = on-time leave check-ins + setup photos sent + reports submitted, last 90 days. Next-week squares: green available, red not available, black rostered, grey no reply.
+              Reliability = on-time leave check-ins + setup photos sent + reports submitted, last 90 days. Next-week squares: green available, red not available, blue rostered, grey no reply.
             </div>
           </div>
         </section>

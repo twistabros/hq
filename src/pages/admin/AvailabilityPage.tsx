@@ -48,7 +48,7 @@ export function AvailabilityPage() {
     y: 'bg-ok-tint border-[#b9e6c6]',
     n: 'bg-bad-tint border-[#f3b4b4]',
     w: 'bg-warn-tint border-[#f1dc8a]',
-    s: 'bg-ink border-ink',
+    s: 'bg-[#dbeafe] border-[#93c5fd]',
     u: 'bg-surface-3 border-line',
   }
 
