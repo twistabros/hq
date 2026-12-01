@@ -1,10 +1,10 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
-import * as seed from '../data/seed'
+import { supabase, SITE } from '../lib/supabase'
 import type {
   AvailabilityWeek,
   Avail,
   Car,
+  CrewStatus,
   Equipment,
   Event,
   MaintenanceLog,
@@ -14,7 +14,13 @@ import type {
   Staff,
   Trailer,
 } from '../data/types'
-import { NOW, fromMin, roundDown5, toMin, weekStart } from '../lib/date'
+import { fromMin, roundDown5, toLocal, toMin, weekStart } from '../lib/date'
+
+/* ------------------------------------------------------------------ */
+/* State: the same shape the pages were built against.                 */
+/* The database is the source of truth; every action writes through    */
+/* and applies the same change locally so the UI never waits.          */
+/* ------------------------------------------------------------------ */
 
 export interface State {
   staff: Staff[]
@@ -25,12 +31,14 @@ export interface State {
   availability: AvailabilityWeek[]
   messages: Message[]
   maintenanceLog: MaintenanceLog[]
-  /** simulated clock, advances a little on each action so logs read naturally */
-  clock: string
+  status: 'idle' | 'loading' | 'ready' | 'error'
+  error: string | null
+  lastSync: string | null
 }
 
 interface Actions {
-  tick: () => string
+  load: () => Promise<void>
+  subscribe: () => () => void
   reset: () => void
 
   assignStaff: (eventId: string, staffId: string) => void
@@ -57,237 +65,382 @@ interface Actions {
 
 export type Store = State & Actions
 
-function initial(): State {
+/* ---------- row ↔ type mapping ---------- */
+
+type Row = Record<string, any>
+
+const t5 = (t: string | null | undefined) => (t ? String(t).slice(0, 5) : null)
+const d10 = (d: string | null | undefined) => (d ? String(d).slice(0, 10) : '')
+const nowIso = () => new Date().toISOString()
+const localNow = () => toLocal(new Date()) as string
+
+function mapStaff(r: Row): Staff {
   return {
-    staff: structuredClone(seed.staff),
-    trailers: structuredClone(seed.trailers),
-    cars: structuredClone(seed.cars),
-    equipment: structuredClone(seed.equipment),
-    events: structuredClone(seed.events),
-    availability: structuredClone(seed.availability),
-    messages: structuredClone(seed.messages),
-    maintenanceLog: structuredClone(seed.maintenanceLog),
-    clock: NOW,
+    id: r.id, name: r.name, phone: r.phone ?? '', suburb: r.suburb ?? '', kmToWarehouse: r.km_to_warehouse ?? 0, minToWarehouse: r.min_to_warehouse ?? 0,
+    roles: r.roles ?? [], since: r.since ?? '', licence: r.licence ?? '', usualDays: r.usual_days ?? '', notes: r.notes ?? '', active: !!r.active,
+    reliability: r.reliability ?? null, trial: !!r.trial, linkToken: r.link_token,
   }
 }
-
-let seq = 1000
-const nid = (p: string) => `${p}${++seq}`
-
-function advance(clock: string, minutes: number): string {
-  const [d, t] = clock.split('T')
-  const m = toMin(t.slice(0, 5)) + minutes
-  if (m >= 1440) return `${d}T23:59`
-  return `${d}T${fromMin(m)}`
+function mapTrailer(r: Row): Trailer {
+  return {
+    id: r.id, name: r.name, otherBrand: !!r.other_brand, gasChecked: d10(r.gas_checked), oilChecked: d10(r.oil_checked), oilEventsSince: r.oil_events_since ?? 0,
+    tyresChecked: d10(r.tyres_checked), regoDue: d10(r.rego_due), gasCompliance: d10(r.gas_compliance), status: r.status, note: r.note ?? undefined,
+  }
 }
+function mapCar(r: Row): Car {
+  return { id: r.id, name: r.name, tows: r.tows, regoDue: d10(r.rego_due), serviceKm: r.service_km ?? 0, odometer: r.odometer ?? 0, tyres: r.tyres, fuelCard: r.fuel_card ?? '' }
+}
+function mapEquipment(r: Row): Equipment {
+  return { id: r.id, name: r.name, kind: r.kind, detail: r.detail ?? '', where: r.where_now ?? '', returned: !!r.returned, fuel: r.fuel ?? undefined, service: r.service, note: r.note ?? undefined }
+}
+function mapEvent(r: Row, crew: Row[]): Event {
+  const mine = crew.filter((c) => c.event_id === r.id).sort((a, b) => a.position - b.position || String(a.created_at).localeCompare(String(b.created_at)))
+  const crewStatus: Record<string, CrewStatus> = {}
+  const checklist: Record<string, string[]> = {}
+  const photos: Record<string, number> = {}
+  const reports: Record<string, Report | undefined> = {}
+  const crewTokens: Record<string, string> = {}
+  const leftAt: Record<string, string> = {}
+  for (const c of mine) {
+    crewStatus[c.staff_id] = c.status
+    checklist[c.staff_id] = c.checklist ?? []
+    photos[c.staff_id] = (c.photo_urls ?? []).length
+    crewTokens[c.staff_id] = c.token
+    if (c.left_at) leftAt[c.staff_id] = toLocal(c.left_at) as string
+    reports[c.staff_id] = c.report_submitted_at
+      ? { start: t5(c.report_start) ?? '', end: t5(c.report_end) ?? '', sales: Number(c.report_sales ?? 0), notes: c.report_notes ?? '', submittedAt: toLocal(c.report_submitted_at) as string }
+      : undefined
+  }
+  return {
+    id: r.id, title: r.title, date: d10(r.date), start: t5(r.start_time) ?? '', end: t5(r.end_time) ?? '', venue: r.venue ?? '', address: r.address ?? '', suburb: r.suburb ?? '',
+    km: r.km ?? 0, mins: r.mins ?? 0, type: r.type, crowd: r.crowd ?? null, arrival: t5(r.arrival) ?? (t5(r.start_time) ?? ''), closing: t5(r.closing) ?? (t5(r.end_time) ?? ''),
+    neededCrew: r.needed_crew ?? 3,
+    runSheet: {
+      team: mine.map((c) => c.staff_id),
+      leave: t5(r.leave_time),
+      trailerId: r.trailer_custom ? CUSTOM + r.trailer_custom : r.trailer_id ?? null,
+      carId: r.car_custom ? CUSTOM + r.car_custom : r.car_id ?? null,
+      potato: r.potato ?? null,
+      lights: r.lights ?? null,
+      generatorId: r.generator ?? null,
+    },
+    priorityNotes: r.priority_notes ?? '', managementNotes: r.management_notes ?? '', mapAttached: !!r.map_url,
+    crewStatus, rosterSentAt: toLocal(r.roster_sent_at), checklist, photos, reports, multiDayOf: r.multi_day_of ?? undefined, crewTokens, leftAt, source: r.source,
+  }
+}
+function mapAvailability(reqs: Row[], rows: Row[]): AvailabilityWeek[] {
+  const weeks = new Map<string, AvailabilityWeek>()
+  for (const q of reqs) weeks.set(d10(q.week_start), { weekStart: d10(q.week_start), requestedAt: toLocal(q.requested_at), replies: {} })
+  for (const a of rows) {
+    const ws = d10(a.week_start)
+    if (!weeks.has(ws)) weeks.set(ws, { weekStart: ws, requestedAt: null, replies: {} })
+    weeks.get(ws)!.replies[a.staff_id] = { at: toLocal(a.replied_at) as string, days: a.days ?? {} }
+  }
+  return [...weeks.values()].sort((a, b) => a.weekStart.localeCompare(b.weekStart))
+}
+function mapMessage(r: Row): Message {
+  return { id: r.id, at: toLocal(r.at) as string, to: r.to_all ? 'all' : r.to_staff ?? '', kind: r.kind, text: r.body, eventId: r.event_id ?? undefined }
+}
+function mapLog(r: Row): MaintenanceLog {
+  return { id: r.id, at: d10(r.at), what: r.what, target: r.target, by: r.by ?? '', cost: r.cost != null ? Number(r.cost) : undefined, note: r.note ?? undefined }
+}
+
+/* ---------- write helpers ---------- */
+
+function fail(where: string) {
+  return (res: { error: { message: string } | null }) => {
+    if (res.error) {
+      console.error(`[hq] ${where}:`, res.error.message)
+      useStore.setState({ error: `${where}: ${res.error.message}` })
+    }
+  }
+}
+const db = supabase
 
 export function leaveTime(arrival: string, mins: number): string {
   return fromMin(roundDown5(toMin(arrival) - mins - 15))
 }
 
-export const useStore = create<Store>()(
-  persist(
-    (set, get) => ({
-      ...initial(),
+const runSheetRow = (patch: Partial<RunSheet>): Row => {
+  const r: Row = {}
+  if ('leave' in patch) r.leave_time = patch.leave ?? null
+  if ('trailerId' in patch) {
+    r.trailer_id = patch.trailerId && !isCustom(patch.trailerId) ? patch.trailerId : null
+    r.trailer_custom = patch.trailerId && isCustom(patch.trailerId) ? patch.trailerId.slice(CUSTOM.length) : null
+  }
+  if ('carId' in patch) {
+    r.car_id = patch.carId && !isCustom(patch.carId) ? patch.carId : null
+    r.car_custom = patch.carId && isCustom(patch.carId) ? patch.carId.slice(CUSTOM.length) : null
+  }
+  if ('potato' in patch) r.potato = patch.potato ?? null
+  if ('lights' in patch) r.lights = patch.lights ?? null
+  if ('generatorId' in patch) r.generator = patch.generatorId ?? null
+  return r
+}
 
-      tick: () => {
-        const next = advance(get().clock, 1 + Math.floor(Math.random() * 3))
-        set({ clock: next })
-        return next
-      },
+let seq = 1
+const localId = (p: string) => `${p}_${Date.now().toString(36)}${(seq++).toString(36)}`
 
-      reset: () => set(initial()),
+/* ---------- the store ---------- */
 
-      assignStaff: (eventId, staffId) =>
-        set((s) => ({
-          events: s.events.map((e) => {
-            if (e.id !== eventId || e.runSheet.team.includes(staffId)) return e
-            const team = [...e.runSheet.team, staffId]
-            return {
-              ...e,
-              runSheet: { ...e.runSheet, team, leave: e.runSheet.leave ?? leaveTime(e.arrival, e.mins) },
-              crewStatus: { ...e.crewStatus, [staffId]: 'unsent' },
-              checklist: { ...e.checklist, [staffId]: [] },
-              photos: { ...e.photos, [staffId]: 0 },
-            }
-          }),
-        })),
+export const useStore = create<Store>()((set, get) => ({
+  staff: [], trailers: [], cars: [], equipment: [], events: [], availability: [], messages: [], maintenanceLog: [],
+  status: 'idle', error: null, lastSync: null,
 
-      unassignStaff: (eventId, staffId) =>
-        set((s) => ({
-          events: s.events.map((e) => {
-            if (e.id !== eventId) return e
-            const { [staffId]: _a, ...crewStatus } = e.crewStatus
-            const { [staffId]: _b, ...checklist } = e.checklist
-            const { [staffId]: _c, ...photos } = e.photos
-            void _a; void _b; void _c
-            return { ...e, runSheet: { ...e.runSheet, team: e.runSheet.team.filter((x) => x !== staffId) }, crewStatus, checklist, photos }
-          }),
-        })),
+  load: async () => {
+    if (get().status === 'idle') set({ status: 'loading' })
+    const [st, tr, ca, eq, ev, cr, ar, av, ms, ml] = await Promise.all([
+      db.from('staff').select('*').order('name'),
+      db.from('trailers').select('*').order('sort'),
+      db.from('cars').select('*').order('sort'),
+      db.from('equipment').select('*').order('name'),
+      db.from('events').select('*').eq('cancelled', false).order('date').order('start_time'),
+      db.from('event_crew').select('*'),
+      db.from('availability_requests').select('*'),
+      db.from('availability').select('*'),
+      db.from('messages').select('*').order('at'),
+      db.from('maintenance_log').select('*').order('at', { ascending: false }),
+    ])
+    const err = [st, tr, ca, eq, ev, cr, ar, av, ms, ml].find((x) => x.error)?.error
+    if (err) {
+      set({ status: 'error', error: err.message })
+      return
+    }
+    const crew = cr.data ?? []
+    set({
+      staff: (st.data ?? []).map(mapStaff),
+      trailers: (tr.data ?? []).map(mapTrailer),
+      cars: (ca.data ?? []).map(mapCar),
+      equipment: (eq.data ?? []).map(mapEquipment),
+      events: (ev.data ?? []).map((r) => mapEvent(r, crew)),
+      availability: mapAvailability(ar.data ?? [], av.data ?? []),
+      messages: (ms.data ?? []).map(mapMessage),
+      maintenanceLog: (ml.data ?? []).map(mapLog),
+      status: 'ready', error: null, lastSync: localNow(),
+    })
+  },
 
-      setRunSheet: (eventId, patch) =>
-        set((s) => ({ events: s.events.map((e) => (e.id === eventId ? { ...e, runSheet: { ...e.runSheet, ...patch } } : e)) })),
+  subscribe: () => {
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const channel = db
+      .channel('hq-changes')
+      .on('postgres_changes', { event: '*', schema: 'public' }, () => {
+        if (timer) clearTimeout(timer)
+        timer = setTimeout(() => void get().load(), 400)
+      })
+      .subscribe()
+    return () => {
+      if (timer) clearTimeout(timer)
+      void db.removeChannel(channel)
+    }
+  },
 
-      setEventField: (eventId, patch) =>
-        set((s) => ({ events: s.events.map((e) => (e.id === eventId ? { ...e, ...patch } : e)) })),
+  reset: () => void get().load(),
 
-      sendRoster: (eventId, staffIds) => {
-        const at = get().tick()
-        set((s) => {
-          const ev = s.events.find((e) => e.id === eventId)
-          if (!ev) return {}
-          const ids = staffIds ?? ev.runSheet.team.filter((id) => ev.crewStatus[id] === 'unsent')
-          if (!ids.length) return {}
-          const crewStatus = { ...ev.crewStatus }
-          for (const id of ids) crewStatus[id] = 'sent'
-          const msgs: Message[] = ids.map((id) => ({
-            id: nid('m'),
-            at,
-            to: id,
-            kind: 'roster',
-            eventId,
-            text: `You're on a shift 🍟 ${ev.title} · LEAVE warehouse ${ev.runSheet.leave ?? '—'} · details + confirm: hq.twistabros.com.au/s/${eventId}-${id}`,
-          }))
-          return {
-            events: s.events.map((e) => (e.id === eventId ? { ...e, crewStatus, rosterSentAt: e.rosterSentAt ?? at } : e)),
-            messages: [...s.messages, ...msgs],
-          }
-        })
-      },
+  assignStaff: (eventId, staffId) => {
+    const ev = get().events.find((e) => e.id === eventId)
+    if (!ev || ev.runSheet.team.includes(staffId)) return
+    const leave = ev.runSheet.leave ?? leaveTime(ev.arrival, ev.mins)
+    set((s) => ({
+      events: s.events.map((e) =>
+        e.id !== eventId ? e : {
+          ...e,
+          runSheet: { ...e.runSheet, team: [...e.runSheet.team, staffId], leave },
+          crewStatus: { ...e.crewStatus, [staffId]: 'unsent' },
+          checklist: { ...e.checklist, [staffId]: [] },
+          photos: { ...e.photos, [staffId]: 0 },
+        }),
+    }))
+    void (async () => {
+      const res = await db.from('event_crew').insert({ event_id: eventId, staff_id: staffId, position: ev.runSheet.team.length }).select('token').single()
+      fail('assign')(res)
+      if (res.data?.token) set((s) => ({ events: s.events.map((e) => (e.id === eventId ? { ...e, crewTokens: { ...e.crewTokens, [staffId]: res.data!.token } } : e)) }))
+      if (!ev.runSheet.leave) fail('leave')(await db.from('events').update({ leave_time: leave }).eq('id', eventId))
+    })()
+  },
 
-      nudgeCrew: (eventId, staffId) => {
-        const at = get().tick()
-        set((s) => {
-          const ev = s.events.find((e) => e.id === eventId)
-          if (!ev) return {}
-          return {
-            messages: [
-              ...s.messages,
-              { id: nid('m'), at, to: staffId, kind: 'nudge', eventId, text: `Reminder: can you confirm ${ev.title}? Tap: hq.twistabros.com.au/s/${eventId}-${staffId}` },
-            ],
-          }
-        })
-      },
+  unassignStaff: (eventId, staffId) => {
+    set((s) => ({
+      events: s.events.map((e) => {
+        if (e.id !== eventId) return e
+        const { [staffId]: _a, ...crewStatus } = e.crewStatus
+        const { [staffId]: _b, ...checklist } = e.checklist
+        const { [staffId]: _c, ...photos } = e.photos
+        void _a; void _b; void _c
+        return { ...e, runSheet: { ...e.runSheet, team: e.runSheet.team.filter((x) => x !== staffId) }, crewStatus, checklist, photos }
+      }),
+    }))
+    void db.from('event_crew').delete().match({ event_id: eventId, staff_id: staffId }).then(fail('unassign'))
+  },
 
-      respondToRoster: (eventId, staffId, answer) =>
-        set((s) => ({
-          events: s.events.map((e) => (e.id === eventId ? { ...e, crewStatus: { ...e.crewStatus, [staffId]: answer } } : e)),
-        })),
+  setRunSheet: (eventId, patch) => {
+    set((s) => ({ events: s.events.map((e) => (e.id === eventId ? { ...e, runSheet: { ...e.runSheet, ...patch } } : e)) }))
+    void db.from('events').update(runSheetRow(patch)).eq('id', eventId).then(fail('run sheet'))
+  },
 
-      tickChecklist: (eventId, staffId, item, on) =>
-        set((s) => ({
-          events: s.events.map((e) => {
-            if (e.id !== eventId) return e
-            const cur = e.checklist[staffId] ?? []
-            const next = on ? Array.from(new Set([...cur, item])) : cur.filter((x) => x !== item)
-            return { ...e, checklist: { ...e.checklist, [staffId]: next } }
-          }),
-        })),
+  setEventField: (eventId, patch) => {
+    set((s) => ({ events: s.events.map((e) => (e.id === eventId ? { ...e, ...patch } : e)) }))
+    const r: Row = {}
+    if ('priorityNotes' in patch) r.priority_notes = patch.priorityNotes
+    if ('managementNotes' in patch) r.management_notes = patch.managementNotes
+    if ('neededCrew' in patch) r.needed_crew = patch.neededCrew
+    if ('mapAttached' in patch) r.map_url = patch.mapAttached ? 'attached://map' : null
+    void db.from('events').update(r).eq('id', eventId).then(fail('event'))
+  },
 
-      addPhoto: (eventId, staffId) =>
-        set((s) => ({
-          events: s.events.map((e) =>
-            e.id === eventId ? { ...e, photos: { ...e.photos, [staffId]: Math.min(2, (e.photos[staffId] ?? 0) + 1) } } : e,
-          ),
-        })),
+  sendRoster: (eventId, staffIds) => {
+    const ev = get().events.find((e) => e.id === eventId)
+    if (!ev) return
+    const ids = staffIds ?? ev.runSheet.team.filter((id) => ev.crewStatus[id] === 'unsent')
+    if (!ids.length) return
+    const at = localNow()
+    const msgs: Message[] = ids.map((id) => ({
+      id: localId('m'), at, to: id, kind: 'roster', eventId,
+      text: `You're on a shift 🍟 ${ev.title} · LEAVE warehouse ${ev.runSheet.leave ?? '—'} · details + confirm: ${SITE}/s/${ev.crewTokens?.[id] ?? '…'}`,
+    }))
+    set((s) => ({
+      events: s.events.map((e) => (e.id === eventId ? { ...e, crewStatus: { ...e.crewStatus, ...Object.fromEntries(ids.map((id) => [id, 'sent' as const])) }, rosterSentAt: e.rosterSentAt ?? at } : e)),
+      messages: [...s.messages, ...msgs],
+    }))
+    void (async () => {
+      fail('send roster')(await db.from('event_crew').update({ status: 'sent' }).eq('event_id', eventId).in('staff_id', ids).eq('status', 'unsent'))
+      if (!ev.rosterSentAt) fail('send roster')(await db.from('events').update({ roster_sent_at: nowIso() }).eq('id', eventId))
+      fail('send roster')(await db.from('messages').insert(msgs.map((m) => ({ to_staff: m.to, kind: m.kind, body: m.text, event_id: eventId, status: 'simulated' }))))
+    })()
+  },
 
-      submitReport: (eventId, staffId, report) => {
-        const at = get().tick()
-        set((s) => ({
-          events: s.events.map((e) => (e.id === eventId ? { ...e, reports: { ...e.reports, [staffId]: { ...report, submittedAt: at } } } : e)),
-        }))
-      },
+  nudgeCrew: (eventId, staffId) => {
+    const ev = get().events.find((e) => e.id === eventId)
+    if (!ev) return
+    const m: Message = { id: localId('m'), at: localNow(), to: staffId, kind: 'nudge', eventId, text: `Reminder: can you confirm ${ev.title}? Tap: ${SITE}/s/${ev.crewTokens?.[staffId] ?? '…'}` }
+    set((s) => ({ messages: [...s.messages, m] }))
+    void db.from('messages').insert({ to_staff: staffId, kind: 'nudge', body: m.text, event_id: eventId, status: 'simulated' }).then(fail('nudge'))
+  },
 
-      chaseReport: (eventId, staffId) => {
-        const at = get().tick()
-        set((s) => {
-          const ev = s.events.find((e) => e.id === eventId)
-          if (!ev) return {}
-          return {
-            messages: [
-              ...s.messages,
-              { id: nid('m'), at, to: staffId, kind: 'nudge', eventId, text: `Still need your report for ${ev.title}. 30 seconds: hq.twistabros.com.au/r/${eventId}-${staffId}` },
-            ],
-          }
-        })
-      },
+  respondToRoster: (eventId, staffId, answer) => {
+    set((s) => ({ events: s.events.map((e) => (e.id === eventId ? { ...e, crewStatus: { ...e.crewStatus, [staffId]: answer } } : e)) }))
+    void db.from('event_crew').update({ status: answer }).match({ event_id: eventId, staff_id: staffId }).then(fail('respond'))
+  },
 
-      requestAvailability: (weekStartDate, staffIds) => {
-        const at = get().tick()
-        set((s) => {
-          const ws = weekStart(weekStartDate)
-          const existing = s.availability.find((a) => a.weekStart === ws)
-          const week: AvailabilityWeek = existing ? { ...existing, requestedAt: at } : { weekStart: ws, requestedAt: at, replies: {} }
-          const msgs: Message[] = staffIds.map((id) => ({
-            id: nid('m'),
-            at,
-            to: id,
-            kind: 'availability',
-            text: `Which days can you work the week of ${ws}? Tap to answer: hq.twistabros.com.au/a/${ws}-${id}`,
-          }))
-          return {
-            availability: existing ? s.availability.map((a) => (a.weekStart === ws ? week : a)) : [...s.availability, week],
-            messages: [...s.messages, ...msgs],
-          }
-        })
-      },
+  tickChecklist: (eventId, staffId, item, on) => {
+    const cur = get().events.find((e) => e.id === eventId)?.checklist[staffId] ?? []
+    const next = on ? Array.from(new Set([...cur, item])) : cur.filter((x) => x !== item)
+    set((s) => ({ events: s.events.map((e) => (e.id === eventId ? { ...e, checklist: { ...e.checklist, [staffId]: next } } : e)) }))
+    void db.from('event_crew').update({ checklist: next }).match({ event_id: eventId, staff_id: staffId }).then(fail('checklist'))
+  },
 
-      setAvailability: (weekStartDate, staffId, days) => {
-        const at = get().tick()
-        set((s) => {
-          const ws = weekStart(weekStartDate)
-          const existing = s.availability.find((a) => a.weekStart === ws)
-          const week: AvailabilityWeek = existing
-            ? { ...existing, replies: { ...existing.replies, [staffId]: { at, days } } }
-            : { weekStart: ws, requestedAt: null, replies: { [staffId]: { at, days } } }
-          return { availability: existing ? s.availability.map((a) => (a.weekStart === ws ? week : a)) : [...s.availability, week] }
-        })
-      },
+  addPhoto: (eventId, staffId) => {
+    const n = Math.min(2, (get().events.find((e) => e.id === eventId)?.photos[staffId] ?? 0) + 1)
+    set((s) => ({ events: s.events.map((e) => (e.id === eventId ? { ...e, photos: { ...e.photos, [staffId]: n } } : e)) }))
+    void db.from('event_crew').update({ photo_urls: Array.from({ length: n }, (_, i) => `attached://photo-${i + 1}`) }).match({ event_id: eventId, staff_id: staffId }).then(fail('photo'))
+  },
 
-      nudgeAvailability: (weekStartDate, staffId) => {
-        const at = get().tick()
-        set((s) => ({
-          messages: [
-            ...s.messages,
-            { id: nid('m'), at, to: staffId, kind: 'nudge', text: `Quick one — which days can you work the week of ${weekStartDate}? hq.twistabros.com.au/a/${weekStartDate}-${staffId}` },
-          ],
-        }))
-      },
+  submitReport: (eventId, staffId, report) => {
+    const at = localNow()
+    set((s) => ({ events: s.events.map((e) => (e.id === eventId ? { ...e, reports: { ...e.reports, [staffId]: { ...report, submittedAt: at } } } : e)) }))
+    void db.from('event_crew').update({ report_start: report.start, report_end: report.end, report_sales: report.sales, report_notes: report.notes, report_submitted_at: nowIso() })
+      .match({ event_id: eventId, staff_id: staffId }).then(fail('report'))
+  },
 
-      logMaintenance: (entry) => {
-        const at = entry.at ?? get().clock.slice(0, 10)
-        set((s) => {
-          const log: MaintenanceLog = { id: nid('l'), at, what: entry.what, target: entry.target, by: entry.by, cost: entry.cost, note: entry.note }
-          let trailers = s.trailers
-          const t = s.trailers.find((x) => x.name === entry.target || x.id === entry.target)
-          if (t) {
-            const patch: Partial<Trailer> = {}
-            if (/gas/i.test(entry.what)) { patch.gasChecked = at; patch.status = t.status === 'gas-due' ? 'ready' : t.status }
-            if (/oil/i.test(entry.what)) { patch.oilChecked = at; patch.oilEventsSince = 0 }
-            if (/tyre|bearing/i.test(entry.what)) { patch.tyresChecked = at; patch.status = t.status === 'service' ? 'ready' : t.status; patch.note = undefined }
-            if (/rego/i.test(entry.what)) { const d = new Date(at); d.setFullYear(d.getFullYear() + 1); patch.regoDue = d.toISOString().slice(0, 10) }
-            trailers = s.trailers.map((x) => (x.id === t.id ? { ...x, ...patch } : x))
-          }
-          return { maintenanceLog: [log, ...s.maintenanceLog], trailers }
-        })
-      },
+  chaseReport: (eventId, staffId) => {
+    const ev = get().events.find((e) => e.id === eventId)
+    if (!ev) return
+    const m: Message = { id: localId('m'), at: localNow(), to: staffId, kind: 'nudge', eventId, text: `Still need your report for ${ev.title}. 30 seconds: ${SITE}/r/${ev.crewTokens?.[staffId] ?? '…'}` }
+    set((s) => ({ messages: [...s.messages, m] }))
+    void db.from('messages').insert({ to_staff: staffId, kind: 'nudge', body: m.text, event_id: eventId, status: 'simulated' }).then(fail('chase'))
+  },
 
-      markEquipmentReturned: (id) =>
-        set((s) => ({ equipment: s.equipment.map((e) => (e.id === id ? { ...e, returned: true, where: e.kind === 'generator' ? 'Warehouse · bay A' : 'Warehouse · shelf 2' } : e)) })),
+  requestAvailability: (weekStartDate, staffIds) => {
+    const ws = weekStart(weekStartDate)
+    const at = localNow()
+    const tokens = Object.fromEntries(get().staff.map((s) => [s.id, s.linkToken ?? '…']))
+    const msgs: Message[] = staffIds.map((id) => ({ id: localId('m'), at, to: id, kind: 'availability', text: `Which days can you work the week of ${ws}? Tap to answer: ${SITE}/a/${ws}/${tokens[id]}` }))
+    set((s) => {
+      const existing = s.availability.find((a) => a.weekStart === ws)
+      const week: AvailabilityWeek = existing ? { ...existing, requestedAt: at } : { weekStart: ws, requestedAt: at, replies: {} }
+      return { availability: existing ? s.availability.map((a) => (a.weekStart === ws ? week : a)) : [...s.availability, week], messages: [...s.messages, ...msgs] }
+    })
+    void (async () => {
+      fail('availability')(await db.from('availability_requests').upsert({ week_start: ws, requested_at: nowIso() }))
+      fail('availability')(await db.from('messages').insert(msgs.map((m) => ({ to_staff: m.to, kind: 'availability', body: m.text, status: 'simulated' }))))
+    })()
+  },
 
-      updateStaff: (id, patch) => set((s) => ({ staff: s.staff.map((x) => (x.id === id ? { ...x, ...patch } : x)) })),
+  setAvailability: (weekStartDate, staffId, days) => {
+    const ws = weekStart(weekStartDate)
+    const at = localNow()
+    set((s) => {
+      const existing = s.availability.find((a) => a.weekStart === ws)
+      const week: AvailabilityWeek = existing ? { ...existing, replies: { ...existing.replies, [staffId]: { at, days } } } : { weekStart: ws, requestedAt: null, replies: { [staffId]: { at, days } } }
+      return { availability: existing ? s.availability.map((a) => (a.weekStart === ws ? week : a)) : [...s.availability, week] }
+    })
+    void db.from('availability').upsert({ week_start: ws, staff_id: staffId, days, replied_at: nowIso() }).then(fail('availability'))
+  },
 
-      addStaff: (st) => {
-        const id = nid('s')
-        set((s) => ({ staff: [...s.staff, { ...st, id }] }))
-        return id
-      },
-    }),
-    { name: 'twista-hq-v1', version: 1 },
-  ),
-)
+  nudgeAvailability: (weekStartDate, staffId) => {
+    const tok = get().staff.find((s) => s.id === staffId)?.linkToken ?? '…'
+    const m: Message = { id: localId('m'), at: localNow(), to: staffId, kind: 'nudge', text: `Quick one — which days can you work the week of ${weekStartDate}? ${SITE}/a/${weekStartDate}/${tok}` }
+    set((s) => ({ messages: [...s.messages, m] }))
+    void db.from('messages').insert({ to_staff: staffId, kind: 'nudge', body: m.text, status: 'simulated' }).then(fail('nudge'))
+  },
 
-/* ---------- selectors / helpers ---------- */
+  logMaintenance: (entry) => {
+    const at = entry.at ?? localNow().slice(0, 10)
+    const log: MaintenanceLog = { id: localId('l'), at, what: entry.what, target: entry.target, by: entry.by, cost: entry.cost, note: entry.note }
+    const t = get().trailers.find((x) => x.name === entry.target || x.id === entry.target)
+    const patch: Partial<Trailer> = {}
+    const row: Row = {}
+    if (t) {
+      if (/gas/i.test(entry.what)) { patch.gasChecked = at; row.gas_checked = at; if (t.status === 'gas-due') { patch.status = 'ready'; row.status = 'ready' } }
+      if (/oil/i.test(entry.what)) { patch.oilChecked = at; patch.oilEventsSince = 0; row.oil_checked = at; row.oil_events_since = 0 }
+      if (/tyre|bearing/i.test(entry.what)) { patch.tyresChecked = at; row.tyres_checked = at; if (t.status === 'service') { patch.status = 'ready'; patch.note = undefined; row.status = 'ready'; row.note = null } }
+      if (/rego/i.test(entry.what)) { const d = new Date(at); d.setFullYear(d.getFullYear() + 1); patch.regoDue = d.toISOString().slice(0, 10); row.rego_due = patch.regoDue }
+    }
+    set((s) => ({ maintenanceLog: [log, ...s.maintenanceLog], trailers: t ? s.trailers.map((x) => (x.id === t.id ? { ...x, ...patch } : x)) : s.trailers }))
+    void (async () => {
+      fail('maintenance')(await db.from('maintenance_log').insert({ at, what: entry.what, target: entry.target, by: entry.by, cost: entry.cost ?? null, note: entry.note ?? null }))
+      if (t && Object.keys(row).length) fail('maintenance')(await db.from('trailers').update(row).eq('id', t.id))
+    })()
+  },
+
+  markEquipmentReturned: (id) => {
+    const e = get().equipment.find((x) => x.id === id)
+    const where = e?.kind === 'generator' ? 'Warehouse · bay A' : 'Warehouse · shelf 2'
+    set((s) => ({ equipment: s.equipment.map((x) => (x.id === id ? { ...x, returned: true, where } : x)) }))
+    void db.from('equipment').update({ returned: true, where_now: where }).eq('id', id).then(fail('equipment'))
+  },
+
+  updateStaff: (id, patch) => {
+    set((s) => ({ staff: s.staff.map((x) => (x.id === id ? { ...x, ...patch } : x)) }))
+    const r: Row = {}
+    if ('name' in patch) r.name = patch.name
+    if ('phone' in patch) r.phone = patch.phone
+    if ('suburb' in patch) r.suburb = patch.suburb
+    if ('kmToWarehouse' in patch) r.km_to_warehouse = patch.kmToWarehouse
+    if ('minToWarehouse' in patch) r.min_to_warehouse = patch.minToWarehouse
+    if ('roles' in patch) r.roles = patch.roles
+    if ('since' in patch) r.since = patch.since
+    if ('licence' in patch) r.licence = patch.licence
+    if ('usualDays' in patch) r.usual_days = patch.usualDays
+    if ('notes' in patch) r.notes = patch.notes
+    if ('active' in patch) r.active = patch.active
+    if ('trial' in patch) r.trial = !!patch.trial
+    if ('reliability' in patch) r.reliability = patch.reliability
+    void db.from('staff').update(r).eq('id', id).then(fail('staff'))
+  },
+
+  addStaff: (st) => {
+    const id = crypto.randomUUID()
+    set((s) => ({ staff: [...s.staff, { ...st, id }] }))
+    void db.from('staff').insert({
+      id, name: st.name, phone: st.phone, suburb: st.suburb, km_to_warehouse: st.kmToWarehouse, min_to_warehouse: st.minToWarehouse, roles: st.roles, since: st.since,
+      licence: st.licence, usual_days: st.usualDays, notes: st.notes, active: st.active, trial: !!st.trial, reliability: st.reliability,
+    }).then(fail('add staff'))
+    return id
+  },
+}))
+
+/* ---------- selectors / helpers (unchanged API) ---------- */
 
 export type EventStatus = 'unrostered' | 'needs' | 'unconfirmed' | 'confirmed' | 'declined' | 'done'
 
@@ -303,23 +456,18 @@ export function eventStatus(e: Event, today: string): EventStatus {
 
 export function trailerClashes(events: Event[], date: string): Set<string> {
   const seen = new Map<string, number>()
-  for (const e of events) if (e.date === date && e.runSheet.trailerId) seen.set(e.runSheet.trailerId, (seen.get(e.runSheet.trailerId) ?? 0) + 1)
+  for (const e of events) if (e.date === date && e.runSheet.trailerId && !isCustom(e.runSheet.trailerId)) seen.set(e.runSheet.trailerId, (seen.get(e.runSheet.trailerId) ?? 0) + 1)
   return new Set([...seen.entries()].filter(([, n]) => n > 1).map(([id]) => id))
 }
 
 export function carClashes(events: Event[], date: string): Set<string> {
   const seen = new Map<string, number>()
-  for (const e of events) if (e.date === date && e.runSheet.carId) seen.set(e.runSheet.carId, (seen.get(e.runSheet.carId) ?? 0) + 1)
+  for (const e of events) if (e.date === date && e.runSheet.carId && !isCustom(e.runSheet.carId)) seen.set(e.runSheet.carId, (seen.get(e.runSheet.carId) ?? 0) + 1)
   return new Set([...seen.entries()].filter(([, n]) => n > 1).map(([id]) => id))
 }
 
 export function initials(name: string): string {
-  return name
-    .split(' ')
-    .map((p) => p[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase()
+  return name.split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase()
 }
 
 export function firstName(name: string): string {
@@ -348,7 +496,6 @@ export function overlaps(a: Event, b: Event): boolean {
 }
 
 export function driveToVenue(st: Staff, e: Event): { km: number; mins: number } {
-  // staff → warehouse → venue (everyone leaves from the warehouse)
   return { km: st.kmToWarehouse + e.km, mins: st.minToWarehouse + e.mins }
 }
 

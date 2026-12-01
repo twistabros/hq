@@ -190,7 +190,7 @@ export function StaffPage() {
                 })}
                 <div className="mt-auto flex gap-2 border-t border-line-2 px-4 py-3">
                   <Button className="flex-1" onClick={() => alert(`Opens a text to ${selected.name}.`)}>Text {selected.name.split(' ')[0]}</Button>
-                  <Link to={`/me/${selected.id}`} className="inline-flex h-[30px] flex-1 items-center justify-center rounded-md border border-[#dcdcd9] px-2.5 text-[12.5px] font-medium text-ink-2 hover:border-[#b8b8b4]">
+                  <Link to={`/me/${selected.linkToken ?? ''}`} className="inline-flex h-[30px] flex-1 items-center justify-center rounded-md border border-[#dcdcd9] px-2.5 text-[12.5px] font-medium text-ink-2 hover:border-[#b8b8b4]">
                     View as {selected.name.split(' ')[0]}
                   </Link>
                 </div>

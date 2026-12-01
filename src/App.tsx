@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Shell } from './components/Shell'
+import { AuthGate } from './components/AuthGate'
 import { WeekBoard } from './pages/admin/WeekBoard'
 import { EventsPage } from './pages/admin/EventsPage'
 import { EventDetailPage } from './pages/admin/EventDetailPage'
@@ -17,7 +18,20 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route element={<Shell />}>
+        {/* staff-facing, phone-first, no login: the token in the link is the key */}
+        <Route path="s/:token" element={<ShiftPage />} />
+        <Route path="r/:token" element={<ReportSubmitPage />} />
+        <Route path="me/:staffToken" element={<MyShiftsPage />} />
+        <Route path="a/:weekStart/:staffToken" element={<AvailabilityReplyPage />} />
+
+        {/* admin */}
+        <Route
+          element={
+            <AuthGate>
+              <Shell />
+            </AuthGate>
+          }
+        >
           <Route index element={<WeekBoard />} />
           <Route path="events" element={<EventsPage />} />
           <Route path="events/:id" element={<EventDetailPage />} />
@@ -28,11 +42,6 @@ export default function App() {
           <Route path="fleet/:tab" element={<FleetPage />} />
           <Route path="automations" element={<AutomationsPage />} />
         </Route>
-        {/* staff-facing, phone-first, no login: the link is the key */}
-        <Route path="s/:eventId/:staffId" element={<ShiftPage />} />
-        <Route path="me/:staffId" element={<MyShiftsPage />} />
-        <Route path="a/:weekStart/:staffId" element={<AvailabilityReplyPage />} />
-        <Route path="r/:eventId/:staffId" element={<ReportSubmitPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

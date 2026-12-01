@@ -1,6 +1,21 @@
-/** Demo clock. The seed data is built around this date. */
-export const TODAY = '2026-12-08'
-export const NOW = '2026-12-08T10:15:00'
+export const TZ = 'Australia/Melbourne'
+
+/** A timestamp (ISO, any zone) as 'YYYY-MM-DDTHH:MM' in Melbourne time. */
+export function toLocal(ts: string | Date | null | undefined): string | null {
+  if (!ts) return null
+  const d = typeof ts === 'string' ? new Date(ts) : ts
+  if (Number.isNaN(d.getTime())) return null
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+      .formatToParts(d)
+      .map((x) => [x.type, x.value]),
+  )
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour === '24' ? '00' : parts.hour}:${parts.minute}`
+}
+
+/** Today's date and the current time in Melbourne, fixed at page load. */
+export const NOW = toLocal(new Date()) as string
+export const TODAY = NOW.slice(0, 10)
 
 export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 export const DAY_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']

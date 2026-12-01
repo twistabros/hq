@@ -179,7 +179,7 @@ export function ReportsPage() {
                             {!r && (
                               <>
                                 <Button size="sm" onClick={() => chaseReport(e.id, sid)}>Chase</Button>
-                                <Link to={`/r/${e.id}/${sid}`} className="inline-flex h-7 items-center rounded-md border border-[#dcdcd9] px-2 text-xs font-medium text-ink-2 hover:border-[#b8b8b4]" title="Open the staff form">
+                                <Link to={`/r/${e.crewTokens?.[sid] ?? ''}`} className="inline-flex h-7 items-center rounded-md border border-[#dcdcd9] px-2 text-xs font-medium text-ink-2 hover:border-[#b8b8b4]" title="Open the staff form">
                                   Form
                                 </Link>
                               </>

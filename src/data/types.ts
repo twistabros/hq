@@ -15,6 +15,8 @@ export interface Staff {
   active: boolean
   reliability: number | null
   trial?: boolean
+  /** opens /me and /a links · from the database */
+  linkToken?: string
 }
 
 export type TrailerStatus = 'ready' | 'gas-due' | 'service'
@@ -111,6 +113,10 @@ export interface Event {
   photos: Record<string, number>
   reports: Record<string, Report | undefined>
   multiDayOf?: string
+  /** per staff: the token that opens their /s and /r links · from the database */
+  crewTokens?: Record<string, string>
+  leftAt?: Record<string, string>
+  source?: 'manual' | 'gcal' | 'demo'
 }
 
 export type Avail = 'yes' | 'no'

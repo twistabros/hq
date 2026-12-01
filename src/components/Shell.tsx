@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore'
+import { useAuth } from '../store/useAuth'
 import { TODAY } from '../lib/date'
 import { Button, Kbd, cx } from './ui'
 import { CalendarIcon, CheckIcon, GearIcon, InboxIcon, ListIcon, PersonIcon, SearchIcon, TrailerIcon } from './icons'
@@ -20,7 +21,10 @@ export function Shell() {
   const [menu, setMenu] = useState(false)
   const navigate = useNavigate()
   const events = useStore((s) => s.events)
-  const reset = useStore((s) => s.reset)
+  const lastSync = useStore((s) => s.lastSync)
+  const storeError = useStore((s) => s.error)
+  const email = useAuth((s) => s.email)
+  const signOut = useAuth((s) => s.signOut)
 
   const overdue = events.filter((e) => e.date < TODAY).reduce((n, e) => n + e.runSheet.team.filter((id) => !e.reports[id]).length, 0)
 
@@ -117,23 +121,17 @@ export function Shell() {
             <GearIcon />
             Automations
           </NavLink>
-          <div className="flex items-center justify-between px-2.5 py-2 text-xs text-muted">
-            <span className="flex items-center gap-2">
-              <span className="inline-flex size-6 items-center justify-center rounded-full bg-ink text-[9px] font-semibold text-white">MU</span>
-              Musti · Admin
+          <div className="flex items-center justify-between gap-2 px-2.5 py-2 text-xs text-muted">
+            <span className="flex min-w-0 items-center gap-2" title={email ?? ''}>
+              <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-ink text-[9px] font-semibold text-white">{(email ?? 'A').slice(0, 2).toUpperCase()}</span>
+              <span className="truncate">{email?.split('@')[0] ?? 'Admin'}</span>
             </span>
-            <button
-              type="button"
-              className="text-[11px] text-faint hover:text-brand"
-              onClick={() => {
-                if (confirm('Reset all demo data back to the start?')) {
-                  reset()
-                  navigate('/')
-                }
-              }}
-            >
-              Reset demo
+            <button type="button" className="shrink-0 text-[11px] text-faint hover:text-brand" onClick={() => void signOut().then(() => navigate('/'))}>
+              Sign out
             </button>
+          </div>
+          <div className={cx('px-2.5 pb-1 text-[10.5px]', storeError ? 'text-bad-ink' : 'text-faint')} title={storeError ?? ''}>
+            {storeError ? 'Save failed · check connection' : lastSync ? `Live · synced ${lastSync.slice(11)}` : ''}
           </div>
         </div>
       </aside>
