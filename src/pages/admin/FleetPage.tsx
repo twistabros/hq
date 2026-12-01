@@ -425,8 +425,8 @@ function EquipmentTab() {
                       {dayShort(e.date)} · {e.title} · {trailerLabel(trailers, e.runSheet.trailerId) ?? 'no trailer'} · leave {e.runSheet.leave ?? '—'}
                     </p>
                     <p className="text-[12.5px] leading-7 text-ink-2">
-                      Potato {e.runSheet.potato ?? '?'} boxes · Generator: {e.runSheet.generatorId ?? 'TBC'}
-                      {gen && !gen.returned && <span className="font-semibold text-bad-ink"> (still in {gen.where})</span>} · Lights: {e.runSheet.lights ?? 'TBC'} · Gas:{' '}
+                      Potato {e.runSheet.potato ?? '?'} boxes{e.runSheet.generatorId && ` · Generator: ${e.runSheet.generatorId}`}
+                      {gen && !gen.returned && <span className="font-semibold text-bad-ink"> (still in {gen.where})</span>}{e.runSheet.lights && ` · Lights: ${e.runSheet.lights}`} · Gas:{' '}
                       {trailers.find((t) => t.id === e.runSheet.trailerId)?.status === 'gas-due' ? <span className="font-semibold text-bad-ink">swap first</span> : 'OK'} · Eftpos · Money box · Flag, speaker, price sign
                     </p>
                   </div>
