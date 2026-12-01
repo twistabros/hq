@@ -46,7 +46,7 @@ export function AvailabilityPage() {
   }
   const cellCls: Record<string, string> = {
     y: 'bg-ok-tint border-[#b9e6c6]',
-    n: 'bg-surface border-dashed border-[#d9d9d5]',
+    n: 'bg-bad-tint border-[#f3b4b4]',
     w: 'bg-warn-tint border-[#f1dc8a]',
     s: 'bg-ink border-ink',
     u: 'bg-surface-3 border-line',

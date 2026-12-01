@@ -41,7 +41,7 @@ export function StaffPage() {
     const w = availability.find((a) => a.weekStart === weekStart(d))
     const r = w?.replies[sid]
     if (!r) return 'bg-surface-3 border-line'
-    return r.days[d] === 'yes' ? 'bg-ok-tint border-[#b9e6c6]' : 'bg-surface border-dashed border-[#d9d9d5]'
+    return r.days[d] === 'yes' ? 'bg-ok-tint border-[#b9e6c6]' : 'bg-bad-tint border-[#f3b4b4]'
   }
 
   const cols = 'grid-cols-[minmax(0,1.6fr)_160px_120px_108px_96px_84px]'
@@ -124,7 +124,7 @@ export function StaffPage() {
               )
             })}
             <div className="border-t border-line-2 bg-surface-2 px-4 py-2.5 text-xs text-muted">
-              Reliability = on-time leave check-ins + setup photos sent + reports submitted, last 90 days. Next-week squares: green available, black rostered, dashed not available, grey no reply.
+              Reliability = on-time leave check-ins + setup photos sent + reports submitted, last 90 days. Next-week squares: green available, red not available, black rostered, grey no reply.
             </div>
           </div>
         </section>
