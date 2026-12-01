@@ -103,7 +103,7 @@ export function AutomationsPage() {
                 <Button size="sm" onClick={() => void recalc().then(setRecalcMsg)}>Recalculate staff drive times</Button>
                 {recalcMsg && <span className="text-xs text-muted">{recalcMsg}</span>}
               </div>
-              <p className="text-[11.5px] text-muted">Needs the GOOGLE_MAPS_KEY secret. New calendar events get their distance and drive time automatically once the address above is set.</p>
+              <p className="text-[11.5px] text-muted">Needs the GOOGLE_MAPS_KEY secret (an API key with the Routes API enabled). New calendar events get their distance and drive time automatically once the address above is set.</p>
             </div>
           </Card>
           <Card>

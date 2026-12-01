@@ -1,9 +1,31 @@
-// Staff → warehouse drive times via Google Distance Matrix.
+// Staff → warehouse drive times via the Google Routes API.
 // Called by the app when a staff member's suburb changes, or for everyone with "Recalculate".
 // Needs GOOGLE_MAPS_KEY and settings.warehouse.address.
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 
 const env = (k: string) => Deno.env.get(k) ?? ''
+
+/** Google Routes API. */
+async function routeMatrix(key: string, origin: string, dest: string): Promise<{ km: number; mins: number } | null> {
+  const r = await fetch('https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': 'originIndex,destinationIndex,duration,distanceMeters,status,condition' },
+    body: JSON.stringify({
+      origins: [{ waypoint: { address: origin } }],
+      destinations: [{ waypoint: { address: dest } }],
+      travelMode: 'DRIVE',
+      routingPreference: 'TRAFFIC_UNAWARE',
+      regionCode: 'AU',
+    }),
+  })
+  const j = await r.json().catch(() => null)
+  const el = Array.isArray(j) ? j[0] : null
+  if (!r.ok || !el || el.condition !== 'ROUTE_EXISTS' || !el.distanceMeters) {
+    console.error('routes api:', r.status, JSON.stringify(j).slice(0, 300))
+    return null
+  }
+  return { km: Math.round(el.distanceMeters / 1000), mins: Math.round(parseFloat(String(el.duration).replace('s', '')) / 60) }
+}
 
 Deno.serve(async (req) => {
   const auth = req.headers.get('authorization') ?? ''
@@ -24,14 +46,9 @@ Deno.serve(async (req) => {
   let done = 0
   for (const s of staff ?? []) {
     if (!s.suburb) continue
-    const u = new URL('https://maps.googleapis.com/maps/api/distancematrix/json')
-    u.searchParams.set('origins', `${s.suburb} VIC, Australia`)
-    u.searchParams.set('destinations', origin)
-    u.searchParams.set('key', key)
-    const j = await fetch(u).then((r) => r.json())
-    const el = j?.rows?.[0]?.elements?.[0]
-    if (el?.status === 'OK') {
-      await db.from('staff').update({ km_to_warehouse: Math.round(el.distance.value / 1000), min_to_warehouse: Math.round(el.duration.value / 60) }).eq('id', s.id)
+    const d = await routeMatrix(key, `${s.suburb} VIC, Australia`, origin)
+    if (d) {
+      await db.from('staff').update({ km_to_warehouse: d.km, min_to_warehouse: d.mins }).eq('id', s.id)
       done++
     }
   }

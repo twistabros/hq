@@ -5,7 +5,7 @@
 //   GOOGLE_SA_EMAIL        service account email
 //   GOOGLE_SA_PRIVATE_KEY  the "private_key" field of the service account JSON (keep the \n's)
 //   GOOGLE_CALENDAR_ID     calendar to read, e.g. hello@twistabros.com.au or a shared calendar id
-//   GOOGLE_MAPS_KEY        (optional) Distance Matrix API key for km / drive time
+//   GOOGLE_MAPS_KEY        (optional) API key with the Routes API enabled, for km / drive time
 //   SYNC_SECRET            shared secret the scheduler sends in x-sync-secret
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 
@@ -82,15 +82,29 @@ function stripHtml(s: string): string {
 async function driveFromWarehouse(origin: string, dest: string): Promise<{ km: number; mins: number } | null> {
   const key = env('GOOGLE_MAPS_KEY')
   if (!key || !origin || !dest) return null
-  const u = new URL('https://maps.googleapis.com/maps/api/distancematrix/json')
-  u.searchParams.set('origins', origin)
-  u.searchParams.set('destinations', dest)
-  u.searchParams.set('region', 'au')
-  u.searchParams.set('key', key)
-  const j = await fetch(u).then((r) => r.json())
-  const el = j?.rows?.[0]?.elements?.[0]
-  if (!el || el.status !== 'OK') return null
-  return { km: Math.round(el.distance.value / 1000), mins: Math.round(el.duration.value / 60) }
+  return routeMatrix(key, origin, dest)
+}
+
+/** Google Routes API (the replacement for Distance Matrix). */
+async function routeMatrix(key: string, origin: string, dest: string): Promise<{ km: number; mins: number } | null> {
+  const r = await fetch('https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': 'originIndex,destinationIndex,duration,distanceMeters,status,condition' },
+    body: JSON.stringify({
+      origins: [{ waypoint: { address: origin } }],
+      destinations: [{ waypoint: { address: dest } }],
+      travelMode: 'DRIVE',
+      routingPreference: 'TRAFFIC_UNAWARE',
+      regionCode: 'AU',
+    }),
+  })
+  const j = await r.json().catch(() => null)
+  const el = Array.isArray(j) ? j[0] : null
+  if (!r.ok || !el || el.condition !== 'ROUTE_EXISTS' || !el.distanceMeters) {
+    console.error('routes api:', r.status, JSON.stringify(j).slice(0, 300))
+    return null
+  }
+  return { km: Math.round(el.distanceMeters / 1000), mins: Math.round(parseFloat(String(el.duration).replace('s', '')) / 60) }
 }
 
 /* ---------- main ---------- */
