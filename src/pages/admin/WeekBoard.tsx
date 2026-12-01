@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { eventStatus, trailerClashes, trailerLabel, useStore } from '../../store/useStore'
-import { TODAY, addDays, dayShort, parse, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES } from '../../lib/date'
+import { TODAY, addDays, dayShort, iso, parse, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES, MONTHS_FULL } from '../../lib/date'
 import { Avatar, Button, Dot, EmptySlot, Kbd, cx } from '../../components/ui'
 import { ChevronLeft, ChevronRight } from '../../components/icons'
 import { EventPanel, statusMeta } from '../../components/EventPanel'
@@ -27,7 +27,25 @@ export function WeekBoard() {
 
   const ws = weekStart(params.get('week') ?? TODAY)
   const selectedId = params.get('event')
+  const view: 'week' | 'month' = params.get('view') === 'month' ? 'month' : 'week'
   const days = weekDays(ws)
+
+  // month view: the month that contains the current week's Thursday, laid out Mon → Sun
+  const anchor = parse(addDays(ws, 3))
+  const monthFirst = iso(new Date(anchor.getFullYear(), anchor.getMonth(), 1))
+  const monthStart = weekStart(monthFirst)
+  const monthDays = Array.from({ length: 42 }, (_, i) => addDays(monthStart, i)).filter((d, i) => i < 35 || d.slice(0, 7) === monthFirst.slice(0, 7) || addDays(monthStart, 35).slice(0, 7) === monthFirst.slice(0, 7))
+  const monthLabel = `${MONTHS_FULL[anchor.getMonth()]} ${anchor.getFullYear()}`
+  const setView = (v: 'week' | 'month') => {
+    const next = new URLSearchParams(params)
+    if (v === 'month') next.set('view', 'month')
+    else next.delete('view')
+    setParams(next, { replace: true })
+  }
+  const shiftMonth = (n: number) => {
+    const d = new Date(anchor.getFullYear(), anchor.getMonth() + n, 1)
+    setWeek(weekStart(iso(d)))
+  }
 
   const setWeek = (d: string) => {
     const next = new URLSearchParams(params)
@@ -56,7 +74,14 @@ export function WeekBoard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [panel.mode, params])
 
-  const weekEvents = useMemo(() => events.filter((e) => days.includes(e.date)).sort((a, b) => a.start.localeCompare(b.start)), [events, days])
+  const scopeDays = view === 'month' ? monthDays.filter((d) => d.slice(0, 7) === monthFirst.slice(0, 7)) : days
+  const weekEvents = useMemo(() => events.filter((e) => scopeDays.includes(e.date)).sort((a, b) => a.start.localeCompare(b.start)), [events, scopeDays])
+  const byDate = useMemo(() => {
+    const m: Record<string, Event[]> = {}
+    for (const e of events) (m[e.date] ??= []).push(e)
+    for (const k in m) m[k].sort((a, b) => a.start.localeCompare(b.start))
+    return m
+  }, [events])
   const byDay = useMemo(() => Object.fromEntries(days.map((d) => [d, weekEvents.filter((e) => e.date === d)])), [days, weekEvents])
   const clashByDay = useMemo(() => Object.fromEntries(days.map((d) => [d, trailerClashes(events, d)])), [days, events])
 
@@ -84,12 +109,16 @@ export function WeekBoard() {
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 md:px-6">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-[16px] font-semibold tracking-tight">
-              Week {weekNumber(ws)} · {weekLabel(ws)}
+              {view === 'month' ? monthLabel : `Week ${weekNumber(ws)} · ${weekLabel(ws)}`}
             </h1>
             <div className="inline-flex overflow-hidden rounded-md border border-[#dcdcd9]">
-              <button type="button" aria-label="Previous week" onClick={() => setWeek(addDays(ws, -7))} className="px-2 py-1.5 hover:bg-surface-3"><ChevronLeft /></button>
+              <button type="button" aria-label={view === 'month' ? 'Previous month' : 'Previous week'} onClick={() => (view === 'month' ? shiftMonth(-1) : setWeek(addDays(ws, -7)))} className="px-2 py-1.5 hover:bg-surface-3"><ChevronLeft /></button>
               <button type="button" onClick={() => setWeek(weekStart(TODAY))} className="border-x border-[#dcdcd9] px-2.5 text-[12.5px] font-medium hover:bg-surface-3">Today</button>
-              <button type="button" aria-label="Next week" onClick={() => setWeek(addDays(ws, 7))} className="px-2 py-1.5 hover:bg-surface-3"><ChevronRight /></button>
+              <button type="button" aria-label={view === 'month' ? 'Next month' : 'Next week'} onClick={() => (view === 'month' ? shiftMonth(1) : setWeek(addDays(ws, 7)))} className="px-2 py-1.5 hover:bg-surface-3"><ChevronRight /></button>
+            </div>
+            <div className="inline-flex overflow-hidden rounded-md border border-[#dcdcd9] text-[12.5px] font-medium">
+              <button type="button" onClick={() => setView('week')} className={cx('px-2.5 py-1.5', view === 'week' ? 'bg-ink text-white' : 'hover:bg-surface-3')}>Week</button>
+              <button type="button" onClick={() => setView('month')} className={cx('border-l border-[#dcdcd9] px-2.5 py-1.5', view === 'month' ? 'bg-ink text-white' : 'hover:bg-surface-3')}>Month</button>
             </div>
             <span className="hidden items-center gap-1.5 text-xs text-muted lg:inline-flex">
               <Dot tone="ok" /> Synced from Google Calendar · 2 min ago
@@ -116,6 +145,58 @@ export function WeekBoard() {
         </div>
 
         <section className="min-h-0 flex-1 overflow-auto px-4 pt-3 pb-6 md:px-6">
+          {view === 'month' && (
+            <div className="min-w-[840px] overflow-hidden rounded-[10px] border border-line bg-surface">
+              <div className="grid grid-cols-7 border-b border-line-2 bg-surface-2">
+                {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
+                  <div key={d} className="border-l border-line-2 px-3 py-2 text-[11.5px] font-semibold tracking-[.04em] text-muted uppercase first:border-l-0">{d}</div>
+                ))}
+              </div>
+              <div className="grid grid-cols-7">
+                {monthDays.map((d, i) => {
+                  const inMonth = d.slice(0, 7) === monthFirst.slice(0, 7)
+                  const dt = parse(d)
+                  const evs = byDate[d] ?? []
+                  const weekend = dt.getDay() === 0 || dt.getDay() === 6
+                  const shown = evs.slice(0, 4)
+                  return (
+                    <div key={d} className={cx('@container flex min-h-[112px] min-w-0 flex-col gap-1 border-l border-line-2 p-1.5 first:border-l-0', i >= 7 && 'border-t', weekend && 'bg-[#fcfcfa]', !inMonth && 'opacity-45')}>
+                      <button
+                        type="button"
+                        title={`Open week of ${dayShort(d)}`}
+                        onClick={() => { setWeek(weekStart(d)); setView('week') }}
+                        className={cx('self-start rounded px-1 text-[12.5px] font-semibold leading-5 hover:bg-surface-3', d === TODAY && 'bg-ink text-white hover:bg-ink')}
+                      >
+                        {dt.getDate()}
+                      </button>
+                      {shown.map((e) => {
+                        const st = eventStatus(e, TODAY)
+                        return (
+                          <button
+                            key={e.id}
+                            type="button"
+                            onClick={() => select(e.id === selectedId ? null : e.id)}
+                            title={`${e.start} ${e.title} · ${statusMeta[st].label}`}
+                            className={cx('flex min-w-0 items-center gap-1.5 rounded px-1.5 py-[3px] text-left text-[11.5px] leading-tight hover:bg-surface-3', e.id === selectedId && 'bg-surface-3 ring-1 ring-ink')}
+                          >
+                            <Dot tone={statusMeta[st].tone} />
+                            <span className="hidden shrink-0 tabular-nums text-muted @[150px]:inline">{e.start}</span>
+                            <span className="truncate font-medium">{e.title}</span>
+                          </button>
+                        )
+                      })}
+                      {evs.length > shown.length && (
+                        <button type="button" onClick={() => { setWeek(weekStart(d)); setView('week') }} className="px-1.5 text-left text-[11px] text-muted hover:text-ink">
+                          +{evs.length - shown.length} more
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+          {view === 'week' && (
           <div className="min-w-[980px] overflow-hidden rounded-[10px] border border-line bg-surface">
             <div className="grid grid-cols-7 border-b border-line-2 bg-surface-2">
               {days.map((d) => {
@@ -156,8 +237,9 @@ export function WeekBoard() {
               })}
             </div>
           </div>
+          )}
           <p className="mt-3 text-xs text-muted">
-            Click an event to open it. <Kbd>⌘K</Kbd> to jump anywhere · <Kbd>esc</Kbd> closes the panel.
+            {view === 'month' ? 'Click a date to open that week. ' : ''}Click an event to open it. <Kbd>⌘K</Kbd> to jump anywhere · <Kbd>esc</Kbd> closes the panel.
           </p>
         </section>
       </div>
