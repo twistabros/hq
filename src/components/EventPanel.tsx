@@ -252,6 +252,21 @@ export function EventPanel({
                 )
               })}
             </div>
+            {(() => {
+              const pics = event.runSheet.team.flatMap((id) => (event.photoUrls?.[id] ?? []).filter((u) => u.startsWith('http')).map((u) => ({ id, u })))
+              return pics.length > 0 ? (
+                <div className="mt-2.5">
+                  <p className="pb-1.5 text-[11px] font-semibold tracking-[.05em] text-muted uppercase">Setup photos · {pics.length}</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {pics.map((p, i) => (
+                      <a key={i} href={p.u} target="_blank" rel="noreferrer" title={staff.find((s) => s.id === p.id)?.name} className="block size-16 overflow-hidden rounded-md border border-line">
+                        <img src={p.u} alt="" className="size-full object-cover" />
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              ) : null
+            })()}
             {event.rosterSentAt && <p className="mt-2 text-[11px] text-muted">Roster first sent {stamp(event.rosterSentAt)}</p>}
           </div>
         )}

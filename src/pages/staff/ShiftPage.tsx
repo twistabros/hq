@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { CHECKLIST } from '../../data/types'
 import { TODAY, dayFull, fmtDuration, fromMin, toMin } from '../../lib/date'
-import { staffApi, t5, type ShiftView } from '../../lib/staffApi'
+import { staffApi, t5, uploadSetupPhoto, type ShiftView } from '../../lib/staffApi'
 import { Avatar, cx } from '../../components/ui'
 import { CameraIcon, MapIcon, PhoneIcon } from '../../components/icons'
 import { PButton, PCard, PLabel, StaffShell } from './StaffShell'
@@ -11,6 +11,9 @@ export function ShiftPage() {
   const { token = '' } = useParams()
   const [v, setV] = useState<ShiftView | null | undefined>(undefined)
   const [err, setErr] = useState<string | null>(null)
+  const [uploading, setUploading] = useState<number | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const slotRef = useRef(0)
 
   const refresh = () => staffApi.shift(token).then(setV).catch((e) => setErr(e.message))
   useEffect(() => void refresh(), [token]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -26,7 +29,6 @@ export function ShiftPage() {
   const others = team.filter((s) => s.id !== me.id)
   const lead = team.find((s) => s.roles.includes('lead'))
   const ticked = crew.checklist ?? []
-  const photos = crew.photo_urls?.length ?? 0
   const leaveHome = leave ? fromMin(toMin(leave) - me.min_to_warehouse - 5) : null
   const isPast = e.date < TODAY
 
@@ -152,21 +154,47 @@ export function ShiftPage() {
       <PCard className="border-brand">
         <PLabel className="text-brand">Setup · hot water → send 2 photos</PLabel>
         <p className="text-[13.5px] leading-snug text-ink-2">Your shift doesn't start until both photos are in. Musti sees them straight away.</p>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="hidden"
+          onChange={async (ev) => {
+            const f = ev.target.files?.[0]
+            ev.target.value = ''
+            if (!f) return
+            const slot = slotRef.current
+            setUploading(slot)
+            try {
+              await uploadSetupPhoto(token, e.id, me.id, f, slot + 1)
+              await refresh()
+              setErr(null)
+            } catch (x) {
+              setErr((x as Error).message)
+            }
+            setUploading(null)
+          }}
+        />
         <div className="flex gap-2.5">
-          {[0, 1].map((i) => (
-            <button
-              key={i}
-              type="button"
-              disabled={photos > i}
-              onClick={() => act(() => staffApi.photo(token, `attached://photo-${i + 1}`), (c) => ({ photo_urls: [...c.photo_urls, `attached://photo-${i + 1}`].slice(0, 2) }))}
-              className={cx('flex aspect-[4/3] flex-1 flex-col items-center justify-center gap-1 rounded-[10px] border text-xs', photos > i ? 'border-ok bg-ok-tint text-ok-ink' : 'border-[1.5px] border-dashed border-[#b8b8b4] bg-surface-2 text-muted')}
-            >
-              {photos > i ? <span className="text-2xl">✓</span> : <CameraIcon width={24} height={24} />}
-              {photos > i ? 'Sent' : `Photo ${i + 1}`}
-            </button>
-          ))}
+          {[0, 1].map((i) => {
+            const url = crew.photo_urls?.[i]
+            const real = url && url.startsWith('http')
+            return (
+              <button
+                key={i}
+                type="button"
+                disabled={uploading !== null}
+                onClick={() => { slotRef.current = i; fileRef.current?.click() }}
+                className={cx('relative flex aspect-[4/3] flex-1 flex-col items-center justify-center gap-1 overflow-hidden rounded-[10px] border text-xs', url ? 'border-ok bg-ok-tint text-ok-ink' : 'border-[1.5px] border-dashed border-[#b8b8b4] bg-surface-2 text-muted')}
+              >
+                {real && <img src={url} alt="" className="absolute inset-0 size-full object-cover" />}
+                {uploading === i ? <span>Uploading…</span> : url ? <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-semibold', real ? 'bg-white/90 text-ok-ink' : '')}>✓ Sent{real ? ' · retake' : ''}</span> : <><CameraIcon width={24} height={24} />Photo {i + 1}</>}
+              </button>
+            )
+          })}
         </div>
-        <p className="text-[11px] text-muted">Camera upload comes with the photos phase; for now tapping a slot marks it sent.</p>
+        <p className="text-[11px] text-muted">Tap a slot to take a photo of the hot water / setup. Musti sees it straight away.</p>
       </PCard>
 
       <PCard>

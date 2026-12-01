@@ -35,19 +35,21 @@ function Row({ s, set, k, label, hint, input }: { s: S; set: Setter; k: keyof S;
   )
 }
 function Time({ s, set, k }: { s: S; set: Setter; k: keyof S }) {
-  return <input type="time" value={s[k] as string} onChange={(e) => set(k, e.target.value)} className="h-7 rounded-md border border-[#dcdcd9] px-1.5 text-xs" />
+  return <input type="time" value={String(s[k])} onChange={(e) => set(k, e.target.value)} className="h-7 rounded-md border border-[#dcdcd9] px-1.5 text-xs" />
 }
 function Num({ s, set, k, unit }: { s: S; set: Setter; k: keyof S; unit: string }) {
   return (
     <span className="flex items-center gap-1 text-xs text-muted">
-      <input type="number" value={s[k] as string} onChange={(e) => set(k, e.target.value)} className="h-7 w-14 rounded-md border border-[#dcdcd9] px-1.5 text-xs text-ink" />
+      <input type="number" value={String(s[k])} onChange={(e) => set(k, e.target.value)} className="h-7 w-14 rounded-md border border-[#dcdcd9] px-1.5 text-xs text-ink" />
       {unit}
     </span>
   )
 }
 
 export function AutomationsPage() {
-  const [s, setS] = useState(defaults)
+  const saved = useStore((st) => st.settings.automations as Partial<typeof defaults> | undefined)
+  const lastRun = useStore((st) => st.settings.automations_last_run as { at?: string; result?: Record<string, unknown> } | undefined)
+  const [s, setS] = useState<typeof defaults>({ ...defaults, ...(saved ?? {}) })
   const messages = useStore((s) => s.messages)
   const settings = useStore((s) => s.settings)
   const setSetting = useStore((s) => s.setSetting)
@@ -59,7 +61,11 @@ export function AutomationsPage() {
   const warehouse = (settings.warehouse ?? {}) as { name?: string; suburb?: string; address?: string }
   const staff = useStore((s) => s.staff)
   const name = (id: string) => (id === 'all' ? 'everyone' : staff.find((x) => x.id === id)?.name ?? id)
-  const set = (k: keyof typeof defaults, v: boolean | string) => setS({ ...s, [k]: v })
+  const set = (k: keyof typeof defaults, v: boolean | string) => {
+    const next = { ...s, [k]: v }
+    setS(next)
+    setSetting('automations', next)
+  }
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -127,7 +133,7 @@ export function AutomationsPage() {
             <Row s={s} set={set} k="availMonday" label="Ask everyone each Monday 09:00 for the week after" />
             <Row s={s} set={set} k="availNudge" label="Nudge non-repliers after 48 h" />
           </Card>
-          <p className="text-xs text-muted">These switches are display-only until the messaging phase. The log on the right is every message the app has written so far (simulated until Twilio is connected).</p>
+          <p className="text-xs text-muted">Switches save instantly. The scheduler runs every 15 minutes{lastRun?.at ? ` · last run ${stamp(toLocal(lastRun.at) ?? '')}` : ''}. Messages are written to the log on the right; they go out as texts once Twilio is connected.</p>
         </div>
         <div className="min-w-0 flex-[1_1_380px]">
           <Card>

@@ -103,6 +103,7 @@ function mapEvent(r: Row, crew: Row[]): Event {
   const crewStatus: Record<string, CrewStatus> = {}
   const checklist: Record<string, string[]> = {}
   const photos: Record<string, number> = {}
+  const photoUrls: Record<string, string[]> = {}
   const reports: Record<string, Report | undefined> = {}
   const crewTokens: Record<string, string> = {}
   const leftAt: Record<string, string> = {}
@@ -110,6 +111,7 @@ function mapEvent(r: Row, crew: Row[]): Event {
     crewStatus[c.staff_id] = c.status
     checklist[c.staff_id] = c.checklist ?? []
     photos[c.staff_id] = (c.photo_urls ?? []).length
+    photoUrls[c.staff_id] = c.photo_urls ?? []
     crewTokens[c.staff_id] = c.token
     if (c.left_at) leftAt[c.staff_id] = toLocal(c.left_at) as string
     reports[c.staff_id] = c.report_submitted_at
@@ -130,7 +132,7 @@ function mapEvent(r: Row, crew: Row[]): Event {
       generatorId: r.generator ?? null,
     },
     priorityNotes: r.priority_notes ?? '', managementNotes: r.management_notes ?? '', mapAttached: !!r.map_url,
-    crewStatus, rosterSentAt: toLocal(r.roster_sent_at), checklist, photos, reports, multiDayOf: r.multi_day_of ?? undefined, crewTokens, leftAt, source: r.source,
+    crewStatus, rosterSentAt: toLocal(r.roster_sent_at), checklist, photos, photoUrls, reports, multiDayOf: r.multi_day_of ?? undefined, crewTokens, leftAt, source: r.source,
   }
 }
 function mapAvailability(reqs: Row[], rows: Row[]): AvailabilityWeek[] {

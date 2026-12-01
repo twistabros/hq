@@ -111,6 +111,7 @@ export interface Event {
   rosterSentAt: string | null
   checklist: Record<string, string[]>
   photos: Record<string, number>
+  photoUrls?: Record<string, string[]>
   reports: Record<string, Report | undefined>
   multiDayOf?: string
   /** per staff: the token that opens their /s and /r links · from the database */

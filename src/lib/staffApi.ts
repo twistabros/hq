@@ -46,4 +46,15 @@ export const staffApi = {
   setAvailability: (staffToken: string, week: string, days: Record<string, 'yes' | 'no'>) => rpc<void>('availability_set', { p_staff_token: staffToken, p_week: week, p_days: days }),
 }
 
+/** Upload a setup photo and record it against the shift. Returns the public URL. */
+export async function uploadSetupPhoto(token: string, eventId: string, staffId: string, file: File, slot: number): Promise<string> {
+  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace('jpeg', 'jpg')
+  const path = `${eventId}/${staffId}/${slot}-${Date.now()}.${ext}`
+  const { error } = await supabase.storage.from('setup-photos').upload(path, file, { upsert: true, contentType: file.type || 'image/jpeg' })
+  if (error) throw new Error(error.message)
+  const url = supabase.storage.from('setup-photos').getPublicUrl(path).data.publicUrl
+  await staffApi.photo(token, url)
+  return url
+}
+
 export const t5 = (t: string | null | undefined) => (t ? t.slice(0, 5) : null)
