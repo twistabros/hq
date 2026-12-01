@@ -23,7 +23,8 @@ type Tab = 'staff' | 'trailer' | 'car'
 export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: Event; onClose: () => void; initialTab?: Tab }) {
   const [tab, setTab] = useState<Tab>(initialTab)
   const [q, setQ] = useState('')
-  const [notify, setNotify] = useState(true)
+  const rosterOnAssign = useStore((s) => (s.settings.automations as { rosterOnAssign?: boolean } | undefined)?.rosterOnAssign ?? true)
+  const [notify, setNotify] = useState(rosterOnAssign)
   const [customText, setCustomText] = useState('')
   const staff = useStore((s) => s.staff)
   const events = useStore((s) => s.events)

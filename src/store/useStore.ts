@@ -576,6 +576,24 @@ export const useStore = create<Store>()((set, get) => ({
 
 /* ---------- selectors / helpers (unchanged API) ---------- */
 
+/** Reliability over the last 90 days: on-time leave check-ins + setup photos + reports, each out of the shifts worked. */
+export function reliabilityOf(staffId: string, events: Event[], today: string): number | null {
+  const since = new Date(today); since.setDate(since.getDate() - 90)
+  const cutoff = since.toISOString().slice(0, 10)
+  const worked = events.filter((e) => e.date < today && e.date >= cutoff && e.runSheet.team.includes(staffId) && e.crewStatus[staffId] === 'confirmed')
+  if (worked.length === 0) return null
+  let points = 0, possible = 0
+  for (const e of worked) {
+    possible += 3
+    if (e.reports[staffId]) points++
+    if ((e.photos[staffId] ?? 0) >= 2) points++
+    const left = e.leftAt?.[staffId]
+    if (left && e.runSheet.leave) { if (toMin(left.slice(11, 16)) - toMin(e.runSheet.leave) <= 5) points++ }
+    else if (!left) points += 0.5 // no check-in recorded (pre-app shifts): neither credit nor blame
+  }
+  return Math.round((points / possible) * 100)
+}
+
 export type EventStatus = 'unrostered' | 'needs' | 'unconfirmed' | 'confirmed' | 'declined' | 'done'
 
 export function eventStatus(e: Event, today: string): EventStatus {

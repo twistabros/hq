@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useStore } from '../../store/useStore'
+import { reliabilityOf, useStore } from '../../store/useStore'
 import type { Role, Staff } from '../../data/types'
 import { TODAY, addDays, dayShort, stamp, toMin, weekDays, weekStart } from '../../lib/date'
 import { Avatar, Button, CardHeader, Field, Tag, cx, inputCls } from '../../components/ui'
@@ -33,7 +33,7 @@ export function StaffPage() {
   const stats = (s: Staff) => {
     const month = events.filter((e) => e.date >= monthStart && e.date <= TODAY && e.runSheet.team.includes(s.id))
     const hours = month.reduce((n, e) => n + (toMin(e.end) - toMin(e.runSheet.leave ?? e.start)) / 60, 0)
-    return { shifts: month.length, hours: Math.round(hours) }
+    return { shifts: month.length, hours: Math.round(hours), reliability: reliabilityOf(s.id, events, TODAY) ?? s.reliability }
   }
 
   const cell = (sid: string, d: string) => {
@@ -116,10 +116,10 @@ export function StaffPage() {
                     <span className="block text-[11px] text-muted">{st.hours} h</span>
                   </span>
                   <span>
-                    {s.reliability == null ? (
+                    {st.reliability == null ? (
                       <Tag>new</Tag>
                     ) : (
-                      <Tag tone={s.reliability >= 95 ? 'ok' : s.reliability >= 85 ? 'warn' : 'bad'}>{s.reliability}%</Tag>
+                      <Tag tone={st.reliability >= 95 ? 'ok' : st.reliability >= 85 ? 'warn' : 'bad'}>{st.reliability}%</Tag>
                     )}
                   </span>
                 </button>
@@ -158,7 +158,7 @@ export function StaffPage() {
                       <>
                         <Stat v={st.shifts} l="shifts this month" />
                         <Stat v={`${st.hours} h`} l="hours" />
-                        <Stat v={selected.reliability == null ? '—' : `${selected.reliability}%`} l="reliability" tone={selected.reliability != null && selected.reliability >= 95 ? 'ok' : undefined} />
+                        <Stat v={st.reliability == null ? '—' : `${st.reliability}%`} l="reliability" tone={st.reliability != null && st.reliability >= 95 ? 'ok' : undefined} />
                       </>
                     )
                   })()}
@@ -189,7 +189,7 @@ export function StaffPage() {
                   )
                 })}
                 <div className="mt-auto flex gap-2 border-t border-line-2 px-4 py-3">
-                  <Button className="flex-1" onClick={() => alert(`Opens a text to ${selected.name}.`)}>Text {selected.name.split(' ')[0]}</Button>
+                  <a href={`sms:${selected.phone.replace(/\s/g, '')}`} className="inline-flex h-[30px] flex-1 items-center justify-center rounded-md border border-[#dcdcd9] px-2.5 text-[12.5px] font-medium text-ink-2 hover:border-[#b8b8b4]">Text {selected.name.split(' ')[0]}</a>
                   <Link to={`/me/${selected.linkToken ?? ''}`} className="inline-flex h-[30px] flex-1 items-center justify-center rounded-md border border-[#dcdcd9] px-2.5 text-[12.5px] font-medium text-ink-2 hover:border-[#b8b8b4]">
                     View as {selected.name.split(' ')[0]}
                   </Link>

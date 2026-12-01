@@ -173,7 +173,7 @@ function WeekTab() {
         </div>
 
         <div>
-          <SectionLabel right={<span className="text-muted">Placeholder names until you give me the real ones</span>}>Cars · {cars.length}</SectionLabel>
+          <SectionLabel>Cars · {cars.length}</SectionLabel>
           <div className="overflow-x-auto rounded-[10px] border border-line bg-surface">
             <div className="min-w-[900px]">
               <div className={cx(rowCls, 'h-9 border-t-0 bg-surface-2 text-[11.5px] font-semibold tracking-[.04em] text-muted uppercase')}>
@@ -503,7 +503,7 @@ function EquipmentTab() {
             <div className="border-t border-line-2 px-4 py-2 text-xs text-muted">Counts fall when a crew reports something missing or broken on the trailer check.</div>
           </Card>
           <Card>
-            <CardHeader right={<button type="button" className="text-muted hover:text-ink" onClick={() => alert('Would start a supplier order.')}>Order</button>}>Consumables · warehouse</CardHeader>
+            <CardHeader right={<span className="text-muted">Sample counts · stock tracking is a later phase</span>}>Consumables · warehouse</CardHeader>
             {consumables.map(([k, n, s, tone]) => (
               <div key={k} className="grid grid-cols-[minmax(0,1fr)_70px_100px] items-center gap-2.5 border-t border-line-2 px-4 py-2 text-[12.5px] first:border-t-0">
                 <span>{k}</span>

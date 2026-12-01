@@ -87,7 +87,23 @@ export function ReportsPage() {
           </div>
         </div>
         <div className="flex gap-2">
-          <Button onClick={() => alert('Would export this week to a Google Sheet.')}>Export week to Sheets</Button>
+          <Button
+            onClick={() => {
+              const rows = [['Date', 'Event', 'Trailer', 'Staff', 'Start', 'End', 'Hours', 'Sales', 'Notes', 'Submitted']]
+              for (const e of weekEvents)
+                for (const sid of e.runSheet.team) {
+                  const r = e.reports[sid]
+                  rows.push([e.date, e.title, tname(e.runSheet.trailerId), name(sid), r?.start ?? '', r?.end ?? '', r ? ((toMin(r.end) - toMin(r.start)) / 60).toFixed(2) : '', r?.sales != null ? String(r.sales) : '', r?.notes ?? '', r?.submittedAt ?? ''])
+                }
+              const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')
+              const a = document.createElement('a')
+              a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
+              a.download = `twista-reports-week-${weekNumber(ws)}-${ws}.csv`
+              a.click()
+            }}
+          >
+            Export week (CSV)
+          </Button>
           <Button
             variant="primary"
             disabled={stats.overdue === 0}
