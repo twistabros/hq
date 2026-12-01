@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '../../store/useStore'
-import { stamp } from '../../lib/date'
-import { Card, CardHeader, Chip, cx } from '../../components/ui'
+import { stamp, toLocal } from '../../lib/date'
+import { Button, Card, CardHeader, Chip, cx, inputCls } from '../../components/ui'
 
 const defaults = {
   rosterOnAssign: true,
@@ -49,6 +49,14 @@ function Num({ s, set, k, unit }: { s: S; set: Setter; k: keyof S; unit: string 
 export function AutomationsPage() {
   const [s, setS] = useState(defaults)
   const messages = useStore((s) => s.messages)
+  const settings = useStore((s) => s.settings)
+  const setSetting = useStore((s) => s.setSetting)
+  const syncNow = useStore((s) => s.syncNow)
+  const syncing = useStore((s) => s.syncing)
+  const recalc = useStore((s) => s.recalcDriveTimes)
+  const [recalcMsg, setRecalcMsg] = useState<string | null>(null)
+  const sync = settings.gcal_sync as { status?: string; last_at?: string; error?: string; added?: number; updated?: number; cancelled?: number } | undefined
+  const warehouse = (settings.warehouse ?? {}) as { name?: string; suburb?: string; address?: string }
   const staff = useStore((s) => s.staff)
   const name = (id: string) => (id === 'all' ? 'everyone' : staff.find((x) => x.id === id)?.name ?? id)
   const set = (k: keyof typeof defaults, v: boolean | string) => setS({ ...s, [k]: v })
@@ -57,10 +65,47 @@ export function AutomationsPage() {
     <div className="flex min-h-screen flex-col">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 md:px-6">
         <h1 className="text-[16px] font-semibold tracking-tight">Automations</h1>
-        <Chip tone="ok">Google Calendar connected · hello@twistabros.com.au</Chip>
+        <Chip tone={sync?.status === 'ok' ? 'ok' : sync?.status === 'error' ? 'bad' : 'neutral'}>{sync?.status === 'ok' ? 'Google Calendar connected' : sync?.status === 'error' ? 'Google Calendar not connected' : 'Google Calendar never synced'}</Chip>
       </header>
       <section className="flex flex-wrap items-start gap-4 px-4 py-4 md:px-6">
         <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-4">
+          <Card>
+            <CardHeader right={<Button size="sm" disabled={syncing} onClick={() => void syncNow()}>{syncing ? 'Syncing…' : 'Sync now'}</Button>}>Google Calendar</CardHeader>
+            <div className="flex flex-col gap-2 px-4 py-3 text-[13px]">
+              {sync?.status === 'ok' ? (
+                <p>
+                  Last sync {stamp(toLocal(sync.last_at) ?? '')} · {sync.added ?? 0} added, {sync.updated ?? 0} updated, {sync.cancelled ?? 0} cancelled. Runs every 5 minutes.
+                </p>
+              ) : (
+                <>
+                  <p className="text-bad-ink">{sync?.error ?? 'Not set up yet.'}</p>
+                  <p className="text-[12.5px] leading-relaxed text-ink-2">
+                    To connect: in Supabase → Edge Functions → Secrets add <code className="rounded bg-surface-3 px-1">GOOGLE_SA_EMAIL</code>, <code className="rounded bg-surface-3 px-1">GOOGLE_SA_PRIVATE_KEY</code> and{' '}
+                    <code className="rounded bg-surface-3 px-1">GOOGLE_CALENDAR_ID</code>, and share the calendar with the service account email (see Settings → Calendar). Then press Sync now.
+                  </p>
+                </>
+              )}
+            </div>
+          </Card>
+          <Card>
+            <CardHeader right={<span className="text-muted">Drive times are measured from here</span>}>Warehouse</CardHeader>
+            <div className="flex flex-col gap-2.5 px-4 py-3">
+              <label className="flex flex-col gap-1 text-xs text-muted">
+                Address
+                <input
+                  className={inputCls}
+                  defaultValue={warehouse.address ?? ''}
+                  placeholder="e.g. 12 Example Rd, Laverton North VIC 3026"
+                  onBlur={(e) => e.target.value !== (warehouse.address ?? '') && setSetting('warehouse', { ...warehouse, address: e.target.value })}
+                />
+              </label>
+              <div className="flex items-center gap-2">
+                <Button size="sm" onClick={() => void recalc().then(setRecalcMsg)}>Recalculate staff drive times</Button>
+                {recalcMsg && <span className="text-xs text-muted">{recalcMsg}</span>}
+              </div>
+              <p className="text-[11.5px] text-muted">Needs the GOOGLE_MAPS_KEY secret. New calendar events get their distance and drive time automatically once the address above is set.</p>
+            </div>
+          </Card>
           <Card>
             <CardHeader>Rostering</CardHeader>
             <Row s={s} set={set} k="rosterOnAssign" label="Text the roster as soon as someone is assigned" hint="Otherwise you press Send roster yourself" />
@@ -82,7 +127,7 @@ export function AutomationsPage() {
             <Row s={s} set={set} k="availMonday" label="Ask everyone each Monday 09:00 for the week after" />
             <Row s={s} set={set} k="availNudge" label="Nudge non-repliers after 48 h" />
           </Card>
-          <p className="text-xs text-muted">These switches are display-only in the prototype. The messages below are what the app has "sent" so far in this session.</p>
+          <p className="text-xs text-muted">These switches are display-only until the messaging phase. The log on the right is every message the app has written so far (simulated until Twilio is connected).</p>
         </div>
         <div className="min-w-0 flex-[1_1_380px]">
           <Card>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { eventStatus, trailerClashes, trailerLabel, useStore } from '../../store/useStore'
-import { TODAY, addDays, dayShort, iso, parse, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES, MONTHS_FULL } from '../../lib/date'
+import { TODAY, addDays, dayShort, iso, parse, stamp, toLocal, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES, MONTHS_FULL } from '../../lib/date'
 import { Avatar, Button, Dot, EmptySlot, Kbd, cx } from '../../components/ui'
 import { ChevronLeft, ChevronRight } from '../../components/icons'
 import { EventPanel, statusMeta } from '../../components/EventPanel'
@@ -23,6 +23,9 @@ export function WeekBoard() {
   const staff = useStore((s) => s.staff)
   const trailers = useStore((s) => s.trailers)
   const sendRoster = useStore((s) => s.sendRoster)
+  const sync = useStore((s) => s.settings.gcal_sync as { status?: string; last_at?: string; error?: string } | undefined)
+  const syncing = useStore((s) => s.syncing)
+  const syncNow = useStore((s) => s.syncNow)
   const [panel, setPanel] = useState<{ mode: 'event' } | { mode: 'assign'; tab: 'staff' | 'trailer' | 'car' }>({ mode: 'event' })
 
   const ws = weekStart(params.get('week') ?? TODAY)
@@ -120,9 +123,17 @@ export function WeekBoard() {
               <button type="button" onClick={() => setView('week')} className={cx('px-2.5 py-1.5', view === 'week' ? 'bg-ink text-white' : 'hover:bg-surface-3')}>Week</button>
               <button type="button" onClick={() => setView('month')} className={cx('border-l border-[#dcdcd9] px-2.5 py-1.5', view === 'month' ? 'bg-ink text-white' : 'hover:bg-surface-3')}>Month</button>
             </div>
-            <span className="hidden items-center gap-1.5 text-xs text-muted lg:inline-flex">
-              <Dot tone="ok" /> Synced from Google Calendar · 2 min ago
-            </span>
+            <button
+              type="button"
+              onClick={() => void syncNow()}
+              disabled={syncing}
+              title={sync?.error ?? 'Pull the latest from Google Calendar'}
+              className="hidden items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-surface-3 hover:text-ink lg:inline-flex"
+            >
+              <Dot tone={syncing ? 'warn' : sync?.status === 'ok' ? 'ok' : sync?.status === 'error' ? 'bad' : 'neutral'} />
+              {syncing ? 'Syncing…' : sync?.status === 'ok' ? `Google Calendar · synced ${stamp(toLocal(sync.last_at) ?? '')}` : sync?.status === 'error' ? 'Google Calendar · not connected' : 'Google Calendar · never synced'}
+              <span className="text-faint">· sync now</span>
+            </button>
           </div>
           <div className="flex items-center gap-2">
             <Button variant="primary" disabled={counts.unsent === 0} onClick={sendAll}>

@@ -31,6 +31,8 @@ export interface State {
   availability: AvailabilityWeek[]
   messages: Message[]
   maintenanceLog: MaintenanceLog[]
+  settings: Record<string, any>
+  syncing: boolean
   status: 'idle' | 'loading' | 'ready' | 'error'
   error: string | null
   lastSync: string | null
@@ -40,6 +42,9 @@ interface Actions {
   load: () => Promise<void>
   subscribe: () => () => void
   reset: () => void
+  setSetting: (key: string, value: unknown) => void
+  syncNow: () => Promise<void>
+  recalcDriveTimes: (staffId?: string) => Promise<string>
 
   assignStaff: (eventId: string, staffId: string) => void
   unassignStaff: (eventId: string, staffId: string) => void
@@ -184,12 +189,12 @@ const localId = (p: string) => `${p}_${Date.now().toString(36)}${(seq++).toStrin
 /* ---------- the store ---------- */
 
 export const useStore = create<Store>()((set, get) => ({
-  staff: [], trailers: [], cars: [], equipment: [], events: [], availability: [], messages: [], maintenanceLog: [],
+  staff: [], trailers: [], cars: [], equipment: [], events: [], availability: [], messages: [], maintenanceLog: [], settings: {}, syncing: false,
   status: 'idle', error: null, lastSync: null,
 
   load: async () => {
     if (get().status === 'idle') set({ status: 'loading' })
-    const [st, tr, ca, eq, ev, cr, ar, av, ms, ml] = await Promise.all([
+    const [st, tr, ca, eq, ev, cr, ar, av, ms, ml, se] = await Promise.all([
       db.from('staff').select('*').order('name'),
       db.from('trailers').select('*').order('sort'),
       db.from('cars').select('*').order('sort'),
@@ -200,8 +205,9 @@ export const useStore = create<Store>()((set, get) => ({
       db.from('availability').select('*'),
       db.from('messages').select('*').order('at'),
       db.from('maintenance_log').select('*').order('at', { ascending: false }),
+      db.from('settings').select('*'),
     ])
-    const err = [st, tr, ca, eq, ev, cr, ar, av, ms, ml].find((x) => x.error)?.error
+    const err = [st, tr, ca, eq, ev, cr, ar, av, ms, ml, se].find((x) => x.error)?.error
     if (err) {
       set({ status: 'error', error: err.message })
       return
@@ -216,6 +222,7 @@ export const useStore = create<Store>()((set, get) => ({
       availability: mapAvailability(ar.data ?? [], av.data ?? []),
       messages: (ms.data ?? []).map(mapMessage),
       maintenanceLog: (ml.data ?? []).map(mapLog),
+      settings: Object.fromEntries((se.data ?? []).map((r: Row) => [r.key, r.value])),
       status: 'ready', error: null, lastSync: localNow(),
     })
   },
@@ -236,6 +243,31 @@ export const useStore = create<Store>()((set, get) => ({
   },
 
   reset: () => void get().load(),
+
+  setSetting: (key, value) => {
+    set((s) => ({ settings: { ...s.settings, [key]: value } }))
+    void db.from('settings').upsert({ key, value }).then(fail('settings'))
+  },
+
+  syncNow: async () => {
+    set({ syncing: true })
+    try {
+      const { data, error } = await db.functions.invoke('sync-calendar', { body: {} })
+      const state = data ?? { status: 'error', error: error?.message ?? 'no response', last_at: nowIso() }
+      set((s) => ({ settings: { ...s.settings, gcal_sync: state } }))
+    } catch (e) {
+      set((s) => ({ settings: { ...s.settings, gcal_sync: { status: 'error', error: (e as Error).message, last_at: nowIso() } } }))
+    }
+    set({ syncing: false })
+    await get().load()
+  },
+
+  recalcDriveTimes: async (staffId) => {
+    const { data, error } = await db.functions.invoke('drive-times', { body: staffId ? { staff_id: staffId } : {} })
+    await get().load()
+    if (error) return error.message
+    return data?.error ? String(data.error) : `Updated ${data?.updated ?? 0}`
+  },
 
   assignStaff: (eventId, staffId) => {
     const ev = get().events.find((e) => e.id === eventId)
