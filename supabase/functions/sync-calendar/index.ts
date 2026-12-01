@@ -129,6 +129,14 @@ Deno.serve(async (req) => {
     if (!calendarId) throw new Error('GOOGLE_CALENDAR_ID not set')
     const token = await googleToken('https://www.googleapis.com/auth/calendar.readonly')
 
+    // ?debug=calendars → which calendars the service account can see (sharing check)
+    if (new URL(req.url).searchParams.get('debug') === 'calendars') {
+      const r = await fetch('https://www.googleapis.com/calendar/v3/users/me/calendarList', { headers: { Authorization: `Bearer ${token}` } })
+      const j = await r.json()
+      const list = (j.items ?? []).map((c: any) => ({ id: c.id, summary: c.summary, accessRole: c.accessRole }))
+      return new Response(JSON.stringify({ service_account: env('GOOGLE_SA_EMAIL'), calendar_id_configured: calendarId, visible_calendars: list }, null, 1), { headers: { 'Content-Type': 'application/json' } })
+    }
+
     const timeMin = new Date(Date.now() - 14 * 86400e3).toISOString()
     const timeMax = new Date(Date.now() + 120 * 86400e3).toISOString()
     const items: any[] = []
