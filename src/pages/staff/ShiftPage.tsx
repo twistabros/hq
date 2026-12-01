@@ -85,8 +85,8 @@ export function ShiftPage() {
               ['Trailer', trailer ?? 'TBC'],
               ['Car', car ?? 'TBC'],
               ['Potato', event.runSheet.potato != null ? `${event.runSheet.potato} boxes` : 'TBC', 'text-[#8a5a00]'],
-              ...(event.runSheet.lights ? [['Lights', event.runSheet.lights]] : []),
-              ...(event.runSheet.generatorId ? [['Generator', event.runSheet.generatorId]] : []),
+              ['Lights', event.runSheet.lights ?? 'TBC'],
+              ['Generator', event.runSheet.generatorId ?? 'TBC · check with Musti'],
             ] as [string, React.ReactNode, string?][]
           ).map(([k, v, c]) => (
             <div key={k} className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-x-2.5 border-t border-line-2 py-2.5 text-[15px] first:border-t-0 first:pt-0">

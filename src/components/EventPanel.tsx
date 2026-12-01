@@ -58,6 +58,8 @@ export function EventPanel({
     !!event.runSheet.trailerId,
     !!event.runSheet.carId,
     event.runSheet.potato != null,
+    event.runSheet.lights !== null,
+    event.runSheet.generatorId !== null,
   ].filter(Boolean).length
 
   const row = 'grid grid-cols-[88px_minmax(0,1fr)] items-center gap-2 border-t border-line-2 py-2 first:border-t-0'
@@ -99,7 +101,7 @@ export function EventPanel({
         <div className="px-4 pt-3">
           <p className="flex items-center justify-between pb-1 text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">
             <span>Run sheet</span>
-            <span className={cx('font-normal tracking-normal normal-case', filled === 5 ? 'text-ok-ink' : 'text-warn-ink')}>{filled} of 5 filled</span>
+            <span className={cx('font-normal tracking-normal normal-case', filled === 7 ? 'text-ok-ink' : 'text-warn-ink')}>{filled} of 7 filled</span>
           </p>
           <div>
             <div className={row}>
