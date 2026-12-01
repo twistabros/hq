@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { eventStatus, trailerClashes, useStore } from '../../store/useStore'
+import { eventStatus, trailerClashes, trailerLabel, useStore } from '../../store/useStore'
 import { TODAY, dayLong, fmtDuration, weekStart } from '../../lib/date'
 import { Avatar, Button, Chip, EmptySlot, TrailerPill, cx } from '../../components/ui'
 import { statusMeta } from '../../components/EventPanel'
@@ -69,8 +69,8 @@ export function EventsPage() {
               const showDay = e.date !== lastDate
               lastDate = e.date
               const st = eventStatus(e, TODAY)
-              const trailer = trailers.find((t) => t.id === e.runSheet.trailerId)
-              const clash = !!trailer && trailerClashes(events, e.date).has(trailer.id)
+              const trailer = trailerLabel(trailers, e.runSheet.trailerId)
+              const clash = !!e.runSheet.trailerId && trailerClashes(events, e.date).has(e.runSheet.trailerId)
               return (
                 <div key={e.id}>
                   {showDay && (
@@ -92,7 +92,7 @@ export function EventsPage() {
                         {e.suburb} · {e.km} km · ~{fmtDuration(e.mins)} · {e.type}
                       </span>
                     </span>
-                    <span>{trailer ? <TrailerPill name={trailer.name} clash={clash} /> : <span className="text-xs text-muted">—</span>}</span>
+                    <span>{trailer ? <TrailerPill name={trailer} clash={clash} /> : <span className="text-xs text-muted">—</span>}</span>
                     <span className="flex items-center">
                       {e.runSheet.team.map((id) => (
                         <Avatar key={id} name={names[id] ?? id} size={26} stacked tone={e.crewStatus[id] === 'confirmed' ? undefined : e.crewStatus[id] === 'declined' ? 'declined' : 'unconfirmed'} />

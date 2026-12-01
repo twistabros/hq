@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useStore } from '../../store/useStore'
+import { trailerLabel, useStore } from '../../store/useStore'
 import { TODAY, addDays, dayLong, stamp, toMin, weekDays, weekLabel, weekNumber, weekStart } from '../../lib/date'
 import { Avatar, Button, Chip, Kpi, SectionLabel, cx } from '../../components/ui'
 import { ChevronDown, ChevronLeft, ChevronRight } from '../../components/icons'
@@ -58,7 +58,7 @@ export function ReportsPage() {
   const shown = tab === 'attention' ? attention : weekEvents
 
   const name = (id: string) => staff.find((s) => s.id === id)?.name ?? id
-  const tname = (id: string | null) => (id ? trailers.find((t) => t.id === id)?.name ?? id : 'no trailer')
+  const tname = (id: string | null) => trailerLabel(trailers, id) ?? 'no trailer'
   const chasedTimes = (eventId: string, sid: string) => messages.filter((m) => m.eventId === eventId && m.to === sid && m.kind === 'nudge').map((m) => stamp(m.at))
 
   return (

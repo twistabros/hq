@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
-import { useStore } from '../../store/useStore'
+import { trailerLabel, useStore } from '../../store/useStore'
 import { TODAY, addDays, parse, weekStart, DAY_NAMES } from '../../lib/date'
 import { cx } from '../../components/ui'
 import { PButton, PCard, PLabel, StaffShell } from './StaffShell'
@@ -69,7 +69,7 @@ export function MyShiftsPage() {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-medium">{e.title}</span>
                   <span className="block truncate text-[13px] text-muted">
-                    Leave {e.runSheet.leave ?? 'TBC'} · {trailers.find((t) => t.id === e.runSheet.trailerId)?.name ?? 'trailer TBC'}
+                    Leave {e.runSheet.leave ?? 'TBC'} · {trailerLabel(trailers, e.runSheet.trailerId) ?? 'trailer TBC'}
                     {others.length > 0 && ` · with ${others.join(', ')}`}
                   </span>
                 </span>

@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
-import { useStore } from '../../store/useStore'
+import { carLabel, trailerLabel, useStore } from '../../store/useStore'
 import { CHECKLIST } from '../../data/types'
 import { TODAY, dayFull, fmtDuration, fromMin, toMin } from '../../lib/date'
 import { Avatar, cx } from '../../components/ui'
@@ -12,7 +12,6 @@ export function ShiftPage() {
   const staff = useStore((s) => s.staff)
   const trailers = useStore((s) => s.trailers)
   const cars = useStore((s) => s.cars)
-  const equipment = useStore((s) => s.equipment)
   const respond = useStore((s) => s.respondToRoster)
   const tickChecklist = useStore((s) => s.tickChecklist)
   const addPhoto = useStore((s) => s.addPhoto)
@@ -23,9 +22,8 @@ export function ShiftPage() {
 
   const status = event.crewStatus[me.id] ?? 'unsent'
   const onTeam = event.runSheet.team.includes(me.id)
-  const trailer = trailers.find((t) => t.id === event.runSheet.trailerId)
-  const car = cars.find((c) => c.id === event.runSheet.carId)
-  const gen = equipment.find((e) => e.id === event.runSheet.generatorId)
+  const trailer = trailerLabel(trailers, event.runSheet.trailerId)
+  const car = carLabel(cars, event.runSheet.carId)
   const team = event.runSheet.team.filter((id) => id !== me.id).map((id) => staff.find((s) => s.id === id)!).filter(Boolean)
   const lead = team.find((s) => s.roles.includes('lead')) ?? (me.roles.includes('lead') ? me : undefined)
   const ticked = event.checklist[me.id] ?? []
@@ -84,11 +82,11 @@ export function ShiftPage() {
             [
               ['Team', <span className="flex flex-wrap items-center gap-1.5">{event.runSheet.team.map((id) => { const s = staff.find((x) => x.id === id)!; return <span key={id} className="inline-flex items-center gap-1.5"><Avatar name={s.name} size={26} tone={id === me.id ? 'dark' : undefined} />{id === me.id ? 'You' : s.name.split(' ')[0]}{s.roles.includes('lead') && <span className="text-[11px] text-muted">lead</span>}</span> })}</span>],
               ['Leave', <span className="font-semibold text-brand">{event.runSheet.leave ?? 'TBC'} · exit warehouse</span>, 'text-brand'],
-              ['Trailer', trailer?.name ?? 'TBC'],
-              ['Car', car?.name ?? 'TBC'],
+              ['Trailer', trailer ?? 'TBC'],
+              ['Car', car ?? 'TBC'],
               ['Potato', event.runSheet.potato != null ? `${event.runSheet.potato} boxes` : 'TBC', 'text-[#8a5a00]'],
               ['Lights', event.runSheet.lights ?? 'TBC'],
-              ['Generator', gen ? gen.name : event.runSheet.generatorId === 'none' ? 'Not needed · power on site' : 'TBC · check with Musti'],
+              ['Generator', event.runSheet.generatorId ?? 'TBC · check with Musti'],
             ] as [string, React.ReactNode, string?][]
           ).map(([k, v, c]) => (
             <div key={k} className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-x-2.5 border-t border-line-2 py-2.5 text-[15px] first:border-t-0 first:pt-0">

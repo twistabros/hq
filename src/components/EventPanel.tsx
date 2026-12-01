@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import type { CrewStatus, Event } from '../data/types'
-import { carClashes, driveToVenue, eventStatus, potatoSuggestion, trailerClashes, useStore } from '../store/useStore'
+import { carClashes, carLabel, driveToVenue, eventStatus, findGenerator, isCustom, trailerClashes, trailerLabel, useStore } from '../store/useStore'
 import { TODAY, dayFull, fmtDuration, stamp } from '../lib/date'
 import { Avatar, Button, Chip, EmptySlot, Kbd, Tag, cx, inputCls, type Tone } from './ui'
 import { ExternalIcon, PinIcon, XIcon } from './icons'
@@ -46,8 +46,9 @@ export function EventPanel({
   const st = eventStatus(event, TODAY)
   const meta = statusMeta[st]
   const trailer = trailers.find((t) => t.id === event.runSheet.trailerId)
-  const car = cars.find((c) => c.id === event.runSheet.carId)
-  const gen = equipment.find((e) => e.id === event.runSheet.generatorId)
+  const trailerName = trailerLabel(trailers, event.runSheet.trailerId)
+  const carName = carLabel(cars, event.runSheet.carId)
+  const gen = findGenerator(equipment, event.runSheet.generatorId)
   const tClash = trailerClashes(events, event.date)
   const cClash = carClashes(events, event.date)
   const unsent = event.runSheet.team.filter((id) => event.crewStatus[id] === 'unsent')
@@ -146,20 +147,22 @@ export function EventPanel({
             <div className={row}>
               <span className={lbl}>Trailer</span>
               <span className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={() => onAssign('trailer')} className={cx('rounded-md border px-2 py-1 text-xs font-medium', trailer ? (tClash.has(trailer.id) ? 'border-brand bg-brand-tint text-bad-ink' : 'border-[#dcdcd9]') : 'border-dashed border-[#b8b8b4] text-muted')}>
-                  {trailer?.name ?? '+ pick a trailer'}
+                <button type="button" onClick={() => onAssign('trailer')} className={cx('rounded-md border px-2 py-1 text-xs font-medium', trailerName ? (trailer && tClash.has(trailer.id) ? 'border-brand bg-brand-tint text-bad-ink' : 'border-[#dcdcd9]') : 'border-dashed border-[#b8b8b4] text-muted')}>
+                  {trailerName ?? '+ pick a trailer'}
                   {trailer && tClash.has(trailer.id) && ' · clash'}
                 </button>
-                {trailer && <span className="text-[11px] text-muted">{trailer.status === 'gas-due' ? 'gas check due' : trailer.status === 'service' ? 'in service' : `gas checked ${trailer.gasChecked.slice(5)}`}</span>}
+                {isCustom(event.runSheet.trailerId) && <span className="text-[11px] text-muted">custom · this event only</span>}
+                {trailer && trailer.status !== 'ready' && <span className="text-[11px] text-warn-ink">{trailer.status === 'gas-due' ? 'gas check due' : 'in service'}</span>}
               </span>
             </div>
             <div className={row}>
               <span className={lbl}>Car</span>
               <span className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={() => onAssign('car')} className={cx('rounded-md border px-2 py-1 text-xs font-medium', car ? (cClash.has(car.id) ? 'border-brand bg-brand-tint text-bad-ink' : 'border-[#dcdcd9]') : 'border-dashed border-[#b8b8b4] text-muted')}>
-                  {car?.name ?? '+ pick a car'}
-                  {car && cClash.has(car.id) && ' · clash'}
+                <button type="button" onClick={() => onAssign('car')} className={cx('rounded-md border px-2 py-1 text-xs font-medium', carName ? (event.runSheet.carId && cClash.has(event.runSheet.carId) ? 'border-brand bg-brand-tint text-bad-ink' : 'border-[#dcdcd9]') : 'border-dashed border-[#b8b8b4] text-muted')}>
+                  {carName ?? '+ pick a car'}
+                  {event.runSheet.carId && cClash.has(event.runSheet.carId) && ' · clash'}
                 </button>
+                {isCustom(event.runSheet.carId) && <span className="text-[11px] text-muted">custom · this event only</span>}
               </span>
             </div>
             <div className={row}>
@@ -173,31 +176,29 @@ export function EventPanel({
                   onChange={(e) => setRunSheet(event.id, { potato: e.target.value === '' ? null : Number(e.target.value) })}
                   className={cx(inputCls, 'h-7 w-[72px]')}
                 />
-                <span className="text-[11px] text-muted">
-                  boxes{potatoSuggestion(event) != null && ` · suggested ${potatoSuggestion(event)} from ~${event.crowd} people`}
-                </span>
+                <span className="text-[11px] text-muted">boxes</span>
               </span>
             </div>
             <div className={row}>
               <span className={lbl}>Lights</span>
-              <select value={event.runSheet.lights ?? ''} onChange={(e) => setRunSheet(event.id, { lights: e.target.value === '' ? null : e.target.value })} className={cx(inputCls, 'h-7 w-[150px]')}>
-                <option value="">not set</option>
-                <option value="No">No</option>
-                {equipment.filter((e) => e.kind === 'lights').map((e) => (
-                  <option key={e.id} value={e.name}>{e.name}{e.note ? ` · ${e.note}` : ''}</option>
-                ))}
-              </select>
+              <input
+                type="text"
+                value={event.runSheet.lights ?? ''}
+                placeholder="e.g. Lights A, or No"
+                onChange={(e) => setRunSheet(event.id, { lights: e.target.value === '' ? null : e.target.value })}
+                className={cx(inputCls, 'h-7 w-[220px]')}
+              />
             </div>
             <div className={row}>
               <span className={lbl}>Generator</span>
               <span className="flex flex-wrap items-center gap-2">
-                <select value={event.runSheet.generatorId ?? ''} onChange={(e) => setRunSheet(event.id, { generatorId: e.target.value === '' ? null : e.target.value })} className={cx(inputCls, 'h-7 w-[150px]')}>
-                  <option value="">not set</option>
-                  <option value="none">No · power on site</option>
-                  {equipment.filter((e) => e.kind === 'generator').map((e) => (
-                    <option key={e.id} value={e.id}>{e.name} · {e.detail}</option>
-                  ))}
-                </select>
+                <input
+                  type="text"
+                  value={event.runSheet.generatorId ?? ''}
+                  placeholder="e.g. Generator 2, or No · power on site"
+                  onChange={(e) => setRunSheet(event.id, { generatorId: e.target.value === '' ? null : e.target.value })}
+                  className={cx(inputCls, 'h-7 w-[220px]')}
+                />
                 {gen && !gen.returned && <span className="text-[11px] text-bad-ink">not back in warehouse · {gen.where}</span>}
               </span>
             </div>

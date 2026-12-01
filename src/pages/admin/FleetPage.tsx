@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, NavLink, useParams } from 'react-router-dom'
-import { useStore } from '../../store/useStore'
+import { findGenerator, trailerLabel, useStore } from '../../store/useStore'
 import { TODAY, addDays, dayMonth, dayShort, weekDays, weekStart } from '../../lib/date'
 import { Button, Card, CardHeader, Chip, Field, Kpi, SectionLabel, Tag, cx, inputCls } from '../../components/ui'
 import { CarIcon, GeneratorIcon, LightIcon, TrailerIcon } from '../../components/icons'
@@ -323,7 +323,7 @@ function EquipmentTab() {
 
   const nextUse = (e: (typeof equipment)[0]) =>
     events
-      .filter((x) => days.includes(x.date) && x.date >= TODAY && (e.kind === 'generator' ? x.runSheet.generatorId === e.id : x.runSheet.lights === e.name))
+      .filter((x) => days.includes(x.date) && x.date >= TODAY && (e.kind === 'generator' ? findGenerator(equipment, x.runSheet.generatorId)?.id === e.id : (x.runSheet.lights ?? '').toLowerCase().includes(e.name.toLowerCase())))
       .sort((a, b) => a.date.localeCompare(b.date))[0]
 
   const notReturned = equipment.filter((e) => !e.returned)
@@ -382,7 +382,7 @@ function EquipmentTab() {
                         {n ? (
                           <>
                             <Link to={`/events/${n.id}`} className="block truncate hover:text-brand">{dayShort(n.date)} · {n.title}</Link>
-                            <span className="block truncate text-[11px] text-muted">{trailers.find((t) => t.id === n.runSheet.trailerId)?.name} · {n.runSheet.team.map(name).join(', ') || 'unrostered'}</span>
+                            <span className="block truncate text-[11px] text-muted">{trailerLabel(trailers, n.runSheet.trailerId) ?? 'no trailer'} · {n.runSheet.team.map(name).join(', ') || 'unrostered'}</span>
                           </>
                         ) : (
                           <span className="text-muted">Not booked this week</span>
@@ -418,14 +418,14 @@ function EquipmentTab() {
             <SectionLabel right={<button type="button" className="text-muted hover:text-ink" onClick={() => window.print()}>Print</button>}>Load list · next 2 events, from the run sheets</SectionLabel>
             <div className="grid overflow-hidden rounded-[10px] border border-line bg-surface md:grid-cols-2">
               {todayEvents.map((e, i) => {
-                const gen = equipment.find((g) => g.id === e.runSheet.generatorId)
+                const gen = findGenerator(equipment, e.runSheet.generatorId)
                 return (
                   <div key={e.id} className={cx('px-4 py-3', i === 1 && 'border-t border-line-2 md:border-t-0 md:border-l')}>
                     <p className="mb-1.5 text-[13px] font-semibold">
-                      {dayShort(e.date)} · {e.title} · {trailers.find((t) => t.id === e.runSheet.trailerId)?.name ?? 'no trailer'} · leave {e.runSheet.leave ?? '—'}
+                      {dayShort(e.date)} · {e.title} · {trailerLabel(trailers, e.runSheet.trailerId) ?? 'no trailer'} · leave {e.runSheet.leave ?? '—'}
                     </p>
                     <p className="text-[12.5px] leading-7 text-ink-2">
-                      Potato {e.runSheet.potato ?? '?'} boxes · Generator: {gen ? gen.name : e.runSheet.generatorId === 'none' ? 'no' : 'TBC'}
+                      Potato {e.runSheet.potato ?? '?'} boxes · Generator: {e.runSheet.generatorId ?? 'TBC'}
                       {gen && !gen.returned && <span className="font-semibold text-bad-ink"> (still in {gen.where})</span>} · Lights: {e.runSheet.lights ?? 'TBC'} · Gas:{' '}
                       {trailers.find((t) => t.id === e.runSheet.trailerId)?.status === 'gas-due' ? <span className="font-semibold text-bad-ink">swap first</span> : 'OK'} · Eftpos · Money box · Flag, speaker, price sign
                     </p>

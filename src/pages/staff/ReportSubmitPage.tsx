@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { useStore } from '../../store/useStore'
+import { findGenerator, useStore } from '../../store/useStore'
 import { dayFull, fromMin, toMin } from '../../lib/date'
 import { cx } from '../../components/ui'
 import { PButton, PCard, PLabel, StaffShell } from './StaffShell'
@@ -24,7 +24,7 @@ export function ReportSubmitPage() {
 
   if (!event || !me) return <div className="p-8 text-muted">Unknown link. <Link to="/" className="underline">HQ</Link></div>
 
-  const gen = equipment.find((e) => e.id === event.runSheet.generatorId)
+  const gen = findGenerator(equipment, event.runSheet.generatorId)
   const isLead = me.roles.includes('lead') || !event.runSheet.team.some((id) => staff.find((s) => s.id === id)?.roles.includes('lead'))
   const hours = Math.max(0, (toMin(end) - toMin(start)) / 60)
   const inputCls = 'h-12 w-full rounded-xl border border-[#dcdcd9] bg-surface px-3.5 text-[16px] outline-none focus:border-ink'

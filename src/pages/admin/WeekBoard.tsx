@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { eventStatus, trailerClashes, useStore } from '../../store/useStore'
+import { eventStatus, trailerClashes, trailerLabel, useStore } from '../../store/useStore'
 import { TODAY, addDays, dayShort, parse, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES } from '../../lib/date'
 import { Avatar, Button, Dot, EmptySlot, Kbd, cx } from '../../components/ui'
 import { ChevronLeft, ChevronRight } from '../../components/icons'
@@ -79,7 +79,7 @@ export function WeekBoard() {
   }
 
   return (
-    <div className="flex h-full min-h-screen md:h-screen">
+    <div className="flex min-h-screen md:h-full md:min-h-0">
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 md:px-6">
           <div className="flex flex-wrap items-center gap-3">
@@ -142,7 +142,7 @@ export function WeekBoard() {
                         event={e}
                         selected={e.id === selectedId}
                         clash={!!e.runSheet.trailerId && clashByDay[d].has(e.runSheet.trailerId)}
-                        trailerName={trailers.find((t) => t.id === e.runSheet.trailerId)?.name}
+                        trailerName={trailerLabel(trailers, e.runSheet.trailerId)}
                         staffNames={Object.fromEntries(staff.map((s) => [s.id, s.name]))}
                         onClick={() => select(e.id === selectedId ? null : e.id)}
                         onSlot={() => {
@@ -163,8 +163,8 @@ export function WeekBoard() {
       </div>
 
       {selected && (
-        <div className="fixed inset-0 z-40 bg-surface md:static md:z-auto md:w-[420px] md:shrink-0">
-          <div className="h-full overflow-hidden md:sticky md:top-0 md:h-screen">
+        <div className="fixed inset-0 z-40 bg-surface md:static md:z-auto md:h-full md:w-[420px] md:shrink-0">
+          <div className="h-full overflow-hidden">
             {panel.mode === 'assign' ? (
               <AssignPanel key={selected.id + panel.tab} event={selected} initialTab={panel.tab} onClose={() => setPanel({ mode: 'event' })} />
             ) : (

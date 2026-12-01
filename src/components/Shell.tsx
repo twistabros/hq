@@ -138,7 +138,7 @@ export function Shell() {
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1">
+      <main className="min-w-0 flex-1 md:h-screen md:overflow-y-auto">
         <Outlet />
       </main>
 

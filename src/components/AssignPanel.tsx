@@ -8,6 +8,10 @@ import {
   overlaps,
   staffAvailability,
   trailerClashes,
+  CUSTOM,
+  carLabel,
+  isCustom,
+  trailerLabel,
   useStore,
 } from '../store/useStore'
 import { dayLong, fmtDuration, weekStart, weekDays } from '../lib/date'
@@ -20,6 +24,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
   const [tab, setTab] = useState<Tab>(initialTab)
   const [q, setQ] = useState('')
   const [notify, setNotify] = useState(true)
+  const [customText, setCustomText] = useState('')
   const staff = useStore((s) => s.staff)
   const events = useStore((s) => s.events)
   const availability = useStore((s) => s.availability)
@@ -82,7 +87,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="text-[11.5px] text-muted">
-              {dayLong(event.date)} · {event.start} – {event.end} · {trailers.find((t) => t.id === event.runSheet.trailerId)?.name ?? 'no trailer'}
+              {dayLong(event.date)} · {event.start} – {event.end} · {trailerLabel(trailers, event.runSheet.trailerId) ?? 'no trailer'}
             </p>
             <h2 className="truncate text-[15px] font-semibold tracking-tight">{event.title}</h2>
             <p className="mt-1 text-[12.5px] text-ink-2">
@@ -182,6 +187,29 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
 
       {tab === 'trailer' && (
         <div className="flex-1 overflow-auto px-2 py-2">
+          <div className="mb-2 rounded-lg border border-dashed border-[#b8b8b4] px-3 py-2.5">
+            <p className="mb-1.5 text-[11px] font-semibold tracking-[.05em] text-muted uppercase">Custom trailer · this event only</p>
+            {isCustom(event.runSheet.trailerId) ? (
+              <div className="flex items-center justify-between gap-2 text-[13px]">
+                <span className="font-medium">{trailerLabel(trailers, event.runSheet.trailerId)}</span>
+                <Button size="sm" onClick={() => setRunSheet(event.id, { trailerId: null })}>Remove</Button>
+              </div>
+            ) : (
+              <form
+                className="flex gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  const t = customText.trim()
+                  if (!t) return
+                  setRunSheet(event.id, { trailerId: CUSTOM + t })
+                  setCustomText('')
+                }}
+              >
+                <input value={customText} onChange={(e) => setCustomText(e.target.value)} placeholder="Type a trailer name…" className="h-8 min-w-0 flex-1 rounded-md border border-[#dcdcd9] px-2.5 text-[13px] outline-none focus:border-ink" />
+                <Button type="submit" size="md">Use</Button>
+              </form>
+            )}
+          </div>
           {trailers.map((t) => {
             const use = trailerUse(t.id)
             const current = event.runSheet.trailerId === t.id
@@ -217,6 +245,29 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
 
       {tab === 'car' && (
         <div className="flex-1 overflow-auto px-2 py-2">
+          <div className="mb-2 rounded-lg border border-dashed border-[#b8b8b4] px-3 py-2.5">
+            <p className="mb-1.5 text-[11px] font-semibold tracking-[.05em] text-muted uppercase">Custom car · this event only</p>
+            {isCustom(event.runSheet.carId) ? (
+              <div className="flex items-center justify-between gap-2 text-[13px]">
+                <span className="font-medium">{carLabel(cars, event.runSheet.carId)}</span>
+                <Button size="sm" onClick={() => setRunSheet(event.id, { carId: null })}>Remove</Button>
+              </div>
+            ) : (
+              <form
+                className="flex gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  const t = customText.trim()
+                  if (!t) return
+                  setRunSheet(event.id, { carId: CUSTOM + t })
+                  setCustomText('')
+                }}
+              >
+                <input value={customText} onChange={(e) => setCustomText(e.target.value)} placeholder="Type a car name…" className="h-8 min-w-0 flex-1 rounded-md border border-[#dcdcd9] px-2.5 text-[13px] outline-none focus:border-ink" />
+                <Button type="submit" size="md">Use</Button>
+              </form>
+            )}
+          </div>
           {cars.map((c) => {
             const use = carUse(c.id)
             const current = event.runSheet.carId === c.id

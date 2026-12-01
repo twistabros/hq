@@ -352,7 +352,24 @@ export function driveToVenue(st: Staff, e: Event): { km: number; mins: number } 
   return { km: st.kmToWarehouse + e.km, mins: st.minToWarehouse + e.mins }
 }
 
-export function potatoSuggestion(e: Event): number | null {
-  if (!e.crowd) return null
-  return Math.max(2, Math.round(e.crowd / 450))
+/** A run-sheet trailer/car field holds a fleet id, or `custom:<text>` typed for this event only. */
+export const CUSTOM = 'custom:'
+export function isCustom(id: string | null | undefined): boolean {
+  return !!id && id.startsWith(CUSTOM)
+}
+export function trailerLabel(trailers: Trailer[], id: string | null | undefined): string | undefined {
+  if (!id) return undefined
+  if (id.startsWith(CUSTOM)) return id.slice(CUSTOM.length)
+  return trailers.find((t) => t.id === id)?.name ?? id
+}
+export function carLabel(cars: Car[], id: string | null | undefined): string | undefined {
+  if (!id) return undefined
+  if (id.startsWith(CUSTOM)) return id.slice(CUSTOM.length)
+  return cars.find((c) => c.id === id)?.name ?? id
+}
+/** Generator is free text on the run sheet; match it to a known unit by name when it fits. */
+export function findGenerator(equipment: Equipment[], text: string | null | undefined): Equipment | undefined {
+  if (!text) return undefined
+  const t = text.trim().toLowerCase()
+  return equipment.find((e) => e.kind === 'generator' && (e.name.toLowerCase() === t || t.includes(e.name.toLowerCase())))
 }

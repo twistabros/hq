@@ -47,7 +47,7 @@ export function StaffPage() {
   const cols = 'grid-cols-[minmax(0,1.6fr)_160px_120px_108px_96px_84px]'
 
   return (
-    <div className="flex min-h-screen md:h-screen">
+    <div className="flex min-h-screen md:h-full md:min-h-0">
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 md:px-6">
           <div className="flex items-center gap-3">
@@ -131,8 +131,8 @@ export function StaffPage() {
       </div>
 
       {selected && (
-        <div className="fixed inset-0 z-40 bg-surface md:static md:z-auto md:w-[360px] md:shrink-0 md:border-l md:border-line">
-          <div className="flex h-full flex-col overflow-auto md:sticky md:top-0 md:h-screen">
+        <div className="fixed inset-0 z-40 bg-surface md:static md:z-auto md:h-full md:w-[360px] md:shrink-0 md:border-l md:border-line">
+          <div className="flex h-full flex-col overflow-auto">
             <div className="flex items-center gap-3 border-b border-line-2 px-4 pt-4 pb-3.5">
               <Avatar name={selected.name} size={44} />
               <div className="min-w-0 flex-1">
