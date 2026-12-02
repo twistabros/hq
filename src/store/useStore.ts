@@ -47,6 +47,8 @@ interface Actions {
   createEvent: (e: EventInput) => Promise<string>
   updateEvent: (id: string, patch: Partial<EventInput>) => Promise<void>
   deleteEvent: (id: string) => Promise<void>
+  /** Several at once. Calendar events are hidden (cancelled) so the sync doesn't bring them back; the rest are deleted. */
+  deleteEvents: (ids: string[]) => Promise<void>
   addTrailer: (name: string, otherBrand?: boolean) => void
   updateTrailer: (id: string, patch: Partial<Trailer>) => void
   addCar: (name: string, tows: Car['tows']) => void
@@ -54,11 +56,17 @@ interface Actions {
   addEquipment: (name: string, kind: Equipment['kind'], detail: string) => void
   updateEquipment: (id: string, patch: Partial<Equipment>) => void
   deleteStaff: (id: string) => void
+  deleteStaffMany: (ids: string[]) => void
   deleteTrailer: (id: string) => void
   deleteCar: (id: string) => void
   deleteEquipment: (id: string) => void
   syncNow: () => Promise<void>
   recalcDriveTimes: (staffId?: string) => Promise<string>
+  /** email staff their staff-app link; returns who got it and who didn't */
+  emailStaffLinks: (ids: string[]) => Promise<EmailResult>
+  /** send a sample link email to the signed-in admin */
+  emailTest: () => Promise<EmailResult>
+  saveEmailSettings: (apiKey: string, from: string, replyTo: string) => Promise<string | null>
 
   assignStaff: (eventId: string, staffId: string) => void
   unassignStaff: (eventId: string, staffId: string) => void
@@ -99,11 +107,25 @@ const d10 = (d: string | null | undefined) => (d ? String(d).slice(0, 10) : '')
 const nowIso = () => new Date().toISOString()
 const localNow = () => toLocal(new Date()) as string
 
+export type EmailResult = { sent?: { id?: string; name?: string; to: string }[]; failed?: { id: string; name: string; error: string }[]; error?: string }
+async function callEmail(body: object): Promise<EmailResult> {
+  try {
+    const { data, error } = await db.functions.invoke('email-staff-link', { body })
+    if (data) return data as EmailResult
+    // a non-2xx still carries our { error } body
+    const ctx = (error as { context?: Response } | null)?.context
+    const j = ctx ? await ctx.json().catch(() => null) : null
+    return { error: j?.error ?? error?.message ?? 'no response' }
+  } catch (e) {
+    return { error: (e as Error).message }
+  }
+}
+
 function mapStaff(r: Row): Staff {
   return {
-    id: r.id, name: r.name, phone: r.phone ?? '', suburb: r.suburb ?? '', kmToWarehouse: r.km_to_warehouse ?? 0, minToWarehouse: r.min_to_warehouse ?? 0,
+    id: r.id, name: r.name, phone: r.phone ?? '', email: r.email ?? '', linkEmailedAt: r.link_emailed_at ?? null, suburb: r.suburb ?? '', kmToWarehouse: r.km_to_warehouse ?? 0, minToWarehouse: r.min_to_warehouse ?? 0,
     roles: r.roles ?? [], since: r.since ?? '', licence: r.licence ?? '', usualDays: r.usual_days ?? '', notes: r.notes ?? '', active: !!r.active,
-    reliability: r.reliability ?? null, trial: !!r.trial, linkToken: r.link_token, photoUrl: r.photo_url ?? null,
+    reliability: r.reliability ?? null, trial: !!r.trial, linkToken: r.link_token, photoUrl: r.photo_url ?? null, usualWeek: r.usual_avail ?? {},
   }
 }
 function mapTrailer(r: Row): Trailer {
@@ -156,7 +178,7 @@ function mapEvent(r: Row, crew: Row[]): Event {
       generatorId: r.generator ?? null,
     },
     priorityNotes: r.priority_notes ?? '', managementNotes: r.management_notes ?? '', mapAttached: !!r.map_url,
-    crewStatus, rosterSentAt: toLocal(r.roster_sent_at), checklist, photos, photoUrls, reports, multiDayOf: r.multi_day_of ?? undefined, crewTokens, leftAt, clock, packupUrls, source: r.source,
+    crewStatus, rosterSentAt: toLocal(r.roster_sent_at), checklist, photos, photoUrls, reports, multiDayOf: r.multi_day_of ?? undefined, crewTokens, leftAt, clock, packupUrls, source: r.source, autoPlan: r.auto_plan ?? undefined,
   }
 }
 function mapAvailability(reqs: Row[], rows: Row[]): AvailabilityWeek[] {
@@ -307,11 +329,22 @@ export const useStore = create<Store>()((set, get) => ({
     await get().load()
   },
 
+  deleteEvents: async (ids) => {
+    if (!ids.length) return
+    const gone = new Set(ids)
+    const evs = get().events.filter((e) => gone.has(e.id))
+    const gcal = evs.filter((e) => e.source === 'gcal').map((e) => e.id)
+    const rest = evs.filter((e) => e.source !== 'gcal').map((e) => e.id)
+    set((s) => ({ events: s.events.filter((e) => !gone.has(e.id)) }))
+    if (gcal.length) fail('delete events')(await db.from('events').update({ cancelled: true, removed_at: nowIso() }).in('id', gcal))
+    if (rest.length) fail('delete events')(await db.from('events').delete().in('id', rest))
+    await get().load()
+  },
   deleteEvent: async (id) => {
-    set((s) => ({ events: s.events.filter((e) => e.id !== id) }))
     const ev = get().events.find((e) => e.id === id)
+    set((s) => ({ events: s.events.filter((e) => e.id !== id) }))
     // calendar events are hidden (cancelled) rather than deleted, so the sync doesn't bring them back
-    fail('delete event')(ev?.source === 'gcal' ? await db.from('events').update({ cancelled: true }).eq('id', id) : await db.from('events').delete().eq('id', id))
+    fail('delete event')(ev?.source === 'gcal' ? await db.from('events').update({ cancelled: true, removed_at: nowIso() }).eq('id', id) : await db.from('events').delete().eq('id', id))
     await get().load()
   },
 
@@ -380,6 +413,12 @@ export const useStore = create<Store>()((set, get) => ({
     set((s) => ({ staff: s.staff.filter((x) => x.id !== id), events: s.events.map((e) => (e.runSheet.team.includes(id) ? { ...e, runSheet: { ...e.runSheet, team: e.runSheet.team.filter((x) => x !== id) } } : e)) }))
     void db.from('staff').delete().eq('id', id).then(fail('delete staff'))
   },
+  deleteStaffMany: (ids) => {
+    if (!ids.length) return
+    const gone = new Set(ids)
+    set((s) => ({ staff: s.staff.filter((x) => !gone.has(x.id)), events: s.events.map((e) => (e.runSheet.team.some((x) => gone.has(x)) ? { ...e, runSheet: { ...e.runSheet, team: e.runSheet.team.filter((x) => !gone.has(x)) } } : e)) }))
+    void db.from('staff').delete().in('id', ids).then(fail('delete staff'))
+  },
   deleteTrailer: (id) => {
     set((s) => ({ trailers: s.trailers.filter((x) => x.id !== id) }))
     void db.from('trailers').delete().eq('id', id).then(fail('delete trailer'))
@@ -404,6 +443,21 @@ export const useStore = create<Store>()((set, get) => ({
     }
     set({ syncing: false })
     await get().load()
+  },
+
+  emailStaffLinks: async (ids) => {
+    const r = await callEmail({ staff_ids: ids })
+    const at = nowIso()
+    const ok = new Set((r.sent ?? []).map((x) => x.id))
+    if (ok.size) set((s) => ({ staff: s.staff.map((x) => (ok.has(x.id) ? { ...x, linkEmailedAt: at } : x)) }))
+    return r
+  },
+  emailTest: () => callEmail({ test: true }),
+  saveEmailSettings: async (apiKey, from, replyTo) => {
+    const { data, error } = await db.rpc('email_settings_set', { p_api_key: apiKey, p_from: from, p_reply_to: replyTo })
+    if (error) return error.message
+    set((s) => ({ settings: { ...s.settings, email: data } }))
+    return null
   },
 
   recalcDriveTimes: async (staffId) => {
@@ -598,6 +652,7 @@ export const useStore = create<Store>()((set, get) => ({
     const r: Row = {}
     if ('name' in patch) r.name = patch.name
     if ('phone' in patch) r.phone = patch.phone
+    if ('email' in patch) r.email = (patch.email ?? '').trim()
     if ('suburb' in patch) r.suburb = patch.suburb
     if ('kmToWarehouse' in patch) r.km_to_warehouse = patch.kmToWarehouse
     if ('minToWarehouse' in patch) r.min_to_warehouse = patch.minToWarehouse
@@ -617,7 +672,7 @@ export const useStore = create<Store>()((set, get) => ({
     const id = crypto.randomUUID()
     set((s) => ({ staff: [...s.staff, { ...st, id }] }))
     void db.from('staff').insert({
-      id, name: st.name, phone: st.phone, suburb: st.suburb, km_to_warehouse: st.kmToWarehouse, min_to_warehouse: st.minToWarehouse, roles: st.roles, since: st.since,
+      id, name: st.name, phone: st.phone, email: (st.email ?? '').trim(), suburb: st.suburb, km_to_warehouse: st.kmToWarehouse, min_to_warehouse: st.minToWarehouse, roles: st.roles, since: st.since,
       licence: st.licence, usual_days: st.usualDays, notes: st.notes, active: st.active, trial: !!st.trial, reliability: st.reliability,
     }).then(fail('add staff'))
     return id

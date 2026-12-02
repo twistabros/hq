@@ -1,6 +1,6 @@
 /* Staff-side data access. No login: each call carries the token from the link in the text message,
    and the database functions behind these only ever return that person's own data. */
-import type { Avail } from '../data/types'
+import type { Avail, UsualWeek } from '../data/types'
 import { supabase } from './supabase'
 
 export interface ShiftView {
@@ -31,9 +31,12 @@ export interface HomeShift {
   team: Team
 }
 
+/** One message in the staff app chat. sender 'agent' and 'admin' both show as Twista Bros. */
+export interface ChatMsg { id: string; at: string; sender: 'staff' | 'agent' | 'admin'; sender_name: string | null; body: string; handled: boolean }
+
 export interface StaffHome {
   today: string
-  me: { id: string; name: string; roles: string[]; trial: boolean; min_to_warehouse: number; link_token: string; photo_url: string | null }
+  me: { id: string; name: string; roles: string[]; trial: boolean; min_to_warehouse: number; link_token: string; photo_url: string | null; chat_unread?: number }
   next_week: { week_start: string; asked: boolean; replied: boolean }
   shifts: HomeShift[]
 }
@@ -43,6 +46,8 @@ export interface Fix { lat: number; lng: number; accuracy: number }
 export interface AvailabilityView {
   me: { id: string; name: string }
   days: Record<string, Avail> | null
+  /** their usual answer per day of the week */
+  usual?: UsualWeek | null
   rostered: Record<string, string>
 }
 
@@ -59,7 +64,6 @@ export const staffApi = {
   shift: (token: string) => rpc<ShiftView>('shift_view', { p_token: token }),
   respond: (token: string, answer: 'confirmed' | 'declined') => rpc<void>('shift_respond', { p_token: token, p_answer: answer }),
   tick: (token: string, item: string, on: boolean) => rpc<void>('shift_tick', { p_token: token, p_item: item, p_on: on }),
-  photo: (token: string, url: string) => rpc<void>('shift_photo', { p_token: token, p_url: url }),
   left: (token: string) => rpc<void>('shift_left', { p_token: token }),
   report: (token: string, r: { start: string; end: string; sales: number; notes: string; generatorBack: boolean | null }) =>
     rpc<void>('shift_report', { p_token: token, p_start: r.start, p_end: r.end, p_sales: r.sales, p_notes: r.notes, p_generator_back: r.generatorBack }),
@@ -72,8 +76,11 @@ export const staffApi = {
     }),
   photoSlot: (token: string, stage: 'setup' | 'packup', slot: 1 | 2, url: string) => rpc<void>('shift_photo_slot', { p_token: token, p_stage: stage, p_slot: slot, p_url: url }),
   availability: (staffToken: string, week: string) => rpc<AvailabilityView>('availability_view', { p_staff_token: staffToken, p_week: week }),
+  chat: (staffToken: string) => rpc<ChatMsg[]>('chat_view', { p_staff_token: staffToken }),
+  chatSend: (staffToken: string, body: string) => rpc<ChatMsg>('chat_send', { p_staff_token: staffToken, p_body: body }),
   setPhoto: (staffToken: string, url: string | null) => rpc<string | null>('staff_set_photo', { p_staff_token: staffToken, p_url: url }),
-  setAvailability: (staffToken: string, week: string, days: Record<string, Avail>) => rpc<void>('availability_set', { p_staff_token: staffToken, p_week: week, p_days: days }),
+  setAvailability: (staffToken: string, week: string, days: Record<string, Avail>, usual?: UsualWeek) =>
+    rpc<void>('availability_set', { p_staff_token: staffToken, p_week: week, p_days: days, p_usual: usual ?? null }),
 }
 
 /** Shrink a phone photo to ~1600 px JPEG so it uploads on a weak signal. Falls back to the original. */
@@ -92,13 +99,20 @@ async function shrink(file: File): Promise<Blob> {
   }
 }
 
+/** File extension the storage policy accepts (jpg, png, webp, heic); anything else is sent as jpg. */
+function extOf(file: File): string {
+  const e = (file.name.split('.').pop() ?? '').toLowerCase().replace('jpeg', 'jpg')
+  return ['jpg', 'png', 'webp', 'heic'].includes(e) ? e : 'jpg'
+}
+
 /** Upload a setup (1 = front, 2 = inside) or pack-up photo into its slot. Returns the public URL. */
 export async function uploadSlotPhoto(token: string, eventId: string, staffId: string, file: File, stage: 'setup' | 'packup', slot: 1 | 2): Promise<string> {
   const body = await shrink(file)
   const jpeg = body !== file
-  const ext = jpeg ? 'jpg' : (file.name.split('.').pop() || 'jpg').toLowerCase().replace('jpeg', 'jpg')
+  const ext = jpeg ? 'jpg' : extOf(file)
   const path = `${eventId}/${staffId}/${stage}-${slot}-${Date.now()}.${ext}`
-  const { error } = await supabase.storage.from('setup-photos').upload(path, body, { upsert: true, contentType: jpeg ? 'image/jpeg' : file.type || 'image/jpeg' })
+  // New file every time: the storage policy only lets staff links add files, never replace them.
+  const { error } = await supabase.storage.from('setup-photos').upload(path, body, { upsert: false, contentType: jpeg ? 'image/jpeg' : file.type || 'image/jpeg' })
   if (error) throw new Error(error.message)
   const url = supabase.storage.from('setup-photos').getPublicUrl(path).data.publicUrl
   await staffApi.photoSlot(token, stage, slot, url)
@@ -117,7 +131,8 @@ export function getFix(): Promise<Fix> {
   })
 }
 
-export const OFFICE_SMS = 'sms:0477304055'
+export const OFFICE_PHONE = '0477304055'
+export const OFFICE_SMS = `sms:${OFFICE_PHONE}`
 
 export const t5 = (t: string | null | undefined) => (t ? t.slice(0, 5) : null)
 
@@ -142,9 +157,9 @@ async function square(file: File): Promise<Blob> {
 /** Upload a staff profile photo. Returns its public URL; the caller saves it on the staff row. */
 export async function uploadStaffPhoto(staffId: string, file: File): Promise<string> {
   const body = await square(file)
-  const ext = body !== file ? 'jpg' : (file.name.split('.').pop() || 'jpg').toLowerCase().replace('jpeg', 'jpg')
+  const ext = body !== file ? 'jpg' : extOf(file)
   const path = `staff/${staffId}/${Date.now()}.${ext}`
-  const { error } = await supabase.storage.from('setup-photos').upload(path, body, { contentType: body.type || 'image/jpeg', upsert: true })
+  const { error } = await supabase.storage.from('setup-photos').upload(path, body, { contentType: body.type || 'image/jpeg', upsert: false })
   if (error) throw new Error(error.message)
   return supabase.storage.from('setup-photos').getPublicUrl(path).data.publicUrl
 }

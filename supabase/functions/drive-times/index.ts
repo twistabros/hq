@@ -7,6 +7,16 @@ const env = (k: string) => Deno.env.get(k) ?? ''
 
 let lastRouteError: string | null = null
 
+/** True when the request carries a signed-in admin's session (the app's "Sync now" / "Recalculate" buttons).
+ *  The public anon key alone is not enough: it ships in the web app, so anyone has it. */
+async function isAdminCaller(req: Request): Promise<boolean> {
+  const auth = req.headers.get('authorization') ?? ''
+  if (!/^Bearer\s+\S+$/i.test(auth)) return false
+  const asCaller = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), { global: { headers: { Authorization: auth } }, auth: { persistSession: false } })
+  const { data, error } = await asCaller.rpc('is_admin')
+  return !error && data === true
+}
+
 /** Google Routes API. */
 async function routeMatrix(key: string, origin: string, dest: string): Promise<{ km: number; mins: number } | null> {
   const r = await fetch('https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix', {
@@ -31,10 +41,8 @@ async function routeMatrix(key: string, origin: string, dest: string): Promise<{
 }
 
 Deno.serve(async (req) => {
-  const auth = req.headers.get('authorization') ?? ''
-  const apikey = req.headers.get('apikey') ?? ''
-  const publicKeys = [env('SUPABASE_ANON_KEY'), env('PUBLISHABLE_KEY')].filter(Boolean)
-  if (!publicKeys.includes(apikey) && !publicKeys.some((k) => auth === `Bearer ${k}`)) return new Response('unauthorized', { status: 401 })
+  // Admins only: every call is paid Google Routes lookups.
+  if (!(await isAdminCaller(req))) return new Response('unauthorized', { status: 401 })
   const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'))
   const key = env('GOOGLE_MAPS_KEY')
   if (!key) return new Response(JSON.stringify({ error: 'GOOGLE_MAPS_KEY not set' }), { status: 500 })
@@ -43,6 +51,7 @@ Deno.serve(async (req) => {
   if (!origin) return new Response(JSON.stringify({ error: 'warehouse address not set' }), { status: 500 })
 
   const body = await req.json().catch(() => ({}))
+  if (body.staff_id != null && typeof body.staff_id !== 'string') return new Response(JSON.stringify({ error: 'bad staff_id' }), { status: 400 })
   let q = db.from('staff').select('id, suburb').eq('active', true)
   if (body.staff_id) q = q.eq('id', body.staff_id)
   const { data: staff } = await q

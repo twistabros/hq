@@ -5,16 +5,26 @@ import { useAuth } from '../store/useAuth'
 import { OPEN_ACCESS } from '../lib/supabase'
 import { TODAY } from '../lib/date'
 import { Button, Kbd, cx } from './ui'
-import { CalendarIcon, CheckIcon, GearIcon, InboxIcon, ListIcon, PersonIcon, SearchIcon, TrailerIcon } from './icons'
+import { CalendarIcon, CheckIcon, GearIcon, InboxIcon, LeadsIcon, ListIcon, PersonIcon, SearchIcon, TrailerIcon } from './icons'
 import { CommandBar } from './CommandBar'
 
-const nav = [
-  { to: '/', label: 'Week board', icon: CalendarIcon, end: true },
-  { to: '/events', label: 'Events', icon: ListIcon },
-  { to: '/availability', label: 'Availability', icon: CheckIcon },
-  { to: '/reports', label: 'Reports', icon: InboxIcon, badge: true },
-  { to: '/staff', label: 'Staff', icon: PersonIcon },
-  { to: '/fleet', label: 'Trailers & cars', icon: TrailerIcon },
+type NavItem = { to: string; label: string; icon: typeof CalendarIcon; end?: boolean; badge?: boolean }
+const sections: { title: string; items: NavItem[] }[] = [
+  {
+    title: 'Operations',
+    items: [
+      { to: '/', label: 'Week board', icon: CalendarIcon, end: true },
+      { to: '/events', label: 'Events', icon: ListIcon },
+      { to: '/availability', label: 'Availability', icon: CheckIcon },
+      { to: '/reports', label: 'Reports', icon: InboxIcon, badge: true },
+      { to: '/staff', label: 'Staff', icon: PersonIcon },
+      { to: '/fleet', label: 'Trailers & cars', icon: TrailerIcon },
+    ],
+  },
+  {
+    title: 'Sales',
+    items: [{ to: '/sales/leads', label: 'Leads', icon: LeadsIcon }],
+  },
 ]
 
 export function Shell() {
@@ -81,33 +91,38 @@ export function Shell() {
         </button>
 
         <nav className="flex flex-col gap-0.5">
-          {nav.map((n) => (
-            <NavLink
-              key={n.to}
-              to={n.to}
-              end={n.end}
-              onClick={() => setMenu(false)}
-              className={({ isActive }) =>
-                cx(
-                  'flex items-center justify-between rounded-md px-2.5 py-[7px] text-[13px] font-medium',
-                  isActive ? 'bg-ink text-white' : 'text-[#444] hover:bg-surface-3 hover:text-ink',
-                )
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <span className="flex items-center gap-2.5">
-                    <n.icon />
-                    {n.label}
-                  </span>
-                  {n.badge && overdue > 0 && (
-                    <span className={cx('rounded-full px-[7px] py-px text-[11px] font-semibold', isActive ? 'bg-white text-ink' : 'bg-brand text-white')}>
-                      {overdue}
-                    </span>
+          {sections.map((sec, i) => (
+            <div key={sec.title} className="flex flex-col gap-0.5">
+              <p className={cx('px-2.5 pb-1 text-[11px] font-semibold text-faint', i ? 'pt-4' : 'pt-0')}>{sec.title}</p>
+              {sec.items.map((n) => (
+                <NavLink
+                  key={n.to}
+                  to={n.to}
+                  end={n.end}
+                  onClick={() => setMenu(false)}
+                  className={({ isActive }) =>
+                    cx(
+                      'flex items-center justify-between rounded-md px-2.5 py-[7px] text-[13px] font-medium',
+                      isActive ? 'bg-ink text-white' : 'text-[#444] hover:bg-surface-3 hover:text-ink',
+                    )
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <span className="flex items-center gap-2.5">
+                        <n.icon />
+                        {n.label}
+                      </span>
+                      {n.badge && overdue > 0 && (
+                        <span className={cx('rounded-full px-[7px] py-px text-[11px] font-semibold', isActive ? 'bg-white text-ink' : 'bg-brand text-white')}>
+                          {overdue}
+                        </span>
+                      )}
+                    </>
                   )}
-                </>
-              )}
-            </NavLink>
+                </NavLink>
+              ))}
+            </div>
           ))}
         </nav>
 

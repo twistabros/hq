@@ -28,8 +28,10 @@ Then open http://localhost:5173.
 - `/me/:staffToken` the staff app, with a left nav (sidebar on desktop, slide-out on phones):
   - **Today**: event day in 5 steps: clock on at the warehouse (location checked) → load up + Leaving now → 2 setup photos (front, inside) → 2 pack-up photos (inside the trailer) → clock off at the warehouse (locked until the pack-up photos are in; leads add sales here)
   - **My shifts**: upcoming (confirm in place) and past
-  - **Availability**: per day, Morning / Afternoon / Evening (tap the day for all day or off), week by week
+  - **Availability**: per day, Morning / Afternoon / Evening, with optional exact times (e.g. 12–3pm). What they send becomes their usual week and fills in weeks they haven't answered
+  - **Message Twista Bros**: in-app chat answered by the connected agent (Agent API `get_staff_inbox` / `reply_to_staff`) or an admin
   - **Your photo**: tap your name at the bottom of the menu to add or change it
+  - **Email their link**: add an email on the Staff page, then "Email link" (or select several and "Email links"). Set up once on the Account page with a Resend key and a "send from" address on your verified domain
   - **My hours**: hours by week, from clock on/off
   - The warehouse location pin is set under Automations → Warehouse; clocking on/off more than 300 m away is flagged to admin
 - `/a/:weekStart/:staffToken` old availability text link, now opens the staff app's Availability page
@@ -40,3 +42,7 @@ The demo clock is fixed at Tue 8 Dec 2026 (`src/lib/date.ts`). Seed data lives i
 ## Stack
 
 Vite · React 19 · TypeScript · Tailwind v4 · React Router · Zustand (persisted to localStorage)
+
+## Agent API
+
+Bots (GrokBot etc.) get scoped API keys and call HQ through the `agent-api` edge function, as plain JSON (`/tools`, `/call`) or MCP (`/mcp`). See [docs/agent-api.md](docs/agent-api.md).

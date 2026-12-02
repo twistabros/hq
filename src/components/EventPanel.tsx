@@ -110,6 +110,16 @@ export function EventPanel({
             <span>Run sheet</span>
             <span className={cx('font-normal tracking-normal normal-case', filled === 7 ? 'text-ok-ink' : 'text-warn-ink')}>{filled} of 7 filled</span>
           </p>
+          {event.autoPlan && Object.keys(event.autoPlan).some((k) => k !== 'at') && (
+            <p className="mb-1.5 rounded-md bg-[#eef4ff] px-2.5 py-1.5 text-[11.5px] leading-snug text-[#1e40af]">
+              <b className="font-semibold">Filled in automatically:</b>{' '}
+              {Object.entries(event.autoPlan)
+                .filter(([k]) => k !== 'at')
+                .map(([k, why]) => `${({ crowd: 'crowd', arrival: 'arrival', crew: 'crew needed', trailer: 'trailer', car: 'car', lights: 'lights', leave: 'leave time' } as Record<string, string>)[k] ?? k} (${why})`)
+                .join(', ')}
+              . Change anything; the sync won't overwrite it.
+            </p>
+          )}
           <div>
             <div className={row}>
               <span className={lbl}>Team</span>

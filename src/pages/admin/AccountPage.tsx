@@ -3,6 +3,9 @@ import { useAuth } from '../../store/useAuth'
 import { useStore } from '../../store/useStore'
 import { supabase, OPEN_ACCESS } from '../../lib/supabase'
 import { Button, Card, CardHeader, Chip, Field, inputCls } from '../../components/ui'
+import { AgentKeysCard } from '../../components/AgentKeysCard'
+import { StaffMessagesCard } from '../../components/StaffChat'
+import { EmailSetupCard } from '../../components/EmailSetupCard'
 
 type Msg = { ok: boolean; text: string } | null
 
@@ -160,6 +163,10 @@ export function AccountPage() {
             </form>
           </div>
         </Card>
+
+        <EmailSetupCard />
+        <StaffMessagesCard />
+        <AgentKeysCard />
       </section>
     </div>
   )

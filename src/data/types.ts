@@ -4,6 +4,10 @@ export interface Staff {
   id: string
   name: string
   phone: string
+  /** for emailing them their staff-app link */
+  email?: string
+  /** when we last emailed them their link */
+  linkEmailedAt?: string | null
   suburb: string
   kmToWarehouse: number
   minToWarehouse: number
@@ -18,6 +22,8 @@ export interface Staff {
   /** opens /me and /a links · from the database */
   linkToken?: string
   photoUrl?: string | null
+  /** what they told us their usual week is, from the staff app */
+  usualWeek?: UsualWeek
 }
 
 export type TrailerStatus = 'ready' | 'gas-due' | 'service'
@@ -122,11 +128,17 @@ export interface Event {
   clock?: Record<string, { on: string | null; off: string | null; onM: number | null; offM: number | null }>
   packupUrls?: Record<string, string[]>
   source?: 'manual' | 'gcal' | 'demo'
+  /** fields the calendar sync filled in by itself, with why, e.g. { trailer: 'free that day' } */
+  autoPlan?: Record<string, string>
 }
 
 export type Slot = 'morning' | 'afternoon' | 'evening'
-/** A day's answer: 'yes' = any time, 'no' = can't, or just the parts of the day they're free. */
-export type Avail = 'yes' | 'no' | Slot[]
+/** A part of the day narrowed to exact times, e.g. afternoon 12:00–15:00. */
+export interface SlotTime { slot: Slot; from: string; to: string }
+/** A day's answer: 'yes' = any time, 'no' = can't, or just the parts of the day they're free (whole parts, or with exact times). */
+export type Avail = 'yes' | 'no' | (Slot | SlotTime)[]
+/** Someone's usual week, by day of the week: 'mon' … 'sun'. Fills in weeks they haven't answered yet. */
+export type UsualWeek = Partial<Record<'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun', Avail>>
 
 export interface AvailabilityWeek {
   weekStart: string
@@ -177,4 +189,41 @@ export const STANDING_RULES = {
 export const WAREHOUSE = {
   name: 'Warehouse',
   suburb: 'Laverton North',
+}
+
+/* ---------- sales ---------- */
+
+export type LeadStage = 'new' | 'contacted' | 'replied' | 'won' | 'lost'
+export const LEAD_STAGES: LeadStage[] = ['new', 'contacted', 'replied', 'won', 'lost']
+export type LeadSource = 'manual' | 'agent' | 'csv'
+
+export interface Company {
+  id: string
+  name: string
+  domain: string | null
+  website: string | null
+  type: string | null
+  suburb: string | null
+  phone: string | null
+  notes: string | null
+  stage: LeadStage
+  source: LeadSource
+  sourceDetail: string | null
+  createdAt: string
+}
+
+export interface Person {
+  id: string
+  companyId: string | null
+  firstName: string
+  lastName: string
+  email: string | null
+  phone: string | null
+  role: string | null
+  notes: string | null
+  stage: LeadStage
+  doNotEmail: boolean
+  source: LeadSource
+  sourceDetail: string | null
+  createdAt: string
 }

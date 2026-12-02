@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useStore } from '../../store/useStore'
 import { TODAY, addDays, dayShort, stamp, weekDays, weekLabel, weekNumber, weekStart } from '../../lib/date'
-import { slotLong, slotShort } from '../../lib/avail'
+import { slotLong, slotShort, slotsOf } from '../../lib/avail'
 import { Avatar, Button, Card, CardHeader, Chip, cx } from '../../components/ui'
 import { ChevronLeft, ChevronRight } from '../../components/icons'
 
@@ -44,7 +44,7 @@ export function AvailabilityPage() {
     const r = week?.replies[sid]
     if (!r) return week?.requestedAt ? 'w' : 'u'
     const a = r.days[d]
-    return a === 'yes' ? 'y' : Array.isArray(a) && a.length ? 'p' : 'n'
+    return a === 'yes' ? 'y' : slotsOf(a).length ? 'p' : 'n'
   }
   const cellCls: Record<string, string> = {
     y: 'bg-ok-tint border-[#b9e6c6]',
@@ -133,7 +133,7 @@ export function AvailabilityPage() {
                     const ev = events.find((e) => e.date === d && e.runSheet.team.includes(s.id))
                     return (
                       <span key={d} className="flex justify-center px-1.5 py-2" title={ev ? ev.title : k === 'y' ? 'Available all day' : k === 'p' ? slotLong(week?.replies[s.id]?.days[d]) : k === 'n' ? 'Not available' : 'No reply'}>
-                        <i className={cx('flex h-[30px] w-full max-w-[64px] items-center justify-center rounded-md border text-[10.5px] font-semibold not-italic text-ok-ink', cellCls[k])}>
+                        <i className={cx('flex min-h-[30px] w-full max-w-[64px] items-center justify-center rounded-md border px-0.5 py-0.5 text-center text-[10px] leading-tight font-semibold not-italic text-ok-ink', cellCls[k])}>
                           {k === 'p' && slotShort(week?.replies[s.id]?.days[d])}
                         </i>
                       </span>

@@ -15,7 +15,7 @@ import {
   useStore,
 } from '../store/useStore'
 import { dayLong, fmtDuration, fmtTime, weekStart, weekDays } from '../lib/date'
-import { slotLong } from '../lib/avail'
+import { dowOf, slotLong } from '../lib/avail'
 import { Avatar, Button, Kbd, Tag, cx } from './ui'
 import { XIcon } from './icons'
 
@@ -62,7 +62,9 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
         } else if (drive.mins > 60) {
           bucket = 'far'
         }
-        return { s, avail, drive, shiftsThisWeek, bucket, reason }
+        const u = s.usualWeek?.[dowOf(event.date)]
+        const usual = avail === 'unknown' && u ? (u === 'no' ? "can't" : slotLong(u).toLowerCase()) : null
+        return { s, avail, drive, shiftsThisWeek, bucket, reason, usual }
       })
       .filter((r) => !q || r.s.name.toLowerCase().includes(q.toLowerCase()))
       .sort((a, b) => {
@@ -159,7 +161,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
                       <span className="block truncate text-[11.5px] text-muted">
                         {r.reason ||
                           [
-                            r.avail === 'yes' ? 'Available' : r.avail === 'unknown' ? 'No reply yet' : '',
+                            r.avail === 'yes' ? 'Available' : r.avail === 'unknown' ? (r.usual ? `No reply · usually ${r.usual}` : 'No reply yet') : '',
                             r.s.roles.includes('drive') ? 'drives' : '',
                             r.s.roles.includes('english') ? 'English' : '',
                             r.s.suburb,
