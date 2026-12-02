@@ -7,6 +7,9 @@ import { Avatar, Button, CardHeader, Field, Tag, cx, inputCls } from '../../comp
 import { XIcon } from '../../components/icons'
 
 const roleLabel: Record<Role, string> = { drive: 'Drive', english: 'English' }
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+/** usual_days is stored as 'Mon, Tue, Sat' so older free-text values still read fine. */
+const usualList = (v: string) => DAYS.filter((d) => new RegExp(`\\b${d}`, 'i').test(v))
 
 export function StaffPage() {
   const [params, setParams] = useSearchParams()
@@ -186,7 +189,7 @@ export function StaffPage() {
                   <dt className="text-muted">Home</dt><dd className="font-medium">{selected.suburb} · {selected.kmToWarehouse} km, ~{selected.minToWarehouse} min to warehouse</dd>
                   <dt className="text-muted">Can do</dt><dd className="font-medium">{selected.roles.map((r) => roleLabel[r]).join(' · ') || '—'}</dd>
                   <dt className="text-muted">Licence</dt><dd className="font-medium">{selected.licence}</dd>
-                  <dt className="text-muted">Usual days</dt><dd className="font-medium">{selected.usualDays || '—'}</dd>
+                  <dt className="text-muted">Usual days</dt><dd className="font-medium">{usualList(selected.usualDays).length === 7 ? 'Any day' : usualList(selected.usualDays).join(', ') || selected.usualDays || '—'}</dd>
                   <dt className="text-muted">Notes</dt><dd>{selected.notes || '—'}</dd>
                 </dl>
                 <CardHeader className="border-t">Upcoming</CardHeader>
@@ -261,7 +264,28 @@ function EditForm({ s, onChange }: { s: Staff; onChange: (p: Partial<Staff>) => 
         </div>
       </div>
       <Field label="Licence"><input className={inputCls} value={s.licence} onChange={(e) => onChange({ licence: e.target.value })} /></Field>
-      <Field label="Usual days"><input className={inputCls} value={s.usualDays} onChange={(e) => onChange({ usualDays: e.target.value })} /></Field>
+      <div>
+        <p className="mb-1 text-xs text-muted">Usual days</p>
+        <div className="flex flex-wrap gap-1.5">
+          {DAYS.map((d) => {
+            const on = usualList(s.usualDays).includes(d)
+            return (
+              <button
+                key={d}
+                type="button"
+                onClick={() => {
+                  const cur = usualList(s.usualDays)
+                  const next = on ? cur.filter((x) => x !== d) : [...cur, d]
+                  onChange({ usualDays: DAYS.filter((x) => next.includes(x)).join(', ') })
+                }}
+                className={cx('rounded-md border px-2.5 py-1 text-xs font-medium', on ? 'border-ink bg-ink text-white' : 'border-[#dcdcd9]')}
+              >
+                {d}
+              </button>
+            )
+          })}
+        </div>
+      </div>
       <Field label="Notes"><textarea rows={3} className={cx(inputCls, 'h-auto py-2')} value={s.notes} onChange={(e) => onChange({ notes: e.target.value })} /></Field>
       <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={s.active} onChange={(e) => onChange({ active: e.target.checked })} />Active</label>
       <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={!!s.trial} onChange={(e) => onChange({ trial: e.target.checked })} />On trial</label>
