@@ -154,12 +154,12 @@ async function routeMatrix(key: string, origin: string, dest: string): Promise<{
   })
   const j = await r.json().catch(() => null)
   const el = Array.isArray(j) ? j[0] : null
-  if (!r.ok || !el || el.condition !== 'ROUTE_EXISTS' || !el.distanceMeters) {
+  if (!r.ok || !el || el.condition !== 'ROUTE_EXISTS') {
     lastRouteError = `routes api ${r.status}: ${JSON.stringify(j).slice(0, 300)}`
     console.error(lastRouteError)
     return null
   }
-  return { km: Math.round(el.distanceMeters / 1000), mins: Math.round(parseFloat(String(el.duration).replace('s', '')) / 60) }
+  return { km: Math.round((el.distanceMeters ?? 0) / 1000), mins: Math.round(parseFloat(String(el.duration ?? '0s').replace('s', '')) / 60) }
 }
 
 /* ---------- auto-plan: fill the run sheet from the calendar text, then from free fleet ---------- */
@@ -246,7 +246,10 @@ async function ensureWatch(db: any, token: string, calendarId: string, secret: s
 
 /* ---------- main ---------- */
 
+const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-sync-secret', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Content-Type': 'application/json' }
+
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   // The scheduler sends the shared secret; people need an admin session (the public anon key alone is not enough).
   const secret = env('SYNC_SECRET')
   const sent = (h: string) => secret.length >= 16 && safeEqual(req.headers.get(h) ?? '', secret)
@@ -254,7 +257,7 @@ Deno.serve(async (req) => {
   const push = !!req.headers.get('x-goog-channel-id')
   if (push && req.headers.get('x-goog-resource-state') === 'sync') return new Response('ok') // channel created, nothing changed
   const ok = sent('x-sync-secret') || (push && sent('x-goog-channel-token')) || (await isAdminCaller(req))
-  if (!ok) return new Response('unauthorized', { status: 401 })
+  if (!ok) return new Response('unauthorized', { status: 401, headers: cors })
   // ?dry=1 → work out the auto-plan and report it, writing nothing
   const dry = new URL(req.url).searchParams.get('dry') === '1'
   const trigger = push ? 'push' : req.headers.get('x-sync-secret') ? 'schedule' : 'manual'
@@ -292,7 +295,7 @@ Deno.serve(async (req) => {
       const getJ = await get.json().catch(() => null)
       const ev = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?maxResults=3&singleEvents=true&timeMin=${new Date().toISOString()}`, { headers: h })
       const evJ = await ev.json().catch(() => null)
-      return new Response(JSON.stringify({ calendar_id: calendarId, subscribe: { status: sub.status, body: subJ }, get: { status: get.status, body: getJ }, events: { status: ev.status, count: evJ?.items?.length, error: evJ?.error?.message } }, null, 1), { headers: { 'Content-Type': 'application/json' } })
+      return new Response(JSON.stringify({ calendar_id: calendarId, subscribe: { status: sub.status, body: subJ }, get: { status: get.status, body: getJ }, events: { status: ev.status, count: evJ?.items?.length, error: evJ?.error?.message } }, null, 1), { headers: cors })
     }
     // ?debug=calendars → which calendars the service account can see (sharing check)
     if (new URL(req.url).searchParams.get('debug') === 'calendars') {
@@ -480,8 +483,8 @@ Deno.serve(async (req) => {
     state.status = 'error'
     state.error = (err as Error).message
   }
-  if (dry) return new Response(JSON.stringify(state), { headers: { 'Content-Type': 'application/json' } })
+  if (dry) return new Response(JSON.stringify(state), { headers: cors })
   const { preview: _p, ...log } = state
   await db.from('settings').upsert({ key: 'gcal_sync', value: log })
-  return new Response(JSON.stringify(state), { status: state.status === 'error' ? 500 : 200, headers: { 'Content-Type': 'application/json' } })
+  return new Response(JSON.stringify(state), { status: state.status === 'error' ? 500 : 200, headers: cors })
 })
