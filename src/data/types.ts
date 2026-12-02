@@ -4,6 +4,10 @@ export interface Staff {
   id: string
   name: string
   phone: string
+  /** for emailing them their staff-app link */
+  email?: string
+  /** when we last emailed them their link */
+  linkEmailedAt?: string | null
   suburb: string
   kmToWarehouse: number
   minToWarehouse: number

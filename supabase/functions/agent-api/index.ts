@@ -75,7 +75,7 @@ const EVENT_SELECT = '*, trailer:trailers(name), car:cars(name), crew:event_crew
 /* ---------- generic table access ---------- */
 // Every app table. agent_keys and agent_audit are left out so an agent can't mint its own keys or erase its tracks.
 const TABLE_COLUMNS: Record<string, string> = {
-  staff: 'id, name, phone, suburb, km_to_warehouse, min_to_warehouse, roles (text[]: drive, english), since, licence, usual_days, notes, active, trial, reliability (0-100), link_token, photo_url, usual_avail (json: their usual answer per weekday, {"mon": same format as an availability day, ...}; fills in weeks they have not answered)',
+  staff: 'id, name, phone, email, link_emailed_at, suburb, km_to_warehouse, min_to_warehouse, roles (text[]: drive, english), since, licence, usual_days, notes, active, trial, reliability (0-100), link_token, photo_url, usual_avail (json: their usual answer per weekday, {"mon": same format as an availability day, ...}; fills in weeks they have not answered)',
   trailers: 'id, name, other_brand, gas_checked, oil_checked, oil_events_since, tyres_checked, rego_due, gas_compliance (dates), status (ready | gas-due | service), note, sort',
   cars: 'id, name, tows (large | small | none), rego_due, service_km, odometer, tyres (ok | worn), fuel_card, sort',
   equipment: 'id, name, kind (generator | lights), detail, where_now, returned, fuel, service (ok | due), note',

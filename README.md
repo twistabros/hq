@@ -31,6 +31,7 @@ Then open http://localhost:5173.
   - **Availability**: per day, Morning / Afternoon / Evening, with optional exact times (e.g. 12–3pm). What they send becomes their usual week and fills in weeks they haven't answered
   - **Message Twista Bros**: in-app chat answered by the connected agent (Agent API `get_staff_inbox` / `reply_to_staff`) or an admin
   - **Your photo**: tap your name at the bottom of the menu to add or change it
+  - **Email their link**: add an email on the Staff page, then "Email link" (or select several and "Email links"). Set up once on the Account page with a Resend key and a "send from" address on your verified domain
   - **My hours**: hours by week, from clock on/off
   - The warehouse location pin is set under Automations → Warehouse; clocking on/off more than 300 m away is flagged to admin
 - `/a/:weekStart/:staffToken` old availability text link, now opens the staff app's Availability page

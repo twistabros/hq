@@ -62,6 +62,11 @@ interface Actions {
   deleteEquipment: (id: string) => void
   syncNow: () => Promise<void>
   recalcDriveTimes: (staffId?: string) => Promise<string>
+  /** email staff their staff-app link; returns who got it and who didn't */
+  emailStaffLinks: (ids: string[]) => Promise<EmailResult>
+  /** send a sample link email to the signed-in admin */
+  emailTest: () => Promise<EmailResult>
+  saveEmailSettings: (apiKey: string, from: string, replyTo: string) => Promise<string | null>
 
   assignStaff: (eventId: string, staffId: string) => void
   unassignStaff: (eventId: string, staffId: string) => void
@@ -101,9 +106,23 @@ const d10 = (d: string | null | undefined) => (d ? String(d).slice(0, 10) : '')
 const nowIso = () => new Date().toISOString()
 const localNow = () => toLocal(new Date()) as string
 
+export type EmailResult = { sent?: { id?: string; name?: string; to: string }[]; failed?: { id: string; name: string; error: string }[]; error?: string }
+async function callEmail(body: object): Promise<EmailResult> {
+  try {
+    const { data, error } = await db.functions.invoke('email-staff-link', { body })
+    if (data) return data as EmailResult
+    // a non-2xx still carries our { error } body
+    const ctx = (error as { context?: Response } | null)?.context
+    const j = ctx ? await ctx.json().catch(() => null) : null
+    return { error: j?.error ?? error?.message ?? 'no response' }
+  } catch (e) {
+    return { error: (e as Error).message }
+  }
+}
+
 function mapStaff(r: Row): Staff {
   return {
-    id: r.id, name: r.name, phone: r.phone ?? '', suburb: r.suburb ?? '', kmToWarehouse: r.km_to_warehouse ?? 0, minToWarehouse: r.min_to_warehouse ?? 0,
+    id: r.id, name: r.name, phone: r.phone ?? '', email: r.email ?? '', linkEmailedAt: r.link_emailed_at ?? null, suburb: r.suburb ?? '', kmToWarehouse: r.km_to_warehouse ?? 0, minToWarehouse: r.min_to_warehouse ?? 0,
     roles: r.roles ?? [], since: r.since ?? '', licence: r.licence ?? '', usualDays: r.usual_days ?? '', notes: r.notes ?? '', active: !!r.active,
     reliability: r.reliability ?? null, trial: !!r.trial, linkToken: r.link_token, photoUrl: r.photo_url ?? null, usualWeek: r.usual_avail ?? {},
   }
@@ -425,6 +444,21 @@ export const useStore = create<Store>()((set, get) => ({
     await get().load()
   },
 
+  emailStaffLinks: async (ids) => {
+    const r = await callEmail({ staff_ids: ids })
+    const at = nowIso()
+    const ok = new Set((r.sent ?? []).map((x) => x.id))
+    if (ok.size) set((s) => ({ staff: s.staff.map((x) => (ok.has(x.id) ? { ...x, linkEmailedAt: at } : x)) }))
+    return r
+  },
+  emailTest: () => callEmail({ test: true }),
+  saveEmailSettings: async (apiKey, from, replyTo) => {
+    const { data, error } = await db.rpc('email_settings_set', { p_api_key: apiKey, p_from: from, p_reply_to: replyTo })
+    if (error) return error.message
+    set((s) => ({ settings: { ...s.settings, email: data } }))
+    return null
+  },
+
   recalcDriveTimes: async (staffId) => {
     const { data, error } = await db.functions.invoke('drive-times', { body: staffId ? { staff_id: staffId } : {} })
     await get().load()
@@ -610,6 +644,7 @@ export const useStore = create<Store>()((set, get) => ({
     const r: Row = {}
     if ('name' in patch) r.name = patch.name
     if ('phone' in patch) r.phone = patch.phone
+    if ('email' in patch) r.email = (patch.email ?? '').trim()
     if ('suburb' in patch) r.suburb = patch.suburb
     if ('kmToWarehouse' in patch) r.km_to_warehouse = patch.kmToWarehouse
     if ('minToWarehouse' in patch) r.min_to_warehouse = patch.minToWarehouse
@@ -629,7 +664,7 @@ export const useStore = create<Store>()((set, get) => ({
     const id = crypto.randomUUID()
     set((s) => ({ staff: [...s.staff, { ...st, id }] }))
     void db.from('staff').insert({
-      id, name: st.name, phone: st.phone, suburb: st.suburb, km_to_warehouse: st.kmToWarehouse, min_to_warehouse: st.minToWarehouse, roles: st.roles, since: st.since,
+      id, name: st.name, phone: st.phone, email: (st.email ?? '').trim(), suburb: st.suburb, km_to_warehouse: st.kmToWarehouse, min_to_warehouse: st.minToWarehouse, roles: st.roles, since: st.since,
       licence: st.licence, usual_days: st.usualDays, notes: st.notes, active: st.active, trial: !!st.trial, reliability: st.reliability,
     }).then(fail('add staff'))
     return id
