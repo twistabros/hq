@@ -87,6 +87,7 @@ const TABLE_COLUMNS: Record<string, string> = {
   maintenance_log: 'id, at (date), what, target, by, cost, note',
   settings: 'key, value (json). Keys include automations, warehouse, site_url, admin_emails.',
   admin_users: 'user_id, email, name, phone',
+  staff_chat: 'id, staff_id, at, sender (staff | agent | admin), sender_name, body, handled_at (staff messages: when answered), seen_at (replies: when the staff member saw it). Staff-app chat; prefer get_staff_inbox / reply_to_staff.',
 }
 const TABLES = Object.keys(TABLE_COLUMNS)
 const TABLE_DOC = 'Tables and columns:\n' + TABLES.map((t) => `- ${t}: ${TABLE_COLUMNS[t]}`).join('\n')
@@ -475,6 +476,79 @@ const tools: Tool[] = [
     },
   },
 
+  // ----- staff chat ("Message Twista Bros" in the staff app) -----
+  {
+    name: 'get_staff_inbox', scope: 'message',
+    description: 'Messages staff have sent from the staff app ("Message Twista Bros") that nobody has answered yet, grouped by person, oldest first. Each person comes with their recent chat, their shifts today and in the next 7 days, and their phone. Answer each one with reply_to_staff, or mark_staff_messages_handled if no reply is needed.',
+    parameters: { type: 'object', properties: {
+      include_handled_since: { type: 'string', description: 'Optional ISO time: also list people who wrote since then even if already answered.' },
+    } },
+    async run(a, c) {
+      let q = c.db.from('staff_chat').select('staff_id, at').eq('sender', 'staff')
+      q = a.include_handled_since ? q.gte('at', a.include_handled_since) : q.is('handled_at', null)
+      const open = must(await q.order('at')) as any[]
+      const ids = [...new Set(open.map((m) => m.staff_id))]
+      if (!ids.length) return { waiting: 0, people: [] }
+      const today = melToday()
+      const [staff, chat, crew] = await Promise.all([
+        c.db.from('staff').select('id, name, phone, roles, active, trial').in('id', ids),
+        c.db.from('staff_chat').select('id, staff_id, at, sender, sender_name, body, handled_at').in('staff_id', ids).order('at', { ascending: false }).limit(ids.length * 15),
+        c.db.from('event_crew').select('staff_id, status, event:events!inner(id, title, date, start_time, end_time, leave_time, venue, suburb, cancelled)').in('staff_id', ids).gte('event.date', today).lte('event.date', addDays(today, 7)),
+      ])
+      const people = ids.map((id) => {
+        const s = (must(staff) as any[]).find((x) => x.id === id)
+        const thread = (must(chat) as any[]).filter((m) => m.staff_id === id).slice(0, 15).reverse()
+        return {
+          staff_id: id, name: s?.name, phone: s?.phone, roles: s?.roles, trial: s?.trial,
+          waiting: thread.filter((m) => m.sender === 'staff' && !m.handled_at).map((m) => ({ id: m.id, at: m.at, body: m.body })),
+          recent_chat: thread.map((m) => ({ at: m.at, from: m.sender === 'staff' ? s?.name ?? 'staff' : m.sender_name ?? m.sender, body: m.body })),
+          shifts: (must(crew) as any[]).filter((x) => x.staff_id === id && !x.event.cancelled).map((x) => ({
+            event_id: x.event.id, title: x.event.title, date: x.event.date, start: hhmm(x.event.start_time), end: hhmm(x.event.end_time),
+            leave_time: hhmm(x.event.leave_time), venue: x.event.venue, suburb: x.event.suburb, status: x.status,
+          })).sort((x, y) => (x.date + x.start).localeCompare(y.date + y.start)),
+        }
+      })
+      return { today, waiting: people.reduce((n, p) => n + p.waiting.length, 0), people }
+    },
+  },
+  {
+    name: 'get_staff_chat', scope: 'read',
+    description: "One staff member's whole chat with Twista Bros from the staff app, oldest first (last 100 messages).",
+    parameters: { type: 'object', properties: { staff_id: { type: 'string' } }, required: ['staff_id'] },
+    async run(a, c) {
+      const rows = must(await c.db.from('staff_chat').select('id, at, sender, sender_name, body, handled_at, seen_at').eq('staff_id', a.staff_id).order('at', { ascending: false }).limit(100)) as any[]
+      return { staff_id: a.staff_id, messages: rows.reverse() }
+    },
+  },
+  {
+    name: 'reply_to_staff', scope: 'message',
+    description: 'Reply to a staff member in their staff-app chat. It shows up in the app straight away (no SMS). Marks everything they sent up to now as handled. Keep it short and friendly; sign off as Twista Bros, not as an AI.',
+    parameters: { type: 'object', properties: {
+      staff_id: { type: 'string' },
+      body: { type: 'string', description: 'The reply, up to 2000 characters.' },
+      keep_open: { type: 'boolean', description: 'Leave their messages waiting so an admin follows up (pay, complaints, injuries, anything you cannot sort out).' },
+    }, required: ['staff_id', 'body'] },
+    async run(a, c) {
+      const body = String(a.body ?? '').trim()
+      if (!body) fail('body is empty')
+      const s = must(await c.db.from('staff').select('id, name').eq('id', a.staff_id).maybeSingle()) as any
+      if (!s) fail(`no staff member with id ${a.staff_id}`)
+      const row = must(await c.db.from('staff_chat').insert({ staff_id: s.id, sender: 'agent', sender_name: 'Twista Bros', body: body.slice(0, 2000) }).select('id, at').single()) as any
+      if (a.keep_open) return { sent: { id: row.id, at: row.at, to: s.name }, marked_handled: 0, left_open_for_admins: true }
+      const handled = must(await c.db.from('staff_chat').update({ handled_at: new Date().toISOString() }).eq('staff_id', s.id).eq('sender', 'staff').is('handled_at', null).lte('at', row.at).select('id')) as any[]
+      return { sent: { id: row.id, at: row.at, to: s.name }, marked_handled: handled.length }
+    },
+  },
+  {
+    name: 'mark_staff_messages_handled', scope: 'message',
+    description: "Mark a staff member's waiting messages as handled without replying (e.g. a thank-you, or you dealt with it another way).",
+    parameters: { type: 'object', properties: { staff_id: { type: 'string' } }, required: ['staff_id'] },
+    async run(a, c) {
+      const rows = must(await c.db.from('staff_chat').update({ handled_at: new Date().toISOString() }).eq('staff_id', a.staff_id).eq('sender', 'staff').is('handled_at', null).select('id')) as any[]
+      return { marked_handled: rows.length }
+    },
+  },
+
   // ----- any table, any column -----
   {
     name: 'query_records', scope: 'read',
@@ -619,7 +693,7 @@ async function mcp(c: Ctx, msg: any): Promise<unknown | null> {
         protocolVersion: MCP_VERSIONS.includes(v) ? v : MCP_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER,
-        instructions: 'Twista Bros HQ: rostering for a hot-chip food-truck business in Melbourne. Dates are YYYY-MM-DD, times HH:MM, Melbourne local. Use the specific tools for everyday rostering; query_records / create_records / update_records / delete_records reach every table and column (staff, trailers, cars, equipment, events, crew, availability, messages, maintenance, settings). Messaging tools and new messages rows text real staff.',
+        instructions: 'Twista Bros HQ: rostering for a hot-chip food-truck business in Melbourne. Dates are YYYY-MM-DD, times HH:MM, Melbourne local. Use the specific tools for everyday rostering; query_records / create_records / update_records / delete_records reach every table and column (staff, trailers, cars, equipment, events, crew, availability, messages, maintenance, settings). Messaging tools and new messages rows text real staff. Staff message Twista Bros from the staff app: check get_staff_inbox and answer each person with reply_to_staff (it appears in their app). For anything you cannot sort out (pay, complaints, emergencies, injuries), tell them a manager will be in touch and reply with keep_open: true so the admins follow up.',
       })
     }
     case 'ping': return ok({})

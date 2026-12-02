@@ -7,6 +7,7 @@ import { Avatar, Button, CardHeader, Field, Tag, cx, inputCls } from '../../comp
 import { XIcon } from '../../components/icons'
 import { uploadStaffPhoto } from '../../lib/staffApi'
 import { slotLong } from '../../lib/avail'
+import { StaffChatSection, useWaitingChats } from '../../components/StaffChat'
 
 const roleLabel: Record<Role, string> = { drive: 'Drive', english: 'English' }
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -17,6 +18,7 @@ export function StaffPage() {
   const [params, setParams] = useSearchParams()
   const staff = useStore((s) => s.staff)
   const events = useStore((s) => s.events)
+  const waiting = useWaitingChats()
   const availability = useStore((s) => s.availability)
   const requestAvailability = useStore((s) => s.requestAvailability)
   const updateStaff = useStore((s) => s.updateStaff)
@@ -96,7 +98,7 @@ export function StaffPage() {
                   <span className="flex min-w-0 items-center gap-2.5">
                     <Avatar name={s.name} src={s.photoUrl} size={30} />
                     <span className="min-w-0">
-                      <span className="block truncate text-[13.5px] font-medium">{s.name}</span>
+                      <span className="flex items-center gap-1.5 truncate text-[13.5px] font-medium">{s.name}{!!waiting[s.id] && <span className="rounded-full bg-brand px-1.5 text-[10.5px] leading-[16px] font-semibold text-white" title="Messages waiting for a reply">{waiting[s.id]} msg</span>}</span>
                       <span className="block truncate text-[11.5px] text-muted">
                         since {s.since.slice(0, 4)}{s.trial ? ' · trial' : ''}{!s.active ? ' · inactive' : ''}
                       </span>
@@ -195,6 +197,7 @@ export function StaffPage() {
                   <dt className="text-muted">Notes</dt><dd>{selected.notes || '—'}</dd>
                 </dl>
                 <UsualWeekCard s={selected} />
+                <StaffChatSection staffId={selected.id} firstName={selected.name.split(' ')[0]} />
                 <CardHeader className="border-t">Upcoming</CardHeader>
                 {events.filter((e) => e.date >= TODAY && e.runSheet.team.includes(selected.id)).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6).map((e) => (
                   <Row key={e.id} t={dayShort(e.date)}>

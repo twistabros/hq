@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { CHECKLIST } from '../../data/types'
 import { TODAY, dayFull, fmtDuration, fromMin, toMin } from '../../lib/date'
-import { OFFICE_SMS, staffApi, t5, uploadSlotPhoto, type ShiftView } from '../../lib/staffApi'
+import { staffApi, t5, uploadSlotPhoto, type ShiftView } from '../../lib/staffApi'
 import { Avatar, cx } from '../../components/ui'
 import { CameraIcon, MapIcon, PhoneIcon } from '../../components/icons'
 import { PButton, PCard, PLabel, StaffShell } from './StaffShell'
@@ -237,7 +237,7 @@ export function ShiftPage() {
         {isPast || (e.date === TODAY && crew.left_at) ? (
           <>Finished? <Link to={`/r/${token}`} className="underline">Send your hours, sales and notes</Link></>
         ) : (
-          <>After the event we'll text you a link for hours, sales and notes. Something wrong? <a href={OFFICE_SMS} className="underline">Message Twista Bros</a></>
+          <>After the event we'll text you a link for hours, sales and notes. Something wrong? <Link to={`/me/${me.link_token}/messages`} className="underline">Message Twista Bros</Link></>
         )}
       </p>
     </StaffShell>

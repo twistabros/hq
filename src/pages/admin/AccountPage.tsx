@@ -4,6 +4,7 @@ import { useStore } from '../../store/useStore'
 import { supabase, OPEN_ACCESS } from '../../lib/supabase'
 import { Button, Card, CardHeader, Chip, Field, inputCls } from '../../components/ui'
 import { AgentKeysCard } from '../../components/AgentKeysCard'
+import { StaffMessagesCard } from '../../components/StaffChat'
 
 type Msg = { ok: boolean; text: string } | null
 
@@ -162,6 +163,7 @@ export function AccountPage() {
           </div>
         </Card>
 
+        <StaffMessagesCard />
         <AgentKeysCard />
       </section>
     </div>

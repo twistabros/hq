@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom'
 import { cx } from '../../../components/ui'
-import { OFFICE_SMS, staffApi, uploadStaffPhoto, type StaffHome } from '../../../lib/staffApi'
+import { useAuth } from '../../../store/useAuth'
+import { staffApi, uploadStaffPhoto, type StaffHome } from '../../../lib/staffApi'
 import { Face } from './ui'
 import { Bad, Wait } from '../ShiftPage'
 import { stepOf, toConfirm, todayShift } from './shift'
@@ -35,6 +36,10 @@ export function StaffApp() {
   const [home, setHome] = useState<StaffHome | null | undefined>(undefined)
   const [err, setErr] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
+  // admins who opened "View as" get a way back; staff never sign in, so they never see it
+  const authStatus = useAuth((s) => s.status)
+  const authInit = useAuth((s) => s.init)
+  useEffect(() => authInit(), [authInit])
   const loc = useLocation()
 
   const refresh = useCallback(async () => {
@@ -72,7 +77,7 @@ export function StaffApp() {
     { to: `${base}/availability`, label: 'Availability', icon: I.avail, badge: availReply ? <Badge tone="bad">Reply</Badge> : null },
     { to: `${base}/hours`, label: 'My hours', icon: I.hours },
   ]
-  const title = items.find((x) => (x.end ? loc.pathname.replace(/\/$/, '') === base : loc.pathname.startsWith(x.to)))?.label ?? 'Today'
+  const title = loc.pathname.startsWith(`${base}/messages`) ? 'Messages' : items.find((x) => (x.end ? loc.pathname.replace(/\/$/, '') === base : loc.pathname.startsWith(x.to)))?.label ?? 'Today'
 
   const nav = (
     <nav aria-label="Main" className="flex h-full flex-col gap-1 px-3 pt-4 pb-5">
@@ -96,9 +101,14 @@ export function StaffApp() {
         </NavLink>
       ))}
       <div className="mt-auto flex flex-col gap-3 pt-6">
-        <a href={OFFICE_SMS} className="flex h-[52px] items-center gap-3.5 rounded-[14px] border border-[#d6d6d2] px-3.5 text-[15px] font-semibold">
+        <NavLink
+          to={`${base}/messages`}
+          onClick={() => setOpen(false)}
+          className={({ isActive }) => cx('flex h-[52px] items-center gap-2.5 rounded-[14px] border px-3 text-[14.5px] font-semibold whitespace-nowrap [&>svg]:shrink-0', isActive ? 'border-ink bg-ink text-white' : 'border-[#d6d6d2]')}
+        >
           <Ico d={I.chat} /> Message Twista Bros
-        </a>
+          {!!home.me.chat_unread && <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11.5px] font-bold text-white">{home.me.chat_unread}</span>}
+        </NavLink>
         <PhotoPicker ctx={{ home, token: staffToken, refresh }} className="flex items-center gap-2.5 rounded-[14px] px-1.5 py-1 hover:bg-surface-3">
           {(busy) => (
             <>
@@ -120,10 +130,19 @@ export function StaffApp() {
   )
 
   return (
+    <>
+    {authStatus === 'admin' && (
+      <div className="relative z-50 flex h-11 items-center gap-3 bg-brand px-3.5 text-[13.5px] text-white lg:px-5">
+        <span className="min-w-0 flex-1 truncate">Admin view · you're seeing what <b className="font-semibold">{home.me.name}</b> sees</span>
+        <Link to={`/staff?id=${home.me.id}`} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-white px-3 text-[13px] font-semibold text-brand">
+          ← Back to admin
+        </Link>
+      </div>
+    )}
     <div className="min-h-screen bg-ground text-ink lg:flex">
       {/* wide screens: fixed sidebar */}
       <aside className="hidden w-[248px] shrink-0 border-r border-line bg-surface lg:block">
-        <div className="sticky top-0 h-screen">{nav}</div>
+        <div className={cx('sticky top-0', authStatus === 'admin' ? 'h-[calc(100vh-44px)]' : 'h-screen')}>{nav}</div>
       </aside>
 
       {/* phones: slide-out from the left */}
@@ -146,6 +165,7 @@ export function StaffApp() {
         </main>
       </div>
     </div>
+    </>
   )
 }
 

@@ -19,7 +19,7 @@ Admins create keys in **Account → Agent API keys**. The key is shown once; onl
 |---|---|
 | `read` | `list_events`, `get_event`, `list_staff`, `get_staff_schedule`, `get_availability`, `find_available_staff`, `list_fleet`, `get_reports`, `list_messages`, `get_maintenance_log`, `query_records` |
 | `write` | `create_event`, `update_event`, `assign_staff`, `unassign_staff`, `set_crew_status`, `add_maintenance_log`, `create_records`, `update_records`, `delete_records` |
-| `message` | `send_roster`, `nudge_crew`, `request_report`, `request_availability`, `send_message` |
+| `message` | `send_roster`, `nudge_crew`, `request_report`, `request_availability`, `send_message`, `get_staff_inbox`, `reply_to_staff`, `mark_staff_messages_handled` |
 
 Every call (ok or not, with its arguments) is logged to `agent_audit` and shown on the Account page.
 Messages from agents are written to `messages` with `status = 'queued'` and `sent_by = 'agent:<key name>'`, the same pipeline the automations use. They go out as real SMS once the messaging phase sends queued rows.
@@ -27,6 +27,19 @@ Messages from agents are written to `messages` with `status = 'queued'` and `sen
 **Full access.** `query_records`, `create_records` (with `on_conflict` for upserts), `update_records` and `delete_records` reach every column of every app table: staff, trailers, cars, equipment, events, event_crew, availability, availability_requests, messages, maintenance_log, settings and admin_users. A `write` key can add, edit or delete anything the admin app can.
 
 `assign_staff` never refuses: double-booking, a day the person said no to, an inactive person or a cancelled event come back as `warnings`. The only checks left: `update_records` / `delete_records` need a non-empty `match` (so a slip can't wipe a whole table), the database's own constraints still apply (e.g. trailer status must be ready, gas-due or service), and `agent_keys` / `agent_audit` are off-limits so an agent can't mint keys or erase its audit trail.
+
+## Staff messages ("Message Twista Bros")
+
+Staff write from the staff app's **Message Twista Bros** screen. Messages land in `staff_chat` and wait for the agent:
+
+- `get_staff_inbox`: everyone with unanswered messages, oldest first, with their recent chat, shifts for the next 7 days and phone.
+- `reply_to_staff` `{staff_id, body}`: the reply appears in their app straight away (no SMS) and marks their messages handled. Pass `keep_open: true` for things an admin should follow up (pay, complaints, injuries).
+- `mark_staff_messages_handled` `{staff_id}`: nothing to say back.
+- `get_staff_chat` `{staff_id}` (read): the whole thread.
+
+**Waking the agent.** Set a webhook on **Account → Staff messages** and every new staff message is POSTed there as JSON (`type: "staff_message"`, `staff_id`, `staff_name`, `staff_phone`, `body`, `at`), so a bot you run (e.g. `examples/grokbot`) can answer at once. Grok in the grok.com app can't be woken by a webhook: give it a scheduled task such as *every 10 minutes, check get_staff_inbox and reply to anyone waiting*.
+
+Admins see every chat on the Staff page (open a person) and can reply there too; people with messages waiting get a red badge in the list.
 
 ## Grok (subscription app)
 

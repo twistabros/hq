@@ -15,6 +15,7 @@ import { StaffApp } from './pages/staff/app/StaffApp'
 import { TodayPage } from './pages/staff/app/TodayPage'
 import { ShiftsPage } from './pages/staff/app/ShiftsPage'
 import { AvailabilityPage as StaffAvailabilityPage } from './pages/staff/app/AvailabilityPage'
+import { MessagesPage } from './pages/staff/app/MessagesPage'
 import { HoursPage } from './pages/staff/app/HoursPage'
 import { AvailabilityReplyPage } from './pages/staff/AvailabilityReplyPage'
 import { ReportSubmitPage } from './pages/staff/ReportSubmitPage'
@@ -31,6 +32,7 @@ export default function App() {
           <Route path="shifts" element={<ShiftsPage />} />
           <Route path="availability" element={<StaffAvailabilityPage />} />
           <Route path="hours" element={<HoursPage />} />
+          <Route path="messages" element={<MessagesPage />} />
         </Route>
         <Route path="a/:weekStart/:staffToken" element={<AvailabilityReplyPage />} />
 

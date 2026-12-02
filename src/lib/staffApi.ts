@@ -31,9 +31,12 @@ export interface HomeShift {
   team: Team
 }
 
+/** One message in the staff app chat. sender 'agent' and 'admin' both show as Twista Bros. */
+export interface ChatMsg { id: string; at: string; sender: 'staff' | 'agent' | 'admin'; sender_name: string | null; body: string; handled: boolean }
+
 export interface StaffHome {
   today: string
-  me: { id: string; name: string; roles: string[]; trial: boolean; min_to_warehouse: number; link_token: string; photo_url: string | null }
+  me: { id: string; name: string; roles: string[]; trial: boolean; min_to_warehouse: number; link_token: string; photo_url: string | null; chat_unread?: number }
   next_week: { week_start: string; asked: boolean; replied: boolean }
   shifts: HomeShift[]
 }
@@ -74,6 +77,8 @@ export const staffApi = {
     }),
   photoSlot: (token: string, stage: 'setup' | 'packup', slot: 1 | 2, url: string) => rpc<void>('shift_photo_slot', { p_token: token, p_stage: stage, p_slot: slot, p_url: url }),
   availability: (staffToken: string, week: string) => rpc<AvailabilityView>('availability_view', { p_staff_token: staffToken, p_week: week }),
+  chat: (staffToken: string) => rpc<ChatMsg[]>('chat_view', { p_staff_token: staffToken }),
+  chatSend: (staffToken: string, body: string) => rpc<ChatMsg>('chat_send', { p_staff_token: staffToken, p_body: body }),
   setPhoto: (staffToken: string, url: string | null) => rpc<string | null>('staff_set_photo', { p_staff_token: staffToken, p_url: url }),
   setAvailability: (staffToken: string, week: string, days: Record<string, Avail>, usual?: UsualWeek) =>
     rpc<void>('availability_set', { p_staff_token: staffToken, p_week: week, p_days: days, p_usual: usual ?? null }),
@@ -120,7 +125,8 @@ export function getFix(): Promise<Fix> {
   })
 }
 
-export const OFFICE_SMS = 'sms:0477304055'
+export const OFFICE_PHONE = '0477304055'
+export const OFFICE_SMS = `sms:${OFFICE_PHONE}`
 
 export const t5 = (t: string | null | undefined) => (t ? t.slice(0, 5) : null)
 
