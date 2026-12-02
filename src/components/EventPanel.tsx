@@ -186,7 +186,6 @@ export function EventPanel({
               <input
                 type="text"
                 value={event.runSheet.lights ?? ''}
-                placeholder="e.g. Lights A, or No"
                 onChange={(e) => setRunSheet(event.id, { lights: e.target.value === '' ? null : e.target.value })}
                 className={cx(inputCls, 'h-7 w-[220px]')}
               />
@@ -197,7 +196,6 @@ export function EventPanel({
                 <input
                   type="text"
                   value={event.runSheet.generatorId ?? ''}
-                  placeholder="e.g. Generator 2, or No · power on site"
                   onChange={(e) => setRunSheet(event.id, { generatorId: e.target.value === '' ? null : e.target.value })}
                   className={cx(inputCls, 'h-7 w-[220px]')}
                 />
