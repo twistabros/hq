@@ -17,14 +17,14 @@ Admins create keys in **Account → Agent API keys**. The key is shown once; onl
 
 | Scope | Tools |
 |---|---|
-| `read` | `list_events`, `get_event`, `list_staff`, `get_staff_schedule`, `get_availability`, `find_available_staff`, `list_fleet`, `get_reports`, `list_messages`, `get_maintenance_log`, `query_records` |
-| `write` | `create_event`, `update_event`, `assign_staff`, `unassign_staff`, `set_crew_status`, `add_maintenance_log`, `create_records`, `update_records`, `delete_records` |
+| `read` | `list_events`, `get_event`, `list_staff`, `get_staff_schedule`, `get_availability`, `find_available_staff`, `list_fleet`, `get_reports`, `list_messages`, `get_maintenance_log`, `find_leads`, `query_records` |
+| `write` | `create_event`, `update_event`, `assign_staff`, `unassign_staff`, `set_crew_status`, `add_maintenance_log`, `upsert_leads`, `create_records`, `update_records`, `delete_records` |
 | `message` | `send_roster`, `nudge_crew`, `request_report`, `request_availability`, `send_message`, `get_staff_inbox`, `reply_to_staff`, `mark_staff_messages_handled` |
 
 Every call (ok or not, with its arguments) is logged to `agent_audit` and shown on the Account page.
 Messages from agents are written to `messages` with `status = 'queued'` and `sent_by = 'agent:<key name>'`, the same pipeline the automations use. They go out as real SMS once the messaging phase sends queued rows.
 
-**Full access.** `query_records`, `create_records` (with `on_conflict` for upserts), `update_records` and `delete_records` reach every column of every app table: staff, trailers, cars, equipment, events, event_crew, availability, availability_requests, messages, maintenance_log, settings and admin_users. A `write` key can add, edit or delete anything the admin app can.
+**Full access.** `query_records`, `create_records` (with `on_conflict` for upserts), `update_records` and `delete_records` reach every column of every app table: staff, trailers, cars, equipment, events, event_crew, availability, availability_requests, messages, maintenance_log, settings, admin_users, companies and people. A `write` key can add, edit or delete anything the admin app can.
 
 `assign_staff` never refuses: double-booking, a day the person said no to, an inactive person or a cancelled event come back as `warnings`. The only checks left: `update_records` / `delete_records` need a non-empty `match` (so a slip can't wipe a whole table), the database's own constraints still apply (e.g. trailer status must be ready, gas-due or service), and `agent_keys` / `agent_audit` are off-limits so an agent can't mint keys or erase its audit trail.
 
@@ -40,6 +40,23 @@ Staff write from the staff app's **Message Twista Bros** screen. Messages land i
 **Waking the agent.** Set a webhook on **Account → Staff messages** and every new staff message is POSTed there as JSON (`type: "staff_message"`, `staff_id`, `staff_name`, `staff_phone`, `body`, `at`), so a bot you run (e.g. `examples/grokbot`) can answer at once. Grok in the grok.com app can't be woken by a webhook: give it a scheduled task such as *every 10 minutes, check get_staff_inbox and reply to anyone waiting*.
 
 Admins see every chat on the Staff page (open a person) and can reply there too; people with messages waiting get a red badge in the list.
+
+## Sales leads
+
+Leads are `companies` and the `people` at them, shown on **Sales → Leads**. Each has a `stage` (new, contacted, replied, won, lost), a `source` (manual, agent, csv) and a `source_detail` saying where it came from. People also have `do_not_email`.
+
+- `upsert_leads` `{companies?, people?, source?, source_detail?}` (write): bulk import, up to 500 of each per call, and safe to re-run. People match on email (stored lower-case), or on name + company when there's no email. Companies match on website domain (`https://www.x.com.au/about` → `x.com.au`), or on name. A matched row only gets the fields you pass, so blanks never wipe data. Give a person's company as `company_id`, `company_domain` or `company_name`; a company that doesn't exist is created from `company_name`. The result lists what was created, updated and skipped, with the reason for each skip.
+- `find_leads` `{kind?: "people" | "companies", search?, stage?, company_id?, limit?}` (read): people come with their company; companies with a head count.
+
+```json
+{"name": "upsert_leads", "arguments": {
+  "source_detail": "Inner-north primary schools",
+  "companies": [{"name": "Brunswick Primary School", "website": "brunswickps.vic.edu.au", "type": "School", "suburb": "Brunswick"}],
+  "people": [{"name": "Sarah Nguyen", "email": "s.nguyen@brunswickps.vic.edu.au", "role": "Business manager", "company_domain": "brunswickps.vic.edu.au"}]
+}}
+```
+
+Change a stage or other field with `update_records` on `people` / `companies`.
 
 ## Grok (subscription app)
 

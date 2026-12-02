@@ -184,3 +184,40 @@ export const WAREHOUSE = {
   name: 'Warehouse',
   suburb: 'Laverton North',
 }
+
+/* ---------- sales ---------- */
+
+export type LeadStage = 'new' | 'contacted' | 'replied' | 'won' | 'lost'
+export const LEAD_STAGES: LeadStage[] = ['new', 'contacted', 'replied', 'won', 'lost']
+export type LeadSource = 'manual' | 'agent' | 'csv'
+
+export interface Company {
+  id: string
+  name: string
+  domain: string | null
+  website: string | null
+  type: string | null
+  suburb: string | null
+  phone: string | null
+  notes: string | null
+  stage: LeadStage
+  source: LeadSource
+  sourceDetail: string | null
+  createdAt: string
+}
+
+export interface Person {
+  id: string
+  companyId: string | null
+  firstName: string
+  lastName: string
+  email: string | null
+  phone: string | null
+  role: string | null
+  notes: string | null
+  stage: LeadStage
+  doNotEmail: boolean
+  source: LeadSource
+  sourceDetail: string | null
+  createdAt: string
+}
