@@ -239,8 +239,8 @@ export const availability: AvailabilityWeek[] = [
 ]
 
 export const messages: Message[] = [
-  { id: 'm1', at: '2026-11-30T09:00', to: 'all', kind: 'availability', text: 'Which days can you work next week (7–13 Dec)? Tap to answer: hq.twistabros.com.au/a/…' },
-  { id: 'm2', at: '2026-12-07T09:00', to: 'all', kind: 'availability', text: 'Which days can you work next week (14–20 Dec)? Tap to answer: hq.twistabros.com.au/a/…' },
+  { id: 'm1', at: '2026-11-30T09:00', to: 'all', kind: 'availability', text: 'When can you work next week (7–13 Dec)? Tap to answer: hq.twistabros.com.au/a/…' },
+  { id: 'm2', at: '2026-12-07T09:00', to: 'all', kind: 'availability', text: 'When can you work next week (14–20 Dec)? Tap to answer: hq.twistabros.com.au/a/…' },
   { id: 'm3', at: '2026-12-07T14:02', to: 'sp', kind: 'roster', eventId: 'e50b', text: "You're on a shift 🍟 Wed 10 Dec · Wilandra Rise PS Fun Fair · LEAVE warehouse 12:00…" },
   { id: 'm4', at: '2026-12-07T14:02', to: 'ak', kind: 'roster', eventId: 'e50b', text: "You're on a shift 🍟 Wed 10 Dec · Wilandra Rise PS Fun Fair · LEAVE warehouse 12:00…" },
   { id: 'm5', at: '2026-12-08T00:30', to: 'pr', kind: 'report', eventId: 'e49b', text: 'How did St Kilda go? Send your hours, sales and notes: hq.twistabros.com.au/r/…' },
@@ -248,10 +248,10 @@ export const messages: Message[] = [
 ]
 
 export const maintenanceLog: MaintenanceLog[] = [
-  { id: 'l1', at: '2026-12-01', what: 'Gas swapped', target: 'Crown, Crown 2, Crown 4, B1', by: 'Musti' },
+  { id: 'l1', at: '2026-12-01', what: 'Gas swapped', target: 'Crown, Crown 2, Crown 4, B1', by: 'Admin' },
   { id: 'l2', at: '2026-11-30', what: 'Gas swapped', target: 'Werribee Big', by: 'Sam · from trailer check' },
-  { id: 'l3', at: '2026-11-28', what: 'Repair', target: 'Juice Box', by: 'Musti', cost: 380, note: 'Tyre blowout on Monash, towed to Werribee Tyres' },
-  { id: 'l4', at: '2026-11-28', what: 'Gas swapped', target: '2 Fryer', by: 'Musti' },
+  { id: 'l3', at: '2026-11-28', what: 'Repair', target: 'Juice Box', by: 'Admin', cost: 380, note: 'Tyre blowout on Monash, towed to Werribee Tyres' },
+  { id: 'l4', at: '2026-11-28', what: 'Gas swapped', target: '2 Fryer', by: 'Admin' },
   { id: 'l5', at: '2026-11-22', what: 'Oil changed', target: 'Crown 4', by: 'Maya · from trailer check' },
-  { id: 'l6', at: '2026-11-14', what: 'Gas swapped', target: 'Crown 3', by: 'Musti' },
+  { id: 'l6', at: '2026-11-14', what: 'Gas swapped', target: 'Crown 3', by: 'Admin' },
 ]

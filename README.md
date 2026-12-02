@@ -25,8 +25,13 @@ Then open http://localhost:5173.
 
 **Staff (phone, no login, the link is the key)**
 - `/s/:eventId/:staffId` the shift page a roster text opens: confirm, run sheet, trailer check, setup photos, notes
-- `/me/:staffId` my shifts
-- `/a/:weekStart/:staffId` availability reply
+- `/me/:staffToken` the staff app, with a left nav (sidebar on desktop, slide-out on phones):
+  - **Today**: event day in 5 steps: clock on at the warehouse (location checked) → load up + Leaving now → 2 setup photos (front, inside) → 2 pack-up photos (inside the trailer) → clock off at the warehouse (locked until the pack-up photos are in; leads add sales here)
+  - **My shifts**: upcoming (confirm in place) and past
+  - **Availability**: per day, Morning / Afternoon / Evening (tap the day for all day or off), week by week
+  - **My hours**: hours by week, from clock on/off
+  - The warehouse location pin is set under Automations → Warehouse; clocking on/off more than 300 m away is flagged to admin
+- `/a/:weekStart/:staffToken` old availability text link, now opens the staff app's Availability page
 - `/r/:eventId/:staffId` submit hours, sales, notes
 
 The demo clock is fixed at Tue 8 Dec 2026 (`src/lib/date.ts`). Seed data lives in `src/data/seed.ts`.

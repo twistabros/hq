@@ -324,7 +324,7 @@ function MaintenanceTab() {
               className="flex flex-col gap-2.5 px-4 py-3.5"
               onSubmit={(e) => {
                 e.preventDefault()
-                logMaintenance({ what: form.what, target: form.target, by: 'Musti', at: form.date, cost: form.cost ? Number(form.cost) : undefined, note: form.note || undefined })
+                logMaintenance({ what: form.what, target: form.target, by: 'Admin', at: form.date, cost: form.cost ? Number(form.cost) : undefined, note: form.note || undefined })
                 setForm({ ...form, cost: '', note: '' })
               }}
             >

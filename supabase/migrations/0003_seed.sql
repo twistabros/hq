@@ -199,11 +199,11 @@ insert into messages (id, at, to_staff, to_all, kind, body, event_id, status) va
   ('m6', '2026-12-08T09:00', 'pr', false, 'nudge', 'Still need your report for St Kilda Night Market (Thu). 30 seconds: hq.twistabros.com.au/r/…', 'e49b', 'simulated')
   on conflict do nothing;
 insert into maintenance_log (id, at, what, target, by, cost, note) values
-  ('l1', '2026-12-01', 'Gas swapped', 'Crown, Crown 2, Crown 4, B1', 'Musti', null, null),
+  ('l1', '2026-12-01', 'Gas swapped', 'Crown, Crown 2, Crown 4, B1', 'Admin', null, null),
   ('l2', '2026-11-30', 'Gas swapped', 'Werribee Big', 'Sam · from trailer check', null, null),
-  ('l3', '2026-11-28', 'Repair', 'Juice Box', 'Musti', 380, 'Tyre blowout on Monash, towed to Werribee Tyres'),
-  ('l4', '2026-11-28', 'Gas swapped', '2 Fryer', 'Musti', null, null),
+  ('l3', '2026-11-28', 'Repair', 'Juice Box', 'Admin', 380, 'Tyre blowout on Monash, towed to Werribee Tyres'),
+  ('l4', '2026-11-28', 'Gas swapped', '2 Fryer', 'Admin', null, null),
   ('l5', '2026-11-22', 'Oil changed', 'Crown 4', 'Maya · from trailer check', null, null),
-  ('l6', '2026-11-14', 'Gas swapped', 'Crown 3', 'Musti', null, null)
+  ('l6', '2026-11-14', 'Gas swapped', 'Crown 3', 'Admin', null, null)
   on conflict do nothing;
 insert into settings (key, value) values ('warehouse', '{"name":"Warehouse","suburb":"Laverton North","address":""}') on conflict do nothing;

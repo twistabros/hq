@@ -249,6 +249,17 @@ export function EventPanel({
                           const late = event.runSheet.leave ? toMin(t) - toMin(event.runSheet.leave) : 0
                           return late > 5 ? <span className="font-semibold text-bad-ink"> · left {t} ({late} min late)</span> : <span className="text-ok-ink"> · left {t}</span>
                         })()}
+                        {(() => {
+                          const c = event.clock?.[id]
+                          if (!c) return null
+                          const far = (m: number | null) => (m != null && m > 300 ? <span className="font-semibold text-warn-ink"> ({m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${m} m`} from warehouse)</span> : null)
+                          return (
+                            <span className="text-ink-2">
+                              {' · on '}{c.on?.slice(11)}{far(c.onM)}
+                              {c.off ? <>{' · off '}{c.off.slice(11)}{far(c.offM)}</> : <span className="text-ok-ink"> · on the clock</span>}
+                            </span>
+                          )
+                        })()}
                       </span>
                     </span>
                     <span className="flex items-center gap-1.5">
@@ -264,11 +275,11 @@ export function EventPanel({
                 )
               })}
             </div>
-            {(() => {
-              const pics = event.runSheet.team.flatMap((id) => (event.photoUrls?.[id] ?? []).filter((u) => u.startsWith('http')).map((u) => ({ id, u })))
+            {([['Setup photos', event.photoUrls], ['Pack-up photos', event.packupUrls]] as const).map(([title, urls]) => {
+              const pics = event.runSheet.team.flatMap((id) => (urls?.[id] ?? []).filter((u) => u.startsWith('http')).map((u) => ({ id, u })))
               return pics.length > 0 ? (
-                <div className="mt-2.5">
-                  <p className="pb-1.5 text-[11px] font-semibold tracking-[.05em] text-muted uppercase">Setup photos · {pics.length}</p>
+                <div key={title} className="mt-2.5">
+                  <p className="pb-1.5 text-[11px] font-semibold tracking-[.05em] text-muted uppercase">{title} · {pics.length}</p>
                   <div className="flex flex-wrap gap-1.5">
                     {pics.map((p, i) => (
                       <a key={i} href={p.u} target="_blank" rel="noreferrer" title={staff.find((s) => s.id === p.id)?.name} className="block size-16 overflow-hidden rounded-md border border-line">
@@ -278,7 +289,7 @@ export function EventPanel({
                   </div>
                 </div>
               ) : null
-            })()}
+            })}
             {event.rosterSentAt && <p className="mt-2 text-[11px] text-muted">Roster first sent {stamp(event.rosterSentAt)}</p>}
           </div>
         )}

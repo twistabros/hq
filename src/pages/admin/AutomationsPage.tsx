@@ -58,7 +58,8 @@ export function AutomationsPage() {
   const recalc = useStore((s) => s.recalcDriveTimes)
   const [recalcMsg, setRecalcMsg] = useState<string | null>(null)
   const sync = settings.gcal_sync as { status?: string; last_at?: string; error?: string; added?: number; updated?: number; cancelled?: number } | undefined
-  const warehouse = (settings.warehouse ?? {}) as { name?: string; suburb?: string; address?: string }
+  const warehouse = (settings.warehouse ?? {}) as { name?: string; suburb?: string; address?: string; lat?: number; lng?: number }
+  const [pinMsg, setPinMsg] = useState<string | null>(null)
   const staff = useStore((s) => s.staff)
   const name = (id: string) => (id === 'all' ? 'everyone' : staff.find((x) => x.id === id)?.name ?? id)
   const set = (k: keyof typeof defaults, v: boolean | string) => {
@@ -108,6 +109,41 @@ export function AutomationsPage() {
               <div className="flex items-center gap-2">
                 <Button size="sm" onClick={() => void recalc().then(setRecalcMsg)}>Recalculate staff drive times</Button>
                 {recalcMsg && <span className="text-xs text-muted">{recalcMsg}</span>}
+              </div>
+              <label className="flex flex-col gap-1 text-xs text-muted">
+                Location pin (latitude, longitude) · staff clock on/off is checked against this
+                <input
+                  key={`${warehouse.lat},${warehouse.lng}`}
+                  className={inputCls}
+                  defaultValue={warehouse.lat != null && warehouse.lng != null ? `${warehouse.lat}, ${warehouse.lng}` : ''}
+                  placeholder="e.g. -37.8472, 144.7821"
+                  onBlur={(e) => {
+                    const m = e.target.value.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/)
+                    if (!e.target.value.trim()) return setSetting('warehouse', { ...warehouse, lat: null, lng: null })
+                    if (!m) return setPinMsg('Type it as latitude, longitude')
+                    setPinMsg(null)
+                    setSetting('warehouse', { ...warehouse, lat: Number(m[1]), lng: Number(m[2]) })
+                  }}
+                />
+              </label>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setPinMsg('Getting this device\'s location…')
+                    navigator.geolocation?.getCurrentPosition(
+                      (p) => {
+                        setSetting('warehouse', { ...warehouse, lat: Number(p.coords.latitude.toFixed(6)), lng: Number(p.coords.longitude.toFixed(6)) })
+                        setPinMsg(`Pinned (±${Math.round(p.coords.accuracy)} m)`)
+                      },
+                      () => setPinMsg("Couldn't get a location. Allow location for this site, or type the pin."),
+                      { enableHighAccuracy: true, timeout: 15000 },
+                    )
+                  }}
+                >
+                  Use this device's location
+                </Button>
+                <span className="text-xs text-muted">{pinMsg ?? (warehouse.lat == null ? 'Not set: clock on/off is recorded but not checked' : 'Over 300 m away is flagged')}</span>
               </div>
               <p className="text-[11.5px] text-muted">Needs the GOOGLE_MAPS_KEY secret (an API key with the Routes API enabled). New calendar events get their distance and drive time automatically once the address above is set.</p>
             </div>

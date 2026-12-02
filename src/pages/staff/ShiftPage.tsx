@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { CHECKLIST } from '../../data/types'
 import { TODAY, dayFull, fmtDuration, fromMin, toMin } from '../../lib/date'
-import { staffApi, t5, uploadSetupPhoto, type ShiftView } from '../../lib/staffApi'
+import { OFFICE_SMS, staffApi, t5, uploadSlotPhoto, type ShiftView } from '../../lib/staffApi'
 import { Avatar, cx } from '../../components/ui'
 import { CameraIcon, MapIcon, PhoneIcon } from '../../components/icons'
 import { PButton, PCard, PLabel, StaffShell } from './StaffShell'
@@ -69,13 +69,13 @@ export function ShiftPage() {
           <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-ok text-lg text-white">✓</span>
           <span>
             <span className="block text-[15px] font-semibold">You're confirmed</span>
-            <span className="text-[13px] text-ok-ink">Musti's been told. <Link to={`/me/${me.link_token}`} className="underline">See all my shifts</Link></span>
+            <span className="text-[13px] text-ok-ink">We've been told. <Link to={`/me/${me.link_token}`} className="underline">See all my shifts</Link></span>
           </span>
         </PCard>
       )}
       {status === 'declined' && (
         <PCard className="border-brand bg-brand-tint">
-          <p className="text-sm">You said you can't make it. Musti will find someone else. Changed your mind?</p>
+          <p className="text-sm">You said you can't make it. We'll find someone else. Changed your mind?</p>
           <PButton variant="dark" onClick={() => act(() => staffApi.respond(token, 'confirmed'))}>Actually, I can do it</PButton>
         </PCard>
       )}
@@ -105,7 +105,7 @@ export function ShiftPage() {
               ['Car', car ?? 'TBC'],
               ['Potato', e.potato != null ? `${e.potato} boxes` : 'TBC', 'text-[#8a5a00]'],
               ['Lights', e.lights ?? 'TBC'],
-              ['Generator', e.generator ?? 'TBC · check with Musti'],
+              ['Generator', e.generator ?? 'TBC · check with us'],
             ] as [string, React.ReactNode, string?][]
           ).map(([k, val, c]) => (
             <div key={k} className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-x-2.5 border-t border-line-2 py-2.5 text-[15px] first:border-t-0 first:pt-0">
@@ -152,8 +152,8 @@ export function ShiftPage() {
       </PCard>
 
       <PCard className="border-brand">
-        <PLabel className="text-brand">Setup · hot water → send 2 photos</PLabel>
-        <p className="text-[13.5px] leading-snug text-ink-2">Your shift doesn't start until both photos are in. Musti sees them straight away.</p>
+        <PLabel className="text-brand">Setup · send 2 photos: front + inside</PLabel>
+        <p className="text-[13.5px] leading-snug text-ink-2">Your shift doesn't start until both photos are in. We see them straight away.</p>
         <input
           ref={fileRef}
           type="file"
@@ -167,7 +167,7 @@ export function ShiftPage() {
             const slot = slotRef.current
             setUploading(slot)
             try {
-              await uploadSetupPhoto(token, e.id, me.id, f, slot + 1)
+              await uploadSlotPhoto(token, e.id, me.id, f, 'setup', (slot + 1) as 1 | 2)
               await refresh()
               setErr(null)
             } catch (x) {
@@ -189,12 +189,12 @@ export function ShiftPage() {
                 className={cx('relative flex aspect-[4/3] flex-1 flex-col items-center justify-center gap-1 overflow-hidden rounded-[10px] border text-xs', url ? 'border-ok bg-ok-tint text-ok-ink' : 'border-[1.5px] border-dashed border-[#b8b8b4] bg-surface-2 text-muted')}
               >
                 {real && <img src={url} alt="" className="absolute inset-0 size-full object-cover" />}
-                {uploading === i ? <span>Uploading…</span> : url ? <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-semibold', real ? 'bg-white/90 text-ok-ink' : '')}>✓ Sent{real ? ' · retake' : ''}</span> : <><CameraIcon width={24} height={24} />Photo {i + 1}</>}
+                {uploading === i ? <span>Uploading…</span> : url ? <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-semibold', real ? 'bg-white/90 text-ok-ink' : '')}>✓ Sent{real ? ' · retake' : ''}</span> : <><CameraIcon width={24} height={24} />{i === 0 ? 'Front' : 'Inside'}</>}
               </button>
             )
           })}
         </div>
-        <p className="text-[11px] text-muted">Tap a slot to take a photo of the hot water / setup. Musti sees it straight away.</p>
+        <p className="text-[11px] text-muted">Tap a slot: one of the front of the trailer, one of the inside. We see them straight away. Clock on/off and pack-up photos are in <Link to={`/me/${me.link_token}`} className="underline">your Today page</Link>.</p>
       </PCard>
 
       <PCard>
@@ -204,19 +204,16 @@ export function ShiftPage() {
         <div className="flex gap-2.5 rounded-lg bg-surface-3 px-2.5 py-2 text-[13.5px] leading-snug"><span>🚫</span><span>Do not put rubbish inside potato boxes.</span></div>
       </PCard>
 
-      {(e.management_notes || e.map_url) && (
+      {e.map_url && (
         <PCard>
-          <PLabel>Management notes · from the organiser</PLabel>
-          {e.map_url && (
-            <a href={e.map_url.startsWith('http') ? e.map_url : '#'} target="_blank" rel="noreferrer" className="flex items-center gap-2.5 rounded-[10px] border border-line bg-surface-2 p-2.5 text-left">
+          <PLabel>Site map</PLabel>
+          <a href={e.map_url.startsWith('http') ? e.map_url : '#'} target="_blank" rel="noreferrer" className="flex items-center gap-2.5 rounded-[10px] border border-line bg-surface-2 p-2.5 text-left">
               <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg bg-surface-3"><MapIcon width={20} height={20} /></span>
               <span>
                 <span className="block text-sm font-medium">Site map</span>
                 <span className="text-xs text-muted">Tap to open · shows your allocated spot</span>
               </span>
-            </a>
-          )}
-          <p className="text-sm leading-relaxed whitespace-pre-line text-ink-2">{e.management_notes}</p>
+          </a>
         </PCard>
       )}
 
@@ -240,7 +237,7 @@ export function ShiftPage() {
         {isPast || (e.date === TODAY && crew.left_at) ? (
           <>Finished? <Link to={`/r/${token}`} className="underline">Send your hours, sales and notes</Link></>
         ) : (
-          <>After the event we'll text you a link for hours, sales and notes. Something wrong? <a href="sms:0477304055" className="underline">Message Musti</a></>
+          <>After the event we'll text you a link for hours, sales and notes. Something wrong? <a href={OFFICE_SMS} className="underline">Message Twista Bros</a></>
         )}
       </p>
     </StaffShell>
@@ -254,7 +251,7 @@ export function Bad({ reason }: { reason?: string | null }) {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-2 px-6 text-center text-[13px] text-muted">
       <p>This link doesn't match a shift{reason ? ` (${reason})` : ''}.</p>
-      <p>Check the latest text from Twista Bros, or message Musti.</p>
+      <p>Check the latest text from Twista Bros, or message us.</p>
     </div>
   )
 }
