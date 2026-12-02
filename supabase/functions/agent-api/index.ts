@@ -72,6 +72,38 @@ const eventSummary = (e: any) => ({
 })
 const EVENT_SELECT = '*, trailer:trailers(name), car:cars(name), crew:event_crew(staff_id, status, position, staff(name))'
 
+/* ---------- generic table access ---------- */
+// Every app table. agent_keys and agent_audit are left out so an agent can't mint its own keys or erase its tracks.
+const TABLE_COLUMNS: Record<string, string> = {
+  staff: 'id, name, phone, suburb, km_to_warehouse, min_to_warehouse, roles (text[]: drive, english), since, licence, usual_days, notes, active, trial, reliability (0-100), link_token, photo_url',
+  trailers: 'id, name, other_brand, gas_checked, oil_checked, oil_events_since, tyres_checked, rego_due, gas_compliance (dates), status (ready | gas-due | service), note, sort',
+  cars: 'id, name, tows (large | small | none), rego_due, service_km, odometer, tyres (ok | worn), fuel_card, sort',
+  equipment: 'id, name, kind (generator | lights), detail, where_now, returned, fuel, service (ok | due), note',
+  events: 'id, title, date, start_time, end_time, venue, address, suburb, km, mins, type, crowd, arrival, closing, needed_crew, leave_time, trailer_id, trailer_custom, car_id, car_custom, potato, lights, generator, priority_notes, management_notes, map_url, roster_sent_at, multi_day_of, cancelled, source (manual | gcal | demo), gcal_id',
+  event_crew: 'event_id + staff_id (key), status (unsent | sent | confirmed | declined), position, checklist (text[]), photo_urls, packup_urls, report_start, report_end, report_sales, report_notes, report_submitted_at, left_at, clock_on_at, clock_off_at, token',
+  availability: 'week_start (Monday) + staff_id (key), days (json: {"YYYY-MM-DD": "yes" | "no" | ["morning","afternoon","evening"]}), replied_at',
+  availability_requests: 'week_start (key), requested_at',
+  messages: 'id, at, to_staff, to_all, kind (roster | availability | reminder | nudge | report | other), body, event_id, channel, status (queued | sent | failed | simulated), sent_by. New rows are queued to send as SMS.',
+  maintenance_log: 'id, at (date), what, target, by, cost, note',
+  settings: 'key, value (json). Keys include automations, warehouse, site_url, admin_emails.',
+  admin_users: 'user_id, email, name, phone',
+}
+const TABLES = Object.keys(TABLE_COLUMNS)
+const TABLE_DOC = 'Tables and columns:\n' + TABLES.map((t) => `- ${t}: ${TABLE_COLUMNS[t]}`).join('\n')
+const OPS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'like', 'ilike', 'in', 'is']
+// deno-lint-ignore no-explicit-any
+function applyFilters(q: any, filters?: Args) {
+  for (const [col, v] of Object.entries(filters ?? {})) {
+    if (v && typeof v === 'object' && !Array.isArray(v) && 'op' in v) {
+      if (!OPS.includes(v.op)) fail(`unknown op ${v.op}; use one of ${OPS.join(', ')}`)
+      q = q[v.op](col, v.value)
+    } else if (Array.isArray(v)) q = q.in(col, v)
+    else if (v === null) q = q.is(col, null)
+    else q = q.eq(col, v)
+  }
+  return q
+}
+
 /* ---------- tools ---------- */
 const tools: Tool[] = [
   // ----- read -----
@@ -87,7 +119,7 @@ const tools: Tool[] = [
     async run(a, { db }) {
       const from = a.from ?? melToday()
       const to = a.to ?? addDays(from, 6)
-      let q = db.from('events').select(EVENT_SELECT).gte('date', from).lte('date', to).order('date').order('start_time').limit(300)
+      let q = db.from('events').select(EVENT_SELECT).gte('date', from).lte('date', to).order('date').order('start_time').limit(5000)
       if (!a.include_cancelled) q = q.eq('cancelled', false)
       if (a.search) {
         const s = String(a.search).replace(/[%,()]/g, ' ')
@@ -240,7 +272,7 @@ const tools: Tool[] = [
       event_id: { type: 'string' }, staff_id: { type: 'string' },
       kind: { type: 'string', enum: ['roster', 'availability', 'reminder', 'nudge', 'report', 'other'] },
       since: { type: 'string', description: 'ISO date or timestamp.' },
-      limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Default 50.' },
+      limit: { type: 'integer', minimum: 1, maximum: 5000, description: 'Default 50.' },
     } },
     async run(a, { db }) {
       let q = db.from('messages').select('id, at, to_staff, kind, body, event_id, status, sent_by').order('at', { ascending: false }).limit(a.limit ?? 50)
@@ -254,7 +286,7 @@ const tools: Tool[] = [
   {
     name: 'get_maintenance_log', scope: 'read',
     description: 'Fleet maintenance log, newest first.',
-    parameters: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 200 } } },
+    parameters: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 5000 } } },
     async run(a, { db }) {
       return { entries: must(await db.from('maintenance_log').select('*').order('at', { ascending: false }).limit(a.limit ?? 50)) }
     },
@@ -303,21 +335,20 @@ const tools: Tool[] = [
   },
   {
     name: 'assign_staff', scope: 'write',
-    description: 'Put a staff member on an event crew (status unsent: nothing is texted until send_roster). Refuses if they said no to that day or are already on another event that day, unless force is true. Sets the leave time if the event has none.',
-    parameters: { type: 'object', properties: { event_id: { type: 'string' }, staff_id: { type: 'string' }, force: { type: 'boolean' } }, required: ['event_id', 'staff_id'] },
+    description: 'Put a staff member on an event crew (status unsent: nothing is texted until send_roster). Assigns even if they said no to that day, are on another event that day, are inactive, or the event is cancelled; any of those come back as warnings. Sets the leave time if the event has none.',
+    parameters: { type: 'object', properties: { event_id: { type: 'string' }, staff_id: { type: 'string' }, force: { type: 'boolean', description: 'Ignored; kept for older clients.' } }, required: ['event_id', 'staff_id'] },
     async run(a, { db }) {
       const ev = await getEvent(db, a.event_id)
-      if (ev.cancelled) fail('event is cancelled')
       const s = must(await db.from('staff').select('id, name, active').eq('id', a.staff_id).maybeSingle()) ?? fail(`no staff with id ${a.staff_id}`)
-      if (!s.active) fail(`${s.name} is inactive`)
       const crew = must(await db.from('event_crew').select('staff_id').eq('event_id', ev.id)) as any[]
       if (crew.some((c) => c.staff_id === s.id)) return { already_assigned: true, event_id: ev.id, staff_id: s.id }
       const warnings: string[] = []
+      if (ev.cancelled) warnings.push('the event is cancelled')
+      if (!s.active) warnings.push(`${s.name} is marked inactive`)
       const av = must(await db.from('availability').select('days').eq('week_start', mondayOf(ev.date)).eq('staff_id', s.id).maybeSingle()) as any
       if (av?.days?.[ev.date] === 'no') warnings.push(`${s.name} said they are not available on ${ev.date}`)
       const other = must(await db.from('event_crew').select('events!inner(title, date, cancelled)').eq('staff_id', s.id).eq('events.date', ev.date).eq('events.cancelled', false).neq('status', 'declined')) as any[]
       for (const o of other) warnings.push(`${s.name} is already on ${o.events.title} that day`)
-      if (warnings.length && !a.force) fail(`not assigned: ${warnings.join('; ')}. Pass force: true to assign anyway.`)
       must(await db.from('event_crew').insert({ event_id: ev.id, staff_id: s.id, position: crew.length }))
       let leave = hhmm(ev.leave_time)
       if (!leave) {
@@ -365,7 +396,6 @@ const tools: Tool[] = [
     parameters: { type: 'object', properties: { event_id: { type: 'string' }, staff_ids: { type: 'array', items: { type: 'string' }, description: 'Only these crew members (re-sends if already sent).' } }, required: ['event_id'] },
     async run(a, c) {
       const ev = await getEvent(c.db, a.event_id)
-      if (ev.cancelled) fail('event is cancelled')
       const crew = must(await c.db.from('event_crew').select('staff_id, status, token').eq('event_id', ev.id)) as any[]
       const pick = a.staff_ids ? crew.filter((x) => a.staff_ids.includes(x.staff_id)) : crew.filter((x) => x.status === 'unsent')
       if (a.staff_ids) for (const id of a.staff_ids) if (!crew.some((x) => x.staff_id === id)) fail(`${id} is not on this event`)
@@ -427,11 +457,11 @@ const tools: Tool[] = [
   },
   {
     name: 'send_message', scope: 'message',
-    description: 'Send a free-text SMS to specific staff, or to all active staff. Keep it short. Use the dedicated tools for rosters, nudges, reports and availability.',
+    description: 'Send a free-text SMS to specific staff, or to all active staff. Use the dedicated tools for rosters, nudges, reports and availability.',
     parameters: { type: 'object', properties: {
-      body: { type: 'string', maxLength: 600 },
+      body: { type: 'string' },
       staff_ids: { type: 'array', items: { type: 'string' } },
-      to_all: { type: 'boolean', description: 'Send to every active staff member. Must be true explicitly.' },
+      to_all: { type: 'boolean', description: 'Send to every active staff member.' },
       event_id: { type: 'string', description: 'Link the message to an event in the log.' },
     }, required: ['body'] },
     async run(a, c) {
@@ -442,6 +472,68 @@ const tools: Tool[] = [
       const unknown = ids.filter((i) => !known.has(i))
       if (unknown.length) fail(`unknown staff ids: ${unknown.join(', ')}`)
       return { sent: await queueMessages(c, ids.map((id) => ({ to_staff: id, kind: 'other', body: a.body, event_id: a.event_id ?? null }))) }
+    },
+  },
+
+  // ----- any table, any column -----
+  {
+    name: 'query_records', scope: 'read',
+    description: `Read rows from any HQ table, with any columns and filters. Use it for anything the specific tools don't cover.\n${TABLE_DOC}`,
+    parameters: { type: 'object', properties: {
+      table: { type: 'string', enum: TABLES },
+      filters: { type: 'object', description: 'Column → value for equality, or column → {"op": "eq|neq|gt|gte|lt|lte|like|ilike|in|is", "value": ...}. e.g. {"active": true, "name": {"op": "ilike", "value": "%sam%"}}' },
+      select: { type: 'string', description: 'Columns, comma separated (PostgREST syntax, embeds allowed). Default *.' },
+      order_by: { type: 'string' }, ascending: { type: 'boolean' },
+      limit: { type: 'integer', minimum: 1, maximum: 5000, description: 'Default 200.' },
+    }, required: ['table'] },
+    async run(a, { db }) {
+      let q = applyFilters(db.from(a.table).select(a.select ?? '*'), a.filters)
+      if (a.order_by) q = q.order(a.order_by, { ascending: a.ascending ?? true })
+      const rows = must(await q.limit(a.limit ?? 200)) as unknown[]
+      return { table: a.table, count: rows.length, rows }
+    },
+  },
+  {
+    name: 'create_records', scope: 'write',
+    description: `Add rows to any HQ table: new staff, trailers, cars, equipment, events, crew, availability, settings and so on. Pass on_conflict (the key columns) to upsert, i.e. update the row if it already exists. Ids are generated when left out.\n${TABLE_DOC}`,
+    parameters: { type: 'object', properties: {
+      table: { type: 'string', enum: TABLES },
+      values: { type: ['object', 'array'], items: { type: 'object' }, description: 'One row as an object, or several as an array of objects.' },
+      on_conflict: { type: 'string', description: 'Comma-separated key columns to upsert on, e.g. "id" or "week_start,staff_id".' },
+    }, required: ['table', 'values'] },
+    async run(a, c) {
+      let rows: Args[] = Array.isArray(a.values) ? a.values : [a.values]
+      if (a.table === 'messages') rows = rows.map((r) => ({ status: 'queued', ...r, sent_by: `agent:${c.key.name}` }))
+      const q = a.on_conflict ? c.db.from(a.table).upsert(rows, { onConflict: a.on_conflict }) : c.db.from(a.table).insert(rows)
+      const out = must(await q.select('*'))
+      return { table: a.table, created: out.length, rows: out }
+    },
+  },
+  {
+    name: 'update_records', scope: 'write',
+    description: `Change any columns on rows of any HQ table. match picks the rows (same format as query_records filters) and must not be empty, e.g. {"id": "sp"}; values holds the new column values.\n${TABLE_DOC}`,
+    parameters: { type: 'object', properties: {
+      table: { type: 'string', enum: TABLES },
+      match: { type: 'object', description: 'Which rows: column → value, or column → {"op", "value"}.' },
+      values: { type: 'object', description: 'Column → new value.' },
+    }, required: ['table', 'match', 'values'] },
+    async run(a, { db }) {
+      if (!Object.keys(a.match).length) fail('match is empty: name the rows to change, e.g. {"id": "..."}')
+      const out = must(await applyFilters(db.from(a.table).update(a.values), a.match).select('*')) as unknown[]
+      return { table: a.table, updated: out.length, rows: out }
+    },
+  },
+  {
+    name: 'delete_records', scope: 'write',
+    description: `Delete rows from any HQ table. match picks the rows (same format as query_records filters) and must not be empty. Deleting an event or staff member also removes their crew rows and availability.\n${TABLE_DOC}`,
+    parameters: { type: 'object', properties: {
+      table: { type: 'string', enum: TABLES },
+      match: { type: 'object', description: 'Which rows: column → value, or column → {"op", "value"}.' },
+    }, required: ['table', 'match'] },
+    async run(a, { db }) {
+      if (!Object.keys(a.match).length) fail('match is empty: name the rows to delete, e.g. {"id": "..."}')
+      const out = must(await applyFilters(db.from(a.table).delete(), a.match).select('*')) as unknown[]
+      return { table: a.table, deleted: out.length, rows: out }
     },
   },
 ]
@@ -459,7 +551,7 @@ function check(schema: Schema, a: unknown): Args {
     if (v === null) { if (!([] as string[]).concat(p.type).includes('null')) delete args[k]; continue }
     const types = ([] as string[]).concat(p.type).filter((t) => t !== 'null')
     const ok = types.some((t) =>
-      t === 'integer' ? Number.isInteger(v) : t === 'array' ? Array.isArray(v) && v.every((x) => typeof x === p.items.type) : typeof v === t)
+      t === 'integer' ? Number.isInteger(v) : t === 'array' ? Array.isArray(v) && v.every((x) => typeof x === p.items.type) : t === 'object' ? typeof v === 'object' && !Array.isArray(v) : typeof v === t)
     if (!ok) fail(`${k} must be ${types.join(' or ')}`)
     if (p.enum && !p.enum.includes(v)) fail(`${k} must be one of ${p.enum.join(', ')}`)
     if (p.pattern && !new RegExp(p.pattern).test(v as string)) fail(`${k} must look like ${p.pattern === DATE.pattern ? 'YYYY-MM-DD' : p.pattern === TIME.pattern ? 'HH:MM' : p.pattern}`)
@@ -527,7 +619,7 @@ async function mcp(c: Ctx, msg: any): Promise<unknown | null> {
         protocolVersion: MCP_VERSIONS.includes(v) ? v : MCP_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER,
-        instructions: 'Twista Bros HQ: rostering for a hot-chip food-truck business in Melbourne. Dates are YYYY-MM-DD, times HH:MM, Melbourne local. Look things up (list_events, find_available_staff) before changing them. Messaging tools text real staff.',
+        instructions: 'Twista Bros HQ: rostering for a hot-chip food-truck business in Melbourne. Dates are YYYY-MM-DD, times HH:MM, Melbourne local. Use the specific tools for everyday rostering; query_records / create_records / update_records / delete_records reach every table and column (staff, trailers, cars, equipment, events, crew, availability, messages, maintenance, settings). Messaging tools and new messages rows text real staff.',
       })
     }
     case 'ping': return ok({})
