@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Staff } from '../data/types'
 import { Link } from 'react-router-dom'
 import { EventForm } from './EventForm'
+import { DraftInput, DraftTextarea } from './DraftInput'
 import type { CrewStatus, Event } from '../data/types'
 import { carClashes, carLabel, driveToVenue, eventStatus, findGenerator, isCustom, trailerClashes, trailerLabel, useStore } from '../store/useStore'
 import { NOW, TODAY, dayFull, fmtDuration, stamp, toMin } from '../lib/date'
@@ -135,10 +136,10 @@ export function EventPanel({
             <div className={cx(row, 'rounded-md bg-brand-tint px-1 -mx-1')}>
               <span className={cx(lbl, 'pl-1 text-brand')}>Leave</span>
               <span className="flex flex-wrap items-center gap-2">
-                <input
+                <DraftInput
                   type="time"
                   value={event.runSheet.leave ?? ''}
-                  onChange={(e) => setRunSheet(event.id, { leave: e.target.value || null })}
+                  onCommit={(v) => setRunSheet(event.id, { leave: v || null })}
                   className={cx(inputCls, 'h-7 w-[118px] border-brand font-semibold')}
                 />
                 <span className="text-[11px] text-bad-ink">
@@ -170,25 +171,25 @@ export function EventPanel({
             <div className={row}>
               <span className={cx(lbl, 'text-[#8a5a00]')}>Potato / Price</span>
               <span className="flex flex-wrap items-center gap-2">
-                <input
+                <DraftInput
                   type="number"
                   min={0}
-                  value={event.runSheet.potato ?? ''}
+                  value={event.runSheet.potato == null ? '' : String(event.runSheet.potato)}
                   placeholder="Potato box"
                   aria-label="Potato boxes"
-                  onChange={(e) => setRunSheet(event.id, { potato: e.target.value === '' ? null : Number(e.target.value) })}
+                  onCommit={(v) => setRunSheet(event.id, { potato: v === '' ? null : Number(v) })}
                   className={cx(inputCls, 'h-7 w-[104px]')}
                 />
                 <span className="relative inline-flex items-center">
                   <span className="pointer-events-none absolute left-2 text-[13px] text-muted">$</span>
-                  <input
+                  <DraftInput
                     type="text"
                     inputMode="decimal"
                     value={(event.runSheet.price ?? '').replace(/^\$\s*/, '')}
                     placeholder="Price"
                     aria-label="Price in dollars"
-                    onChange={(e) => {
-                      const v = e.target.value.replace(/^\$\s*/, '').trim()
+                    onCommit={(raw) => {
+                      const v = raw.replace(/^\$\s*/, '').trim()
                       setRunSheet(event.id, { price: v === '' ? null : '$' + v })
                     }}
                     className={cx(inputCls, 'h-7 w-[104px] pl-5')}
@@ -198,20 +199,20 @@ export function EventPanel({
             </div>
             <div className={row}>
               <span className={lbl}>Lights</span>
-              <input
+              <DraftInput
                 type="text"
                 value={event.runSheet.lights ?? ''}
-                onChange={(e) => setRunSheet(event.id, { lights: e.target.value === '' ? null : e.target.value })}
+                onCommit={(v) => setRunSheet(event.id, { lights: v === '' ? null : v })}
                 className={cx(inputCls, 'h-7 w-[220px]')}
               />
             </div>
             <div className={row}>
               <span className={lbl}>Generator</span>
               <span className="flex flex-wrap items-center gap-2">
-                <input
+                <DraftInput
                   type="text"
                   value={event.runSheet.generatorId ?? ''}
-                  onChange={(e) => setRunSheet(event.id, { generatorId: e.target.value === '' ? null : e.target.value })}
+                  onCommit={(v) => setRunSheet(event.id, { generatorId: v === '' ? null : v })}
                   className={cx(inputCls, 'h-7 w-[220px]')}
                 />
                 {gen && !gen.returned && <span className="text-[11px] text-bad-ink">not back in warehouse · {gen.where}</span>}
@@ -307,9 +308,9 @@ export function EventPanel({
         {/* notes */}
         <div className="border-t border-line-2 px-4 py-3">
           <p className="pb-1.5 text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">Priority notes <span className="font-normal tracking-normal normal-case">· this event only</span></p>
-          <textarea
+          <DraftTextarea
             value={event.priorityNotes}
-            onChange={(e) => setEventField(event.id, { priorityNotes: e.target.value })}
+            onCommit={(v) => setEventField(event.id, { priorityNotes: v })}
             placeholder="Anything the team must know for this event…"
             rows={2}
             className="w-full resize-y rounded-md border border-[#dcdcd9] bg-[#f3fbe3] px-2.5 py-2 text-[13px] leading-relaxed outline-none focus:border-ink"
@@ -322,9 +323,9 @@ export function EventPanel({
               {event.mapAttached ? '🗺 map attached' : '+ attach map'}
             </button>
           </p>
-          <textarea
+          <DraftTextarea
             value={event.managementNotes}
-            onChange={(e) => setEventField(event.id, { managementNotes: e.target.value })}
+            onCommit={(v) => setEventField(event.id, { managementNotes: v })}
             placeholder="Paste the organiser's email here…"
             rows={5}
             className="w-full resize-y rounded-md border border-[#dcdcd9] px-2.5 py-2 text-[13px] leading-relaxed outline-none focus:border-ink"
