@@ -124,6 +124,8 @@ export interface Event {
   clock?: Record<string, { on: string | null; off: string | null; onM: number | null; offM: number | null }>
   packupUrls?: Record<string, string[]>
   source?: 'manual' | 'gcal' | 'demo'
+  /** fields the calendar sync filled in by itself, with why, e.g. { trailer: 'free that day' } */
+  autoPlan?: Record<string, string>
 }
 
 export type Slot = 'morning' | 'afternoon' | 'evening'

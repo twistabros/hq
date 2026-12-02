@@ -158,7 +158,7 @@ function mapEvent(r: Row, crew: Row[]): Event {
       generatorId: r.generator ?? null,
     },
     priorityNotes: r.priority_notes ?? '', managementNotes: r.management_notes ?? '', mapAttached: !!r.map_url,
-    crewStatus, rosterSentAt: toLocal(r.roster_sent_at), checklist, photos, photoUrls, reports, multiDayOf: r.multi_day_of ?? undefined, crewTokens, leftAt, clock, packupUrls, source: r.source,
+    crewStatus, rosterSentAt: toLocal(r.roster_sent_at), checklist, photos, photoUrls, reports, multiDayOf: r.multi_day_of ?? undefined, crewTokens, leftAt, clock, packupUrls, source: r.source, autoPlan: r.auto_plan ?? undefined,
   }
 }
 function mapAvailability(reqs: Row[], rows: Row[]): AvailabilityWeek[] {
