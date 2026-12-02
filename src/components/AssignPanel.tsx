@@ -153,7 +153,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
                       r.bucket === 'no' ? 'opacity-50' : 'hover:border-line hover:bg-surface-2',
                     )}
                   >
-                    <Avatar name={r.s.name} size={32} />
+                    <Avatar name={r.s.name} src={r.s.photoUrl} size={32} />
                     <span className="min-w-0">
                       <span className="block truncate text-[13px] font-medium">{r.s.name}</span>
                       <span className="block truncate text-[11.5px] text-muted">

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom'
 import { cx } from '../../../components/ui'
-import { OFFICE_SMS, staffApi, type StaffHome } from '../../../lib/staffApi'
+import { OFFICE_SMS, staffApi, uploadStaffPhoto, type StaffHome } from '../../../lib/staffApi'
+import { Face } from './ui'
 import { Bad, Wait } from '../ShiftPage'
 import { stepOf, toConfirm, todayShift } from './shift'
 
@@ -27,7 +28,6 @@ export const Ico = ({ d, size = 22 }: { d: ReactNode; size?: number }) => (
   </svg>
 )
 
-const initials = (name: string) => name.split(' ').map((x) => x[0]).slice(0, 2).join('').toUpperCase()
 
 /** The staff app: left nav (sidebar on wide screens, slide-out on phones) around Today, My shifts, Availability and My hours. */
 export function StaffApp() {
@@ -99,13 +99,22 @@ export function StaffApp() {
         <a href={OFFICE_SMS} className="flex h-[52px] items-center gap-3.5 rounded-[14px] border border-[#d6d6d2] px-3.5 text-[15px] font-semibold">
           <Ico d={I.chat} /> Message Twista Bros
         </a>
-        <div className="flex items-center gap-2.5 px-1.5">
-          <span className="inline-flex size-9 items-center justify-center rounded-full bg-ink text-xs font-bold text-yellow">{initials(home.me.name)}</span>
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-semibold">{home.me.name}</span>
-            <span className="text-[12.5px] text-muted capitalize">{home.me.trial ? 'Trial' : home.me.roles.includes('lead') ? 'Lead' : home.me.roles[0] ?? 'Crew'}</span>
-          </span>
-        </div>
+        <PhotoPicker ctx={{ home, token: staffToken, refresh }} className="flex items-center gap-2.5 rounded-[14px] px-1.5 py-1 hover:bg-surface-3">
+          {(busy) => (
+            <>
+              <span className="relative">
+                <Face name={home.me.name} src={home.me.photo_url} size={40} dark />
+                <span className="absolute -right-1 -bottom-1 inline-flex size-[18px] items-center justify-center rounded-full border-2 border-surface bg-ink text-white">
+                  <CamI size={9} />
+                </span>
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold">{home.me.name}</span>
+                <span className="block text-[12.5px] text-muted">{busy ? 'Uploading…' : home.me.photo_url ? 'Change photo' : 'Add your photo'}</span>
+              </span>
+            </>
+          )}
+        </PhotoPicker>
       </div>
     </nav>
   )
@@ -129,7 +138,7 @@ export function StaffApp() {
             <Ico d={I.menu} />
           </button>
           <span className="flex-1 text-[17px] font-bold">{title}</span>
-          {onShift && today?.clock_on_at ? <OnClock since={today.clock_on_at} /> : <span className="inline-flex size-[34px] items-center justify-center rounded-full bg-ink text-xs font-bold text-yellow" aria-label={first}>{initials(home.me.name)}</span>}
+          {onShift && today?.clock_on_at ? <OnClock since={today.clock_on_at} /> : <span aria-label={first}><Face name={home.me.name} src={home.me.photo_url} size={34} dark /></span>}
         </header>
         {err && <p className="bg-bad-tint px-4 py-2 text-[13px] text-bad-ink">Couldn't refresh: {err}. Check your signal.</p>}
         <main className="mx-auto flex w-full max-w-[1100px] flex-col gap-3.5 px-3.5 pt-4 pb-10 sm:px-6 lg:gap-5 lg:px-8 lg:pt-7">
@@ -169,5 +178,46 @@ export function OnClock({ since, big }: { since: string; big?: boolean }) {
       <span className="size-2 rounded-full bg-ok" />
       On the clock · {Math.floor(m / 60)} h {String(m % 60).padStart(2, '0')}
     </span>
+  )
+}
+
+export const CamI = ({ size = 18 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+    <circle cx="12" cy="13" r="3.5" />
+  </svg>
+)
+
+/** Tap to take or choose a photo of yourself. Uploads it and saves it as your photo. */
+export function PhotoPicker({ ctx, className, children }: { ctx?: StaffCtx; className?: string; children: (busy: boolean, err: string | null) => ReactNode }) {
+  const outlet = useOutletContext<StaffCtx | undefined>()
+  const { home, token, refresh } = (ctx ?? outlet)!
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  return (
+    <label className={cx('cursor-pointer', busy && 'pointer-events-none', className)}>
+      {children(busy, err)}
+      <input
+        type="file"
+        accept="image/*"
+        capture="user"
+        className="sr-only"
+        aria-label={home.me.photo_url ? 'Change your photo' : 'Add your photo'}
+        onChange={async (e) => {
+          const f = e.target.files?.[0]
+          e.target.value = ''
+          if (!f) return
+          setBusy(true)
+          setErr(null)
+          try {
+            await staffApi.setPhoto(token, await uploadStaffPhoto(home.me.id, f))
+            await refresh()
+          } catch (x) {
+            setErr((x as Error).message)
+          }
+          setBusy(false)
+        }}
+      />
+    </label>
   )
 }

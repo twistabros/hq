@@ -9,9 +9,9 @@ export interface ShiftView {
     type: string; arrival: string | null; closing: string | null; leave_time: string | null; trailer_name: string | null; car_name: string | null
     potato: number | null; lights: string | null; generator: string | null; priority_notes: string; map_url: string | null; day_index: number
   }
-  me: { id: string; name: string; roles: string[]; min_to_warehouse: number; link_token: string }
+  me: { id: string; name: string; roles: string[]; min_to_warehouse: number; link_token: string; photo_url?: string | null }
   crew: { status: 'unsent' | 'sent' | 'confirmed' | 'declined'; checklist: string[]; photo_urls: string[]; report_start: string | null; report_end: string | null; report_sales: number | null; report_notes: string | null; report_submitted_at: string | null; left_at: string | null }
-  team: { id: string; name: string; phone: string; roles: string[]; status: string }[]
+  team: { id: string; name: string; phone: string; roles: string[]; status: string; photo_url?: string | null }[]
 }
 
 export interface MyShifts {
@@ -19,7 +19,7 @@ export interface MyShifts {
   shifts: { event_id: string; title: string; date: string; start_time: string; end_time: string; leave_time: string | null; trailer_name: string | null; status: string; token: string; report_submitted: boolean; others: string[] }[]
 }
 
-export type Team = { id: string; name: string; phone: string; roles: string[]; status: string; clock_on_at: string | null }[]
+export type Team = { id: string; name: string; phone: string; roles: string[]; status: string; clock_on_at: string | null; photo_url?: string | null }[]
 
 export interface HomeShift {
   event_id: string; title: string; date: string; start_time: string; end_time: string; arrival: string | null; closing: string | null; leave_time: string | null
@@ -33,7 +33,7 @@ export interface HomeShift {
 
 export interface StaffHome {
   today: string
-  me: { id: string; name: string; roles: string[]; trial: boolean; min_to_warehouse: number; link_token: string }
+  me: { id: string; name: string; roles: string[]; trial: boolean; min_to_warehouse: number; link_token: string; photo_url: string | null }
   next_week: { week_start: string; asked: boolean; replied: boolean }
   shifts: HomeShift[]
 }
@@ -72,6 +72,7 @@ export const staffApi = {
     }),
   photoSlot: (token: string, stage: 'setup' | 'packup', slot: 1 | 2, url: string) => rpc<void>('shift_photo_slot', { p_token: token, p_stage: stage, p_slot: slot, p_url: url }),
   availability: (staffToken: string, week: string) => rpc<AvailabilityView>('availability_view', { p_staff_token: staffToken, p_week: week }),
+  setPhoto: (staffToken: string, url: string | null) => rpc<string | null>('staff_set_photo', { p_staff_token: staffToken, p_url: url }),
   setAvailability: (staffToken: string, week: string, days: Record<string, Avail>) => rpc<void>('availability_set', { p_staff_token: staffToken, p_week: week, p_days: days }),
 }
 
@@ -119,3 +120,31 @@ export function getFix(): Promise<Fix> {
 export const OFFICE_SMS = 'sms:0477304055'
 
 export const t5 = (t: string | null | undefined) => (t ? t.slice(0, 5) : null)
+
+/** Crop a photo of a person to a 600px square (centre, nudged up a little so faces stay in). */
+async function square(file: File): Promise<Blob> {
+  try {
+    const bmp = await createImageBitmap(file)
+    const side = Math.min(bmp.width, bmp.height)
+    const sx = (bmp.width - side) / 2
+    const sy = Math.max(0, (bmp.height - side) * 0.3)
+    const out = Math.min(600, side)
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = out
+    canvas.getContext('2d')!.drawImage(bmp, sx, sy, side, side, 0, 0, out, out)
+    const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', 0.85))
+    return blob ?? file
+  } catch {
+    return file
+  }
+}
+
+/** Upload a staff profile photo. Returns its public URL; the caller saves it on the staff row. */
+export async function uploadStaffPhoto(staffId: string, file: File): Promise<string> {
+  const body = await square(file)
+  const ext = body !== file ? 'jpg' : (file.name.split('.').pop() || 'jpg').toLowerCase().replace('jpeg', 'jpg')
+  const path = `staff/${staffId}/${Date.now()}.${ext}`
+  const { error } = await supabase.storage.from('setup-photos').upload(path, body, { contentType: body.type || 'image/jpeg', upsert: true })
+  if (error) throw new Error(error.message)
+  return supabase.storage.from('setup-photos').getPublicUrl(path).data.publicUrl
+}

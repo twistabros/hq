@@ -5,6 +5,7 @@ import type { Role, Staff } from '../../data/types'
 import { TODAY, addDays, dayShort, stamp, toMin, weekDays, weekStart } from '../../lib/date'
 import { Avatar, Button, CardHeader, Field, Tag, cx, inputCls } from '../../components/ui'
 import { XIcon } from '../../components/icons'
+import { uploadStaffPhoto } from '../../lib/staffApi'
 
 const roleLabel: Record<Role, string> = { lead: 'Lead', tows: 'Tows', fryer: 'Fryer', register: 'Register' }
 
@@ -89,7 +90,7 @@ export function StaffPage() {
                   className={cx('grid h-14 w-full items-center gap-3.5 border-t border-line-2 px-4 text-left hover:bg-surface-2', cols, s.id === selectedId && 'bg-brand-tint shadow-[inset_3px_0_0_#d40000]', !s.active && 'opacity-60')}
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
-                    <Avatar name={s.name} size={30} />
+                    <Avatar name={s.name} src={s.photoUrl} size={30} />
                     <span className="min-w-0">
                       <span className="block truncate text-[13.5px] font-medium">{s.name}</span>
                       <span className="block truncate text-[11.5px] text-muted">
@@ -128,7 +129,7 @@ export function StaffPage() {
               )
             })}
             <div className="border-t border-line-2 bg-surface-2 px-4 py-2.5 text-xs text-muted">
-              Reliability = on-time leave check-ins + setup photos sent + reports submitted, last 90 days. Next-week squares: green available, red not available, blue rostered, grey no reply.
+              Reliability = on-time leave check-ins + setup photos sent + reports submitted, last 90 days. Next-week squares: green available, half green part of the day, red not available, blue rostered, grey no reply.
             </div>
           </div>
         </section>
@@ -138,7 +139,7 @@ export function StaffPage() {
         <div className="fixed inset-0 z-40 bg-surface md:static md:z-auto md:h-full md:w-[360px] md:shrink-0 md:border-l md:border-line">
           <div className="flex h-full flex-col overflow-auto">
             <div className="flex items-center gap-3 border-b border-line-2 px-4 pt-4 pb-3.5">
-              <Avatar name={selected.name} size={44} />
+              <StaffPhoto s={selected} onSet={(url) => updateStaff(selected.id, { photoUrl: url })} />
               <div className="min-w-0 flex-1">
                 <h2 className="truncate text-[16px] font-semibold">{selected.name}</h2>
                 <p className="truncate text-[12.5px] text-muted">
@@ -266,5 +267,55 @@ function EditForm({ s, onChange }: { s: Staff; onChange: (p: Partial<Staff>) => 
       <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={s.active} onChange={(e) => onChange({ active: e.target.checked })} />Active</label>
       <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={!!s.trial} onChange={(e) => onChange({ trial: e.target.checked })} />On trial</label>
     </div>
+  )
+}
+
+/** The photo at the top of a person's panel. Click to add or change it. */
+function StaffPhoto({ s, onSet }: { s: Staff; onSet: (url: string | null) => void }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  return (
+    <span className="relative shrink-0">
+      <label className={cx('group relative block cursor-pointer rounded-full', busy && 'pointer-events-none opacity-60')} title={s.photoUrl ? 'Change photo' : 'Add photo'}>
+        <Avatar name={s.name} src={s.photoUrl} size={52} />
+        <span className="absolute -right-0.5 -bottom-0.5 inline-flex size-[22px] items-center justify-center rounded-full border-2 border-white bg-ink text-white group-hover:bg-brand">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+            <circle cx="12" cy="13" r="3.5" />
+          </svg>
+        </span>
+        <input
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          aria-label={s.photoUrl ? `Change ${s.name}'s photo` : `Add a photo of ${s.name}`}
+          onChange={async (e) => {
+            const f = e.target.files?.[0]
+            e.target.value = ''
+            if (!f) return
+            setBusy(true)
+            setErr(null)
+            try {
+              onSet(await uploadStaffPhoto(s.id, f))
+            } catch (x) {
+              setErr((x as Error).message)
+            }
+            setBusy(false)
+          }}
+        />
+      </label>
+      {s.photoUrl && (
+        <button
+          type="button"
+          aria-label={`Remove ${s.name}'s photo`}
+          title="Remove photo"
+          onClick={() => confirm(`Remove ${s.name}'s photo?`) && onSet(null)}
+          className="absolute -top-0.5 -right-0.5 inline-flex size-[18px] items-center justify-center rounded-full border-2 border-white bg-surface-3 text-[11px] leading-none text-muted hover:bg-bad-tint hover:text-bad-ink"
+        >
+          ×
+        </button>
+      )}
+      {err && <span className="absolute top-full left-0 mt-0.5 text-[10.5px] whitespace-nowrap text-bad-ink">Upload failed</span>}
+    </span>
   )
 }

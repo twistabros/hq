@@ -99,7 +99,7 @@ export function ShiftPage() {
         <dl className="flex flex-col">
           {(
             [
-              ['Team', <span className="flex flex-wrap items-center gap-1.5">{team.map((s) => <span key={s.id} className="inline-flex items-center gap-1.5"><Avatar name={s.name} size={26} tone={s.id === me.id ? 'dark' : undefined} />{s.id === me.id ? 'You' : s.name.split(' ')[0]}{s.roles.includes('lead') && <span className="text-[11px] text-muted">lead</span>}</span>)}</span>],
+              ['Team', <span className="flex flex-wrap items-center gap-1.5">{team.map((s) => <span key={s.id} className="inline-flex items-center gap-1.5"><Avatar name={s.name} src={s.photo_url} size={26} tone={s.id === me.id ? 'dark' : undefined} />{s.id === me.id ? 'You' : s.name.split(' ')[0]}{s.roles.includes('lead') && <span className="text-[11px] text-muted">lead</span>}</span>)}</span>],
               ['Leave', <span className="font-semibold text-brand">{leave ?? 'TBC'} · exit warehouse</span>, 'text-brand'],
               ['Trailer', trailer ?? 'TBC'],
               ['Car', car ?? 'TBC'],
@@ -222,7 +222,7 @@ export function ShiftPage() {
           <PLabel>Your team</PLabel>
           {others.map((s) => (
             <div key={s.id} className="flex items-center gap-3">
-              <Avatar name={s.name} size={36} />
+              <Avatar name={s.name} src={s.photo_url} size={36} />
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-medium">{s.name}</span>
                 <span className="text-[13px] text-muted">{[s.roles.includes('lead') && 'Lead', car && lead?.id === s.id && 'driving', s.status === 'confirmed' ? 'confirmed' : 'not confirmed yet'].filter(Boolean).join(' · ')}</span>

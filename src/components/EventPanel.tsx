@@ -118,7 +118,7 @@ export function EventPanel({
                   const cs = event.crewStatus[id]
                   return (
                     <span key={id} className="group inline-flex items-center gap-1.5 rounded-md border border-[#dcdcd9] py-[2px] pr-1.5 pl-[2px] text-xs font-medium">
-                      <Avatar name={s.name} size={22} tone={cs === 'confirmed' ? undefined : cs === 'declined' ? 'declined' : 'unconfirmed'} />
+                      <Avatar name={s.name} src={s.photoUrl} size={22} tone={cs === 'confirmed' ? undefined : cs === 'declined' ? 'declined' : 'unconfirmed'} />
                       {s.name.split(' ')[0]}
                       {s.roles.includes('lead') && <span className="text-[10px] text-muted">lead</span>}
                       <button type="button" aria-label={`Remove ${s.name}`} onClick={() => unassignStaff(event.id, id)} className="ml-0.5 hidden text-faint hover:text-brand group-hover:inline">
@@ -236,7 +236,7 @@ export function EventPanel({
                 const photos = event.photos[id] ?? 0
                 return (
                   <div key={id} className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-2.5 text-xs">
-                    <Avatar name={s.name} size={28} />
+                    <Avatar name={s.name} src={s.photoUrl} size={28} />
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{s.name}</span>
                       <span className="block truncate text-[11px] text-muted">
