@@ -102,7 +102,7 @@ function mapStaff(r: Row): Staff {
   return {
     id: r.id, name: r.name, phone: r.phone ?? '', suburb: r.suburb ?? '', kmToWarehouse: r.km_to_warehouse ?? 0, minToWarehouse: r.min_to_warehouse ?? 0,
     roles: r.roles ?? [], since: r.since ?? '', licence: r.licence ?? '', usualDays: r.usual_days ?? '', notes: r.notes ?? '', active: !!r.active,
-    reliability: r.reliability ?? null, trial: !!r.trial, linkToken: r.link_token, photoUrl: r.photo_url ?? null,
+    reliability: r.reliability ?? null, trial: !!r.trial, linkToken: r.link_token, photoUrl: r.photo_url ?? null, usualWeek: r.usual_avail ?? {},
   }
 }
 function mapTrailer(r: Row): Trailer {

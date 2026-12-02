@@ -75,13 +75,13 @@ const EVENT_SELECT = '*, trailer:trailers(name), car:cars(name), crew:event_crew
 /* ---------- generic table access ---------- */
 // Every app table. agent_keys and agent_audit are left out so an agent can't mint its own keys or erase its tracks.
 const TABLE_COLUMNS: Record<string, string> = {
-  staff: 'id, name, phone, suburb, km_to_warehouse, min_to_warehouse, roles (text[]: drive, english), since, licence, usual_days, notes, active, trial, reliability (0-100), link_token, photo_url',
+  staff: 'id, name, phone, suburb, km_to_warehouse, min_to_warehouse, roles (text[]: drive, english), since, licence, usual_days, notes, active, trial, reliability (0-100), link_token, photo_url, usual_avail (json: their usual answer per weekday, {"mon": same format as an availability day, ...}; fills in weeks they have not answered)',
   trailers: 'id, name, other_brand, gas_checked, oil_checked, oil_events_since, tyres_checked, rego_due, gas_compliance (dates), status (ready | gas-due | service), note, sort',
   cars: 'id, name, tows (large | small | none), rego_due, service_km, odometer, tyres (ok | worn), fuel_card, sort',
   equipment: 'id, name, kind (generator | lights), detail, where_now, returned, fuel, service (ok | due), note',
   events: 'id, title, date, start_time, end_time, venue, address, suburb, km, mins, type, crowd, arrival, closing, needed_crew, leave_time, trailer_id, trailer_custom, car_id, car_custom, potato, lights, generator, priority_notes, management_notes, map_url, roster_sent_at, multi_day_of, cancelled, source (manual | gcal | demo), gcal_id',
   event_crew: 'event_id + staff_id (key), status (unsent | sent | confirmed | declined), position, checklist (text[]), photo_urls, packup_urls, report_start, report_end, report_sales, report_notes, report_submitted_at, left_at, clock_on_at, clock_off_at, token',
-  availability: 'week_start (Monday) + staff_id (key), days (json: {"YYYY-MM-DD": "yes" | "no" | ["morning","afternoon","evening"]}), replied_at',
+  availability: 'week_start (Monday) + staff_id (key), days (json: {"YYYY-MM-DD": "yes" | "no" | list of "morning" / "afternoon" / "evening" or {"slot":"afternoon","from":"12:00","to":"15:00"} for exact times}), replied_at',
   availability_requests: 'week_start (key), requested_at',
   messages: 'id, at, to_staff, to_all, kind (roster | availability | reminder | nudge | report | other), body, event_id, channel, status (queued | sent | failed | simulated), sent_by. New rows are queued to send as SMS.',
   maintenance_log: 'id, at (date), what, target, by, cost, note',

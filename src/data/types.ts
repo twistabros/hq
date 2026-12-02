@@ -18,6 +18,8 @@ export interface Staff {
   /** opens /me and /a links · from the database */
   linkToken?: string
   photoUrl?: string | null
+  /** what they told us their usual week is, from the staff app */
+  usualWeek?: UsualWeek
 }
 
 export type TrailerStatus = 'ready' | 'gas-due' | 'service'
@@ -125,8 +127,12 @@ export interface Event {
 }
 
 export type Slot = 'morning' | 'afternoon' | 'evening'
-/** A day's answer: 'yes' = any time, 'no' = can't, or just the parts of the day they're free. */
-export type Avail = 'yes' | 'no' | Slot[]
+/** A part of the day narrowed to exact times, e.g. afternoon 12:00–15:00. */
+export interface SlotTime { slot: Slot; from: string; to: string }
+/** A day's answer: 'yes' = any time, 'no' = can't, or just the parts of the day they're free (whole parts, or with exact times). */
+export type Avail = 'yes' | 'no' | (Slot | SlotTime)[]
+/** Someone's usual week, by day of the week: 'mon' … 'sun'. Fills in weeks they haven't answered yet. */
+export type UsualWeek = Partial<Record<'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun', Avail>>
 
 export interface AvailabilityWeek {
   weekStart: string

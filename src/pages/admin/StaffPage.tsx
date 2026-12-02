@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { reliabilityOf, useStore } from '../../store/useStore'
 import type { Role, Staff } from '../../data/types'
@@ -6,6 +6,7 @@ import { TODAY, addDays, dayShort, stamp, toMin, weekDays, weekStart } from '../
 import { Avatar, Button, CardHeader, Field, Tag, cx, inputCls } from '../../components/ui'
 import { XIcon } from '../../components/icons'
 import { uploadStaffPhoto } from '../../lib/staffApi'
+import { slotLong } from '../../lib/avail'
 
 const roleLabel: Record<Role, string> = { drive: 'Drive', english: 'English' }
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -193,6 +194,7 @@ export function StaffPage() {
                   <dt className="text-muted">Usual days</dt><dd className="font-medium">{usualList(selected.usualDays).length === 7 ? 'Any day' : usualList(selected.usualDays).join(', ') || selected.usualDays || '—'}</dd>
                   <dt className="text-muted">Notes</dt><dd>{selected.notes || '—'}</dd>
                 </dl>
+                <UsualWeekCard s={selected} />
                 <CardHeader className="border-t">Upcoming</CardHeader>
                 {events.filter((e) => e.date >= TODAY && e.runSheet.team.includes(selected.id)).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6).map((e) => (
                   <Row key={e.id} t={dayShort(e.date)}>
@@ -341,5 +343,28 @@ function StaffPhoto({ s, onSet }: { s: Staff; onSet: (url: string | null) => voi
       )}
       {err && <span className="absolute top-full left-0 mt-0.5 text-[10.5px] whitespace-nowrap text-bad-ink">Upload failed</span>}
     </span>
+  )
+}
+
+/** Their usual week, as they last told us in the staff app. */
+function UsualWeekCard({ s }: { s: Staff }) {
+  const u = s.usualWeek ?? {}
+  const keys = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
+  if (!keys.some((k) => u[k])) return null
+  return (
+    <>
+      <CardHeader className="border-t">Their usual week</CardHeader>
+      <dl className="grid grid-cols-[44px_minmax(0,1fr)] gap-x-3 gap-y-1.5 px-4 pt-1 pb-3.5 text-[13px]">
+        {keys.map((k) => {
+          const a = u[k]
+          return (
+            <Fragment key={k}>
+              <dt className="text-muted capitalize">{k}</dt>
+              <dd className={cx('font-medium', !a ? 'text-faint' : a === 'no' ? 'text-bad-ink' : 'text-ok-ink')}>{a ? slotLong(a) : '—'}</dd>
+            </Fragment>
+          )
+        })}
+      </dl>
+    </>
   )
 }
