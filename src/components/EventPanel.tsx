@@ -168,17 +168,25 @@ export function EventPanel({
               </span>
             </div>
             <div className={row}>
-              <span className={cx(lbl, 'text-[#8a5a00]')}>Potato</span>
+              <span className={cx(lbl, 'text-[#8a5a00]')}>Potato / Price</span>
               <span className="flex flex-wrap items-center gap-2">
                 <input
                   type="number"
                   min={0}
                   value={event.runSheet.potato ?? ''}
-                  placeholder="boxes"
+                  placeholder="Potato box"
+                  aria-label="Potato boxes"
                   onChange={(e) => setRunSheet(event.id, { potato: e.target.value === '' ? null : Number(e.target.value) })}
-                  className={cx(inputCls, 'h-7 w-[72px]')}
+                  className={cx(inputCls, 'h-7 w-[104px]')}
                 />
-                <span className="text-[11px] text-muted">boxes</span>
+                <input
+                  type="text"
+                  value={event.runSheet.price ?? ''}
+                  placeholder="Price"
+                  aria-label="Price"
+                  onChange={(e) => setRunSheet(event.id, { price: e.target.value === '' ? null : e.target.value })}
+                  className={cx(inputCls, 'h-7 w-[104px]')}
+                />
               </span>
             </div>
             <div className={row}>

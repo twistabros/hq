@@ -104,6 +104,7 @@ export function ShiftPage() {
               ['Trailer', trailer ?? 'TBC'],
               ['Car', car ?? 'TBC'],
               ['Potato', e.potato != null ? `${e.potato} boxes` : 'TBC', 'text-[#8a5a00]'],
+              ...(e.price ? [['Price', e.price] as [string, React.ReactNode]] : []),
               ['Lights', e.lights ?? 'TBC'],
               ['Generator', e.generator ?? 'TBC · check with us'],
             ] as [string, React.ReactNode, string?][]

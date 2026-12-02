@@ -7,7 +7,7 @@ export interface ShiftView {
   event: {
     id: string; title: string; date: string; start_time: string; end_time: string; venue: string; address: string; suburb: string; km: number; mins: number
     type: string; arrival: string | null; closing: string | null; leave_time: string | null; trailer_name: string | null; car_name: string | null
-    potato: number | null; lights: string | null; generator: string | null; priority_notes: string; map_url: string | null; day_index: number
+    potato: number | null; price: string | null; lights: string | null; generator: string | null; priority_notes: string; map_url: string | null; day_index: number
   }
   me: { id: string; name: string; roles: string[]; min_to_warehouse: number; link_token: string; photo_url?: string | null }
   crew: { status: 'unsent' | 'sent' | 'confirmed' | 'declined'; checklist: string[]; photo_urls: string[]; report_start: string | null; report_end: string | null; report_sales: number | null; report_notes: string | null; report_submitted_at: string | null; left_at: string | null }

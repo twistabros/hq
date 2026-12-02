@@ -140,6 +140,7 @@ function mk(s: EventSeed): Event {
       trailerId: s.trailer ?? null,
       carId: s.car ?? null,
       potato: s.potato ?? null,
+      price: null,
       lights: s.lights ?? null,
       generatorId: s.generator ?? null,
     },

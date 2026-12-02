@@ -174,6 +174,7 @@ function mapEvent(r: Row, crew: Row[]): Event {
       trailerId: r.trailer_custom ? CUSTOM + r.trailer_custom : r.trailer_id ?? null,
       carId: r.car_custom ? CUSTOM + r.car_custom : r.car_id ?? null,
       potato: r.potato ?? null,
+      price: r.price ?? null,
       lights: r.lights ?? null,
       generatorId: r.generator ?? null,
     },
@@ -226,6 +227,7 @@ const runSheetRow = (patch: Partial<RunSheet>): Row => {
     r.car_custom = patch.carId && isCustom(patch.carId) ? patch.carId.slice(CUSTOM.length) : null
   }
   if ('potato' in patch) r.potato = patch.potato ?? null
+  if ('price' in patch) r.price = patch.price ?? null
   if ('lights' in patch) r.lights = patch.lights ?? null
   if ('generatorId' in patch) r.generator = patch.generatorId ?? null
   return r

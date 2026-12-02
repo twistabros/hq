@@ -92,6 +92,8 @@ export interface RunSheet {
   trailerId: string | null
   carId: string | null
   potato: number | null
+  /** selling price at this event, free text */
+  price: string | null
   lights: string | null
   generatorId: string | null
 }
