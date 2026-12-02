@@ -133,16 +133,16 @@ export function EventPanel({
                 onAddSlot={() => setEventField(event.id, { neededCrew: event.neededCrew + 1 })}
               />
             </div>
-            <div className={cx(row, 'rounded-md bg-brand-tint px-1 -mx-1')}>
-              <span className={cx(lbl, 'pl-1 text-brand')}>Leave</span>
+            <div className={row}>
+              <span className={lbl}>Leave</span>
               <span className="flex flex-wrap items-center gap-2">
                 <DraftInput
                   type="time"
                   value={event.runSheet.leave ?? ''}
                   onCommit={(v) => setRunSheet(event.id, { leave: v || null })}
-                  className={cx(inputCls, 'h-7 w-[118px] border-brand font-semibold')}
+                  className={cx(inputCls, 'h-7 w-[118px] font-semibold')}
                 />
-                <span className="text-[11px] text-bad-ink">
+                <span className="text-[11px] text-muted">
                   Exit warehouse · {fmtDuration(event.mins)} drive · arrive {event.arrival} · 5 min late = 1 h unpaid
                 </span>
               </span>
