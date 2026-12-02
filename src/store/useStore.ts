@@ -54,6 +54,7 @@ interface Actions {
   addEquipment: (name: string, kind: Equipment['kind'], detail: string) => void
   updateEquipment: (id: string, patch: Partial<Equipment>) => void
   deleteStaff: (id: string) => void
+  deleteStaffMany: (ids: string[]) => void
   deleteTrailer: (id: string) => void
   deleteCar: (id: string) => void
   deleteEquipment: (id: string) => void
@@ -378,6 +379,12 @@ export const useStore = create<Store>()((set, get) => ({
   deleteStaff: (id) => {
     set((s) => ({ staff: s.staff.filter((x) => x.id !== id), events: s.events.map((e) => (e.runSheet.team.includes(id) ? { ...e, runSheet: { ...e.runSheet, team: e.runSheet.team.filter((x) => x !== id) } } : e)) }))
     void db.from('staff').delete().eq('id', id).then(fail('delete staff'))
+  },
+  deleteStaffMany: (ids) => {
+    if (!ids.length) return
+    const gone = new Set(ids)
+    set((s) => ({ staff: s.staff.filter((x) => !gone.has(x.id)), events: s.events.map((e) => (e.runSheet.team.some((x) => gone.has(x)) ? { ...e, runSheet: { ...e.runSheet, team: e.runSheet.team.filter((x) => !gone.has(x)) } } : e)) }))
+    void db.from('staff').delete().in('id', ids).then(fail('delete staff'))
   },
   deleteTrailer: (id) => {
     set((s) => ({ trailers: s.trailers.filter((x) => x.id !== id) }))

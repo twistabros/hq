@@ -24,6 +24,7 @@ export function StaffPage() {
   const updateStaff = useStore((s) => s.updateStaff)
   const addStaff = useStore((s) => s.addStaff)
   const deleteStaff = useStore((s) => s.deleteStaff)
+  const deleteStaffMany = useStore((s) => s.deleteStaffMany)
   const [showInactive, setShowInactive] = useState(false)
   const [editing, setEditing] = useState(false)
 
@@ -37,6 +38,34 @@ export function StaffPage() {
   const next7 = weekDays(weekStart(addDays(TODAY, 7)))
   const monthStart = TODAY.slice(0, 8) + '01'
   const list = useMemo(() => staff.filter((s) => showInactive || s.active), [staff, showInactive])
+  // multi-select for bulk delete / make inactive. Shift-click selects a range.
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [lastPick, setLastPick] = useState<string | null>(null)
+  const shown = new Set(list.map((x) => x.id))
+  const pickedShown = [...picked].filter((id) => shown.has(id))
+  const allPicked = list.length > 0 && pickedShown.length === list.length
+  const pick = (id: string, range: boolean) => {
+    const next = new Set(picked)
+    const on = !next.has(id)
+    const ids = list.map((x) => x.id)
+    const [a, b] = [ids.indexOf(lastPick ?? id), ids.indexOf(id)].sort((x, y) => x - y)
+    for (const x of range && lastPick ? ids.slice(a, b + 1) : [id]) on ? next.add(x) : next.delete(x)
+    setPicked(next)
+    setLastPick(id)
+  }
+  const pickedStaff = staff.filter((x) => picked.has(x.id) && shown.has(x.id))
+  const bulkDelete = () => {
+    const names = pickedStaff.map((x) => x.name)
+    const shownNames = names.length > 6 ? `${names.slice(0, 6).join(', ')} and ${names.length - 6} more` : names.join(', ')
+    if (!confirm(`Delete ${names.length} staff: ${shownNames}?\n\nThey come off every roster and their history, availability and messages go too. This can't be undone. To keep history, use Make inactive instead.`)) return
+    deleteStaffMany(pickedStaff.map((x) => x.id))
+    if (selectedId && picked.has(selectedId)) select(null)
+    setPicked(new Set())
+  }
+  const bulkInactive = () => {
+    pickedStaff.forEach((x) => x.active && updateStaff(x.id, { active: false }))
+    setPicked(new Set())
+  }
 
   const stats = (s: Staff) => {
     const month = events.filter((e) => e.date >= monthStart && e.date <= TODAY && e.runSheet.team.includes(s.id))
@@ -53,7 +82,8 @@ export function StaffPage() {
     return a === 'yes' ? 'bg-ok-tint border-[#b9e6c6] text-ok-ink' : Array.isArray(a) ? 'bg-[linear-gradient(135deg,var(--color-ok-tint)_50%,var(--color-surface-3)_50%)] border-[#b9e6c6] text-ok-ink' : 'bg-bad-tint border-[#f3b4b4] text-bad-ink'
   }
 
-  const cols = 'grid-cols-[minmax(0,1.6fr)_160px_120px_108px_96px_84px]'
+  const colsInner = 'grid-cols-[minmax(0,1.6fr)_160px_120px_108px_96px_84px]'
+  const cols = 'grid-cols-[36px_minmax(0,1.6fr)_160px_120px_108px_96px_84px]'
 
   return (
     <div className="flex min-h-screen md:h-full md:min-h-0">
@@ -82,19 +112,36 @@ export function StaffPage() {
         </header>
 
         <section className="min-h-0 flex-1 overflow-auto px-4 py-4 md:px-5">
+          {pickedStaff.length > 0 && (
+            <div className="sticky top-0 z-10 mb-3 flex min-w-[860px] flex-wrap items-center gap-2 rounded-[10px] border border-ink bg-ink px-3 py-2 text-[13px] text-white">
+              <b className="font-semibold">{pickedStaff.length} selected</b>
+              <button type="button" className="text-white/70 hover:text-white" onClick={() => setPicked(allPicked ? new Set() : new Set(list.map((x) => x.id)))}>{allPicked ? 'Clear' : `Select all ${list.length}`}</button>
+              {!allPicked && <button type="button" className="text-white/70 hover:text-white" onClick={() => setPicked(new Set())}>Clear</button>}
+              <span className="flex-1" />
+              {pickedStaff.some((x) => x.active) && (
+                <button type="button" onClick={bulkInactive} className="h-8 rounded-md border border-white/30 px-3 font-medium hover:bg-white/10">Make inactive</button>
+              )}
+              <button type="button" onClick={bulkDelete} className="h-8 rounded-md bg-brand px-3 font-semibold hover:brightness-110">Delete {pickedStaff.length}</button>
+            </div>
+          )}
           <div className="min-w-[860px] overflow-hidden rounded-[10px] border border-line bg-surface">
-            <div className={cx('grid h-9 items-center gap-3.5 bg-surface-2 px-4 text-[11.5px] font-semibold tracking-[.04em] text-muted uppercase', cols)}>
+            <div className={cx('grid h-9 items-center gap-3.5 bg-surface-2 pr-4 pl-1 text-[11.5px] font-semibold tracking-[.04em] text-muted uppercase', cols)}>
+              <label className="flex h-9 cursor-pointer items-center justify-center" title={allPicked ? 'Clear selection' : 'Select all'}>
+                <input type="checkbox" className="size-4 accent-brand" aria-label="Select all staff" checked={allPicked} ref={(el) => { if (el) el.indeterminate = picked.size > 0 && !allPicked }} onChange={() => setPicked(allPicked ? new Set() : new Set(list.map((x) => x.id)))} />
+              </label>
               <span>Name</span><span>Can do</span><span>Home</span><span>Next week</span><span>This month</span><span>Reliability</span>
             </div>
             {list.map((s) => {
               const st = stats(s)
               return (
-                <button
+                <div
                   key={s.id}
-                  type="button"
-                  onClick={() => select(s.id === selectedId ? null : s.id)}
-                  className={cx('grid h-14 w-full items-center gap-3.5 border-t border-line-2 px-4 text-left hover:bg-surface-2', cols, s.id === selectedId && 'bg-brand-tint shadow-[inset_3px_0_0_#d40000]', !s.active && 'opacity-60')}
+                  className={cx('grid h-14 w-full items-center gap-3.5 border-t border-line-2 pr-4 pl-1 text-left hover:bg-surface-2', cols, s.id === selectedId && 'bg-brand-tint shadow-[inset_3px_0_0_#d40000]', picked.has(s.id) && 'bg-[#fff6d6]', !s.active && 'opacity-60')}
                 >
+                  <label className="flex h-14 cursor-pointer items-center justify-center" onClick={(e) => e.stopPropagation()}>
+                    <input type="checkbox" className="size-4 accent-brand" aria-label={`Select ${s.name}`} checked={picked.has(s.id)} onChange={(e) => pick(s.id, (e.nativeEvent as MouseEvent).shiftKey)} />
+                  </label>
+                  <button type="button" onClick={() => select(s.id === selectedId ? null : s.id)} className={cx('col-span-6 grid h-14 min-w-0 items-center gap-3.5 text-left', colsInner)}>
                   <span className="flex min-w-0 items-center gap-2.5">
                     <Avatar name={s.name} src={s.photoUrl} size={30} />
                     <span className="min-w-0">
@@ -131,7 +178,8 @@ export function StaffPage() {
                       <Tag tone={st.reliability >= 95 ? 'ok' : st.reliability >= 85 ? 'warn' : 'bad'}>{st.reliability}%</Tag>
                     )}
                   </span>
-                </button>
+                  </button>
+                </div>
               )
             })}
             <div className="border-t border-line-2 bg-surface-2 px-4 py-2.5 text-xs text-muted">
