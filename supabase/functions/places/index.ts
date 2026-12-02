@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
       includedRegionCodes: ['au'],
       languageCode: 'en-AU',
       // bias towards greater Melbourne
-      locationBias: { circle: { center: { latitude: -37.9, longitude: 145.0 }, radius: 120000 } },
+      locationBias: { circle: { center: { latitude: -37.9, longitude: 145.0 }, radius: 50000 } },
     }),
   })
   const j = await r.json().catch(() => null)
