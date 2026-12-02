@@ -3,6 +3,7 @@ import type { Event, EventType } from '../data/types'
 import { useStore } from '../store/useStore'
 import { TODAY } from '../lib/date'
 import { Button, Field, cx, inputCls } from './ui'
+import { AddressInput } from './AddressInput'
 import { XIcon } from './icons'
 
 const TYPES: EventType[] = ['Market', 'School', 'Festival', 'Council', 'Corporate', 'Private', 'Cultural']
@@ -71,7 +72,14 @@ export function EventForm({ event, onClose, onSaved }: { event?: Event; onClose:
           <Field label="Arrival window (from organiser)"><input type="time" className={inputCls} value={f.arrival} onChange={(e) => set('arrival', e.target.value)} /></Field>
           <Field label="Closing time"><input type="time" className={inputCls} value={f.closing} onChange={(e) => set('closing', e.target.value)} /></Field>
           <Field label="Venue" className="sm:col-span-2"><input className={inputCls} value={f.venue} onChange={(e) => set('venue', e.target.value)} placeholder="e.g. Wilandra Rise PS" /></Field>
-          <Field label="Address" className="sm:col-span-2"><input className={inputCls} value={f.address} onChange={(e) => set('address', e.target.value)} placeholder="25 Aayana Street, Clyde North VIC 3978" /></Field>
+          <Field label="Address" className="sm:col-span-2">
+            <AddressInput value={f.address} placeholder="Start typing the street…" onCommit={(addr) => {
+              const parts = addr.split(',').map((x) => x.trim()).filter(Boolean)
+              const loc = [...parts].reverse().find((x) => /[A-Za-z]/.test(x) && !/australia/i.test(x) && !/^\d/.test(x)) ?? ''
+              const suburb = loc.replace(/\b(VIC|NSW|QLD|SA|WA|TAS|NT|ACT)\b.*$/i, '').trim()
+              setF((cur) => ({ ...cur, address: addr, suburb: cur.suburb || suburb, km: '', mins: '' }))
+            }} />
+          </Field>
           <Field label="Suburb"><input className={inputCls} value={f.suburb} onChange={(e) => set('suburb', e.target.value)} /></Field>
           <Field label="Crew needed"><input type="number" min={1} className={inputCls} value={f.neededCrew} onChange={(e) => set('neededCrew', e.target.value)} /></Field>
           <Field label="Expected crowd"><input type="number" className={inputCls} value={f.crowd} onChange={(e) => set('crowd', e.target.value)} placeholder="optional" /></Field>

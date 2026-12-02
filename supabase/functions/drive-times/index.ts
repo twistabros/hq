@@ -52,13 +52,14 @@ Deno.serve(async (req) => {
 
   const body = await req.json().catch(() => ({}))
   if (body.staff_id != null && typeof body.staff_id !== 'string') return new Response(JSON.stringify({ error: 'bad staff_id' }), { status: 400 })
-  let q = db.from('staff').select('id, suburb').eq('active', true)
+  let q = db.from('staff').select('id, suburb, address').eq('active', true)
   if (body.staff_id) q = q.eq('id', body.staff_id)
   const { data: staff } = await q
   let done = 0
   for (const s of staff ?? []) {
-    if (!s.suburb) continue
-    const d = await routeMatrix(key, `${s.suburb} VIC, Australia`, origin)
+    const from = (s.address && s.address.trim()) || (s.suburb ? `${s.suburb} VIC, Australia` : '')
+    if (!from) continue
+    const d = await routeMatrix(key, from, origin)
     if (d) {
       await db.from('staff').update({ km_to_warehouse: d.km, min_to_warehouse: d.mins }).eq('id', s.id)
       done++

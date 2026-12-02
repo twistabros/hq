@@ -654,6 +654,7 @@ export const useStore = create<Store>()((set, get) => ({
     if ('phone' in patch) r.phone = patch.phone
     if ('email' in patch) r.email = (patch.email ?? '').trim()
     if ('suburb' in patch) r.suburb = patch.suburb
+    if ('address' in patch) r.address = patch.address ?? ''
     if ('kmToWarehouse' in patch) r.km_to_warehouse = patch.kmToWarehouse
     if ('minToWarehouse' in patch) r.min_to_warehouse = patch.minToWarehouse
     if ('roles' in patch) r.roles = patch.roles

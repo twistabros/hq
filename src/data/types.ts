@@ -9,6 +9,8 @@ export interface Staff {
   /** when we last emailed them their link */
   linkEmailedAt?: string | null
   suburb: string
+  /** full home address · drive times are measured from here */
+  address?: string
   kmToWarehouse: number
   minToWarehouse: number
   roles: Role[]

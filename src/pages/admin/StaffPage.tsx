@@ -1,9 +1,10 @@
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { reliabilityOf, useStore } from '../../store/useStore'
 import type { Role, Staff } from '../../data/types'
 import { TODAY, addDays, dayShort, stamp, toLocal, toMin, weekDays, weekStart } from '../../lib/date'
 import { Avatar, Button, CardHeader, Field, Tag, cx, inputCls } from '../../components/ui'
+import { AddressInput } from '../../components/AddressInput'
 import { XIcon } from '../../components/icons'
 import { uploadStaffPhoto } from '../../lib/staffApi'
 import { slotLong } from '../../lib/avail'
@@ -24,6 +25,7 @@ export function StaffPage() {
   const updateStaff = useStore((s) => s.updateStaff)
   const addStaff = useStore((s) => s.addStaff)
   const deleteStaff = useStore((s) => s.deleteStaff)
+  const recalcDriveTimes = useStore((s) => s.recalcDriveTimes)
   const deleteStaffMany = useStore((s) => s.deleteStaffMany)
   const emailStaffLinks = useStore((s) => s.emailStaffLinks)
   const emailReady = !!(useStore((s) => s.settings.email) as { key_last4?: string; from?: string } | undefined)?.key_last4
@@ -128,7 +130,7 @@ export function StaffPage() {
             <Button
               variant="primary"
               onClick={() => {
-                const id = addStaff({ name: 'New staff member', phone: '', suburb: 'Melbourne', kmToWarehouse: 20, minToWarehouse: 25, roles: [], since: TODAY.slice(0, 7), licence: 'Full', usualDays: '', notes: '', active: true, reliability: null, trial: true })
+                const id = addStaff({ name: 'New staff member', phone: '', suburb: '', address: '', kmToWarehouse: 0, minToWarehouse: 0, roles: [], since: TODAY.slice(0, 7), licence: 'Full', usualDays: '', notes: '', active: true, reliability: null, trial: true })
                 select(id)
                 setEditing(true)
               }}
@@ -235,7 +237,7 @@ export function StaffPage() {
 
             {editing ? (
               <>
-                <EditForm s={selected} onChange={(p) => updateStaff(selected.id, p)} />
+                <EditForm key={selected.id} s={selected} onChange={(p) => updateStaff(selected.id, p)} onAddressChange={() => void recalcDriveTimes(selected.id)} />
                 <div className="mt-auto border-t border-line-2 px-4 py-3">
                   <Button
                     variant="ghost"
@@ -272,7 +274,7 @@ export function StaffPage() {
                     {selected.email || <button type="button" className="text-muted underline hover:text-ink" onClick={() => setEditing(true)}>Add email</button>}
                     {selected.linkEmailedAt && <span className="block text-[11.5px] font-normal text-muted">Link emailed {stamp(toLocal(selected.linkEmailedAt) ?? selected.linkEmailedAt)}</span>}
                   </dd>
-                  <dt className="text-muted">Home</dt><dd className="font-medium">{selected.suburb} · {selected.kmToWarehouse} km, ~{selected.minToWarehouse} min to warehouse</dd>
+                  <dt className="text-muted">Home</dt><dd className="font-medium">{selected.address || selected.suburb}{selected.address && selected.suburb ? '' : ''} · {selected.kmToWarehouse} km, ~{selected.minToWarehouse} min to warehouse</dd>
                   <dt className="text-muted">Can do</dt><dd className="font-medium">{selected.roles.map((r) => roleLabel[r]).join(' · ') || '—'}</dd>
                   <dt className="text-muted">Licence</dt><dd className="font-medium">{selected.licence}</dd>
                   <dt className="text-muted">Usual days</dt><dd className="font-medium">{usualList(selected.usualDays).length === 7 ? 'Any day' : usualList(selected.usualDays).join(', ') || selected.usualDays || '—'}</dd>
@@ -349,54 +351,89 @@ function Row({ t, children }: { t: string; children: React.ReactNode }) {
   )
 }
 
-function EditForm({ s, onChange }: { s: Staff; onChange: (p: Partial<Staff>) => void }) {
-  const toggle = (r: Role) => onChange({ roles: s.roles.includes(r) ? s.roles.filter((x) => x !== r) : [...s.roles, r] })
+function EditForm({ s, onChange, onAddressChange }: { s: Staff; onChange: (p: Partial<Staff>) => void; onAddressChange: () => void }) {
+  // Typing stays local; the store (and database) get the value a moment after you stop typing or when
+  // the field loses focus. Live reloads from other admins can't overwrite what you're mid-way through.
+  const [d, setD] = useState<Staff>(s)
+  const pending = useRef<Partial<Staff>>({})
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const flush = () => {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = null
+    const p = pending.current
+    pending.current = {}
+    if (Object.keys(p).length) onChange(p)
+  }
+  const edit = (p: Partial<Staff>) => {
+    setD((cur) => ({ ...cur, ...p }))
+    pending.current = { ...pending.current, ...p }
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = setTimeout(flush, 500)
+  }
+  useEffect(() => () => flush(), []) // eslint-disable-line react-hooks/exhaustive-deps
+  const toggle = (r: Role) => edit({ roles: d.roles.includes(r) ? d.roles.filter((x) => x !== r) : [...d.roles, r] })
+  const suburbOf = (addr: string) => {
+    const parts = addr.split(',').map((x) => x.trim()).filter(Boolean)
+    const loc = [...parts].reverse().find((x) => /[A-Za-z]/.test(x) && !/australia/i.test(x) && !/^\d/.test(x)) ?? ''
+    return loc.replace(/\b(VIC|NSW|QLD|SA|WA|TAS|NT|ACT)\b.*$/i, '').trim()
+  }
   return (
     <div className="flex flex-col gap-3 px-4 py-3.5">
-      <Field label="Name"><input className={inputCls} value={s.name} onChange={(e) => onChange({ name: e.target.value })} /></Field>
-      <Field label="Phone"><input className={inputCls} value={s.phone} onChange={(e) => onChange({ phone: e.target.value })} /></Field>
-      <Field label="Email"><input type="email" className={inputCls} value={s.email ?? ''} placeholder="for emailing them their app link" onChange={(e) => onChange({ email: e.target.value })} /></Field>
-      <div className="grid grid-cols-[1fr_80px_80px] gap-2">
-        <Field label="Home suburb"><input className={inputCls} value={s.suburb} onChange={(e) => onChange({ suburb: e.target.value })} /></Field>
-        <Field label="km"><input type="number" className={inputCls} value={s.kmToWarehouse} onChange={(e) => onChange({ kmToWarehouse: Number(e.target.value) })} /></Field>
-        <Field label="min"><input type="number" className={inputCls} value={s.minToWarehouse} onChange={(e) => onChange({ minToWarehouse: Number(e.target.value) })} /></Field>
-      </div>
+      <Field label="Name"><input className={inputCls} value={d.name} onChange={(e) => edit({ name: e.target.value })} onBlur={flush} /></Field>
+      <Field label="Phone"><input className={inputCls} value={d.phone} onChange={(e) => edit({ phone: e.target.value })} onBlur={flush} /></Field>
+      <Field label="Email"><input type="email" className={inputCls} value={d.email ?? ''} placeholder="for emailing them their app link" onChange={(e) => edit({ email: e.target.value })} onBlur={flush} /></Field>
+      <Field label="Home address">
+        <AddressInput
+          value={d.address ?? ''}
+          placeholder="Start typing the street…"
+          onCommit={(addr) => {
+            const suburb = suburbOf(addr) || d.suburb
+            setD((cur) => ({ ...cur, address: addr, suburb }))
+            pending.current = { ...pending.current, address: addr, suburb }
+            flush()
+            if (addr) onAddressChange()
+          }}
+        />
+        <span className="text-[11px] text-muted">
+          {d.suburb ? `${d.suburb} · ` : ''}{s.kmToWarehouse ? `${s.kmToWarehouse} km, ~${s.minToWarehouse} min to the warehouse` : d.address ? 'working out the drive time…' : 'distance and drive time are worked out from the address'}
+        </span>
+      </Field>
       <div>
         <p className="mb-1 text-xs text-muted">Can do</p>
         <div className="flex flex-wrap gap-1.5">
           {(Object.keys(roleLabel) as Role[]).map((r) => (
-            <button key={r} type="button" onClick={() => toggle(r)} className={cx('rounded-md border px-2.5 py-1 text-xs font-medium', s.roles.includes(r) ? 'border-ink bg-ink text-white' : 'border-[#dcdcd9]')}>
+            <button key={r} type="button" onClick={() => toggle(r)} className={cx('rounded-md border px-2.5 py-1 text-xs font-medium', d.roles.includes(r) ? 'border-ink bg-ink text-white' : 'border-[#dcdcd9]')}>
               {roleLabel[r]}
             </button>
           ))}
         </div>
       </div>
-      <Field label="Licence"><input className={inputCls} value={s.licence} onChange={(e) => onChange({ licence: e.target.value })} /></Field>
+      <Field label="Licence"><input className={inputCls} value={d.licence} onChange={(e) => edit({ licence: e.target.value })} onBlur={flush} /></Field>
       <div>
         <p className="mb-1 text-xs text-muted">Usual days</p>
         <div className="flex flex-wrap gap-1.5">
-          {DAYS.map((d) => {
-            const on = usualList(s.usualDays).includes(d)
+          {DAYS.map((day) => {
+            const on = usualList(d.usualDays).includes(day)
             return (
               <button
-                key={d}
+                key={day}
                 type="button"
                 onClick={() => {
-                  const cur = usualList(s.usualDays)
-                  const next = on ? cur.filter((x) => x !== d) : [...cur, d]
-                  onChange({ usualDays: DAYS.filter((x) => next.includes(x)).join(', ') })
+                  const cur = usualList(d.usualDays)
+                  const next = on ? cur.filter((x) => x !== day) : [...cur, day]
+                  edit({ usualDays: DAYS.filter((x) => next.includes(x)).join(', ') })
                 }}
                 className={cx('rounded-md border px-2.5 py-1 text-xs font-medium', on ? 'border-ink bg-ink text-white' : 'border-[#dcdcd9]')}
               >
-                {d}
+                {day}
               </button>
             )
           })}
         </div>
       </div>
-      <Field label="Notes"><textarea rows={3} className={cx(inputCls, 'h-auto py-2')} value={s.notes} onChange={(e) => onChange({ notes: e.target.value })} /></Field>
-      <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={s.active} onChange={(e) => onChange({ active: e.target.checked })} />Active</label>
-      <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={!!s.trial} onChange={(e) => onChange({ trial: e.target.checked })} />On trial</label>
+      <Field label="Notes"><textarea rows={3} className={cx(inputCls, 'h-auto py-2')} value={d.notes} onChange={(e) => edit({ notes: e.target.value })} onBlur={flush} /></Field>
+      <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={d.active} onChange={(e) => edit({ active: e.target.checked })} />Active</label>
+      <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={!!d.trial} onChange={(e) => edit({ trial: e.target.checked })} />On trial</label>
     </div>
   )
 }
