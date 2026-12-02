@@ -27,7 +27,7 @@ export function ShiftPage() {
   const car = e.car_name
   const leave = t5(e.leave_time)
   const others = team.filter((s) => s.id !== me.id)
-  const lead = team.find((s) => s.roles.includes('lead'))
+  const driver = team.find((s) => s.roles.includes('drive'))
   const ticked = crew.checklist ?? []
   const leaveHome = leave ? fromMin(toMin(leave) - me.min_to_warehouse - 5) : null
   const isPast = e.date < TODAY
@@ -99,7 +99,7 @@ export function ShiftPage() {
         <dl className="flex flex-col">
           {(
             [
-              ['Team', <span className="flex flex-wrap items-center gap-1.5">{team.map((s) => <span key={s.id} className="inline-flex items-center gap-1.5"><Avatar name={s.name} src={s.photo_url} size={26} tone={s.id === me.id ? 'dark' : undefined} />{s.id === me.id ? 'You' : s.name.split(' ')[0]}{s.roles.includes('lead') && <span className="text-[11px] text-muted">lead</span>}</span>)}</span>],
+              ['Team', <span className="flex flex-wrap items-center gap-1.5">{team.map((s) => <span key={s.id} className="inline-flex items-center gap-1.5"><Avatar name={s.name} src={s.photo_url} size={26} tone={s.id === me.id ? 'dark' : undefined} />{s.id === me.id ? 'You' : s.name.split(' ')[0]}{s.id === driver?.id && <span className="text-[11px] text-muted">driving</span>}</span>)}</span>],
               ['Leave', <span className="font-semibold text-brand">{leave ?? 'TBC'} · exit warehouse</span>, 'text-brand'],
               ['Trailer', trailer ?? 'TBC'],
               ['Car', car ?? 'TBC'],
@@ -225,7 +225,7 @@ export function ShiftPage() {
               <Avatar name={s.name} src={s.photo_url} size={36} />
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-medium">{s.name}</span>
-                <span className="text-[13px] text-muted">{[s.roles.includes('lead') && 'Lead', car && lead?.id === s.id && 'driving', s.status === 'confirmed' ? 'confirmed' : 'not confirmed yet'].filter(Boolean).join(' · ')}</span>
+                <span className="text-[13px] text-muted">{[driver?.id === s.id && 'driving', s.status === 'confirmed' ? 'confirmed' : 'not confirmed yet'].filter(Boolean).join(' · ')}</span>
               </span>
               {s.phone && <a href={`tel:${s.phone.replace(/\s/g, '')}`} aria-label={`Call ${s.name}`} className="inline-flex size-9 items-center justify-center rounded-[10px] bg-surface-3"><PhoneIcon /></a>}
             </div>

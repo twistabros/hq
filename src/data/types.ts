@@ -1,4 +1,4 @@
-export type Role = 'lead' | 'tows' | 'fryer' | 'register'
+export type Role = 'drive' | 'english'
 
 export interface Staff {
   id: string

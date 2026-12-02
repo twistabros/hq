@@ -39,7 +39,7 @@ export function ReportSubmitPage() {
 
   const { event: e, me } = v
   const hasGen = !!e.generator && !/^no\b/i.test(e.generator)
-  const isLead = me.roles.includes('lead') || !v.team.some((s) => s.roles.includes('lead'))
+  const isLead = v.team[0]?.id === me.id || v.team.length === 1
   const hours = Math.max(0, (toMin(end) - toMin(start)) / 60)
   const inputCls = 'h-12 w-full rounded-xl border border-[#dcdcd9] bg-surface px-3.5 text-[16px] outline-none focus:border-ink'
 

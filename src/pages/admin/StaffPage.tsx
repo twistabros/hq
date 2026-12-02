@@ -7,7 +7,7 @@ import { Avatar, Button, CardHeader, Field, Tag, cx, inputCls } from '../../comp
 import { XIcon } from '../../components/icons'
 import { uploadStaffPhoto } from '../../lib/staffApi'
 
-const roleLabel: Record<Role, string> = { lead: 'Lead', tows: 'Tows', fryer: 'Fryer', register: 'Register' }
+const roleLabel: Record<Role, string> = { drive: 'Drive', english: 'English' }
 
 export function StaffPage() {
   const [params, setParams] = useSearchParams()
@@ -65,7 +65,7 @@ export function StaffPage() {
             <Button
               variant="primary"
               onClick={() => {
-                const id = addStaff({ name: 'New staff member', phone: '', suburb: 'Melbourne', kmToWarehouse: 20, minToWarehouse: 25, roles: ['register'], since: TODAY.slice(0, 7), licence: 'Full', usualDays: '', notes: '', active: true, reliability: null, trial: true })
+                const id = addStaff({ name: 'New staff member', phone: '', suburb: 'Melbourne', kmToWarehouse: 20, minToWarehouse: 25, roles: [], since: TODAY.slice(0, 7), licence: 'Full', usualDays: '', notes: '', active: true, reliability: null, trial: true })
                 select(id)
                 setEditing(true)
               }}
@@ -94,7 +94,7 @@ export function StaffPage() {
                     <span className="min-w-0">
                       <span className="block truncate text-[13.5px] font-medium">{s.name}</span>
                       <span className="block truncate text-[11.5px] text-muted">
-                        {s.roles.includes('lead') ? 'Lead · ' : ''}since {s.since.slice(0, 4)}{s.trial ? ' · trial' : ''}{!s.active ? ' · inactive' : ''}
+                        since {s.since.slice(0, 4)}{s.trial ? ' · trial' : ''}{!s.active ? ' · inactive' : ''}
                       </span>
                     </span>
                   </span>
@@ -143,7 +143,7 @@ export function StaffPage() {
               <div className="min-w-0 flex-1">
                 <h2 className="truncate text-[16px] font-semibold">{selected.name}</h2>
                 <p className="truncate text-[12.5px] text-muted">
-                  {[selected.roles.includes('lead') && 'Lead', selected.roles.includes('tows') && 'tows', selected.suburb, `since ${selected.since}`].filter(Boolean).join(' · ')}
+                  {[selected.roles.includes('drive') && 'drives', selected.suburb, `since ${selected.since}`].filter(Boolean).join(' · ')}
                 </p>
               </div>
               <Button size="sm" onClick={() => setEditing((v) => !v)}>{editing ? 'Done' : 'Edit'}</Button>
@@ -185,7 +185,7 @@ export function StaffPage() {
                 <dl className="grid grid-cols-[100px_minmax(0,1fr)] gap-x-3 gap-y-2 px-4 py-3.5 text-[13px]">
                   <dt className="text-muted">Phone</dt><dd className="font-medium">{selected.phone || '—'}</dd>
                   <dt className="text-muted">Home</dt><dd className="font-medium">{selected.suburb} · {selected.kmToWarehouse} km, ~{selected.minToWarehouse} min to warehouse</dd>
-                  <dt className="text-muted">Can do</dt><dd className="font-medium">{selected.roles.map((r) => roleLabel[r]).join(' · ')}</dd>
+                  <dt className="text-muted">Can do</dt><dd className="font-medium">{selected.roles.map((r) => roleLabel[r]).join(' · ') || '—'}</dd>
                   <dt className="text-muted">Licence</dt><dd className="font-medium">{selected.licence}</dd>
                   <dt className="text-muted">Usual days</dt><dd className="font-medium">{selected.usualDays || '—'}</dd>
                   <dt className="text-muted">Notes</dt><dd>{selected.notes || '—'}</dd>
