@@ -117,6 +117,9 @@ export interface Event {
   /** per staff: the token that opens their /s and /r links · from the database */
   crewTokens?: Record<string, string>
   leftAt?: Record<string, string>
+  /** per staff: clock on/off as local 'YYYY-MM-DDTHH:MM', and metres from the warehouse when it was tapped */
+  clock?: Record<string, { on: string | null; off: string | null; onM: number | null; offM: number | null }>
+  packupUrls?: Record<string, string[]>
   source?: 'manual' | 'gcal' | 'demo'
 }
 

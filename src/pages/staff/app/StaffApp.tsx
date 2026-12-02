@@ -1,0 +1,173 @@
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom'
+import { cx } from '../../../components/ui'
+import { OFFICE_SMS, staffApi, type StaffHome } from '../../../lib/staffApi'
+import { Bad, Wait } from '../ShiftPage'
+import { stepOf, toConfirm, todayShift } from './shift'
+
+export interface StaffCtx {
+  home: StaffHome
+  token: string
+  refresh: () => Promise<void>
+}
+export const useStaff = () => useOutletContext<StaffCtx>()
+
+const I = {
+  today: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2" />,
+  shifts: <path d="M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M9 3v4M15 3v4" />,
+  avail: <path d="M5 12l4 4 10-10" />,
+  hours: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
+  chat: <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />,
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  close: <path d="M6 6l12 12M18 6 6 18" />,
+}
+export const Ico = ({ d, size = 22 }: { d: ReactNode; size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    {d}
+  </svg>
+)
+
+const initials = (name: string) => name.split(' ').map((x) => x[0]).slice(0, 2).join('').toUpperCase()
+
+/** The staff app: left nav (sidebar on wide screens, slide-out on phones) around Today, My shifts, Availability and My hours. */
+export function StaffApp() {
+  const { staffToken = '' } = useParams()
+  const [home, setHome] = useState<StaffHome | null | undefined>(undefined)
+  const [err, setErr] = useState<string | null>(null)
+  const [open, setOpen] = useState(false)
+  const loc = useLocation()
+
+  const refresh = useCallback(async () => {
+    try {
+      setHome(await staffApi.home(staffToken))
+      setErr(null)
+    } catch (e) {
+      setErr((e as Error).message)
+      setHome((h) => (h === undefined ? null : h))
+    }
+  }, [staffToken])
+
+  useEffect(() => void refresh(), [refresh])
+  // fresh data when they come back to the app (e.g. after taking a photo or switching apps)
+  useEffect(() => {
+    const on = () => document.visibilityState === 'visible' && void refresh()
+    document.addEventListener('visibilitychange', on)
+    return () => document.removeEventListener('visibilitychange', on)
+  }, [refresh])
+  useEffect(() => setOpen(false), [loc.pathname])
+
+  if (home === undefined) return <Wait />
+  if (!home) return <Bad reason={err} />
+
+  const today = todayShift(home)
+  const onShift = !!today && today.date === home.today && stepOf(today) < 6 && !!today.clock_on_at
+  const confirmN = toConfirm(home).length
+  const availReply = home.next_week.asked && !home.next_week.replied
+  const base = `/me/${staffToken}`
+  const first = home.me.name.split(' ')[0]
+
+  const items: { to: string; label: string; icon: ReactNode; end?: boolean; badge?: ReactNode }[] = [
+    { to: base, label: 'Today', icon: I.today, end: true, badge: onShift ? <Badge tone="go">On shift</Badge> : today && today.date === home.today && stepOf(today) < 6 ? <Badge tone="dark">Shift today</Badge> : null },
+    { to: `${base}/shifts`, label: 'My shifts', icon: I.shifts, badge: confirmN > 0 ? <Badge tone="warn">{confirmN}<span className="lg:hidden"> to confirm</span></Badge> : null },
+    { to: `${base}/availability`, label: 'Availability', icon: I.avail, badge: availReply ? <Badge tone="bad">Reply</Badge> : null },
+    { to: `${base}/hours`, label: 'My hours', icon: I.hours },
+  ]
+  const title = items.find((x) => (x.end ? loc.pathname.replace(/\/$/, '') === base : loc.pathname.startsWith(x.to)))?.label ?? 'Today'
+
+  const nav = (
+    <nav aria-label="Main" className="flex h-full flex-col gap-1 px-3 pt-4 pb-5">
+      <div className="flex items-center gap-2.5 px-1.5 pb-5">
+        <img src="/logo.png" alt="Twista Bros" className="size-9 rounded-[9px] border border-line bg-white object-contain" />
+        <span className="flex-1 text-[15px] font-bold">Twista Bros crew</span>
+        <button type="button" onClick={() => setOpen(false)} aria-label="Close menu" className="inline-flex size-11 items-center justify-center rounded-xl lg:hidden">
+          <Ico d={I.close} />
+        </button>
+      </div>
+      {items.map((x) => (
+        <NavLink
+          key={x.label}
+          to={x.to}
+          end={x.end}
+          className={({ isActive }) => cx('flex h-14 items-center gap-3.5 rounded-[14px] px-3.5 text-[16px] font-semibold lg:h-12 lg:text-[15px]', isActive ? 'bg-ink text-white' : 'text-ink hover:bg-surface-3')}
+        >
+          <Ico d={x.icon} />
+          <span className="whitespace-nowrap">{x.label}</span>
+          {x.badge && <span className="ml-auto">{x.badge}</span>}
+        </NavLink>
+      ))}
+      <div className="mt-auto flex flex-col gap-3 pt-6">
+        <a href={OFFICE_SMS} className="flex h-[52px] items-center gap-3.5 rounded-[14px] border border-[#d6d6d2] px-3.5 text-[15px] font-semibold">
+          <Ico d={I.chat} /> Message Musti
+        </a>
+        <div className="flex items-center gap-2.5 px-1.5">
+          <span className="inline-flex size-9 items-center justify-center rounded-full bg-ink text-xs font-bold text-yellow">{initials(home.me.name)}</span>
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold">{home.me.name}</span>
+            <span className="text-[12.5px] text-muted capitalize">{home.me.trial ? 'Trial' : home.me.roles.includes('lead') ? 'Lead' : home.me.roles[0] ?? 'Crew'}</span>
+          </span>
+        </div>
+      </div>
+    </nav>
+  )
+
+  return (
+    <div className="min-h-screen bg-ground text-ink lg:flex">
+      {/* wide screens: fixed sidebar */}
+      <aside className="hidden w-[248px] shrink-0 border-r border-line bg-surface lg:block">
+        <div className="sticky top-0 h-screen">{nav}</div>
+      </aside>
+
+      {/* phones: slide-out from the left */}
+      <div className={cx('fixed inset-0 z-40 lg:hidden', open ? '' : 'pointer-events-none')} aria-hidden={!open}>
+        <div onClick={() => setOpen(false)} className={cx('absolute inset-0 bg-ink/50 transition-opacity', open ? 'opacity-100' : 'opacity-0')} />
+        <div className={cx('absolute inset-y-0 left-0 w-[304px] max-w-[85vw] bg-surface shadow-2xl transition-transform', open ? 'translate-x-0' : '-translate-x-full')}>{nav}</div>
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <header className="sticky top-0 z-30 flex h-[60px] items-center gap-2.5 border-b border-line bg-surface px-3 pt-[env(safe-area-inset-top)] lg:hidden">
+          <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" className="inline-flex size-11 items-center justify-center rounded-xl">
+            <Ico d={I.menu} />
+          </button>
+          <span className="flex-1 text-[17px] font-bold">{title}</span>
+          {onShift && today?.clock_on_at ? <OnClock since={today.clock_on_at} /> : <span className="inline-flex size-[34px] items-center justify-center rounded-full bg-ink text-xs font-bold text-yellow" aria-label={first}>{initials(home.me.name)}</span>}
+        </header>
+        {err && <p className="bg-bad-tint px-4 py-2 text-[13px] text-bad-ink">Couldn't refresh: {err}. Check your signal.</p>}
+        <main className="mx-auto flex w-full max-w-[1100px] flex-col gap-3.5 px-3.5 pt-4 pb-10 sm:px-6 lg:gap-5 lg:px-8 lg:pt-7">
+          <Outlet context={{ home, token: staffToken, refresh } satisfies StaffCtx} />
+        </main>
+      </div>
+    </div>
+  )
+}
+
+function Badge({ children, tone }: { children: ReactNode; tone: 'go' | 'warn' | 'bad' | 'dark' }) {
+  return (
+    <span
+      className={cx(
+        'rounded-full px-2 py-0.5 text-[11.5px] font-bold whitespace-nowrap',
+        tone === 'go' && 'bg-ok text-white',
+        tone === 'warn' && 'bg-warn-tint text-warn-ink',
+        tone === 'bad' && 'bg-bad-tint text-bad-ink',
+        tone === 'dark' && 'bg-yellow text-ink',
+      )}
+    >
+      {children}
+    </span>
+  )
+}
+
+/** "On the clock · 2 h 04" with a live minute count. */
+export function OnClock({ since, big }: { since: string; big?: boolean }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30000)
+    return () => clearInterval(t)
+  }, [])
+  const m = Math.max(0, Math.floor((now - new Date(since).getTime()) / 60000))
+  return (
+    <span className={cx('inline-flex items-center gap-1.5 rounded-full bg-ok-tint font-bold text-ok-ink', big ? 'px-3.5 py-2 text-sm' : 'px-2.5 py-1 text-[12.5px]')}>
+      <span className="size-2 rounded-full bg-ok" />
+      On the clock · {Math.floor(m / 60)} h {String(m % 60).padStart(2, '0')}
+    </span>
+  )
+}
