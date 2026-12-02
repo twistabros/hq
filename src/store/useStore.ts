@@ -48,7 +48,6 @@ interface Actions {
 
   assignStaff: (eventId: string, staffId: string) => void
   unassignStaff: (eventId: string, staffId: string) => void
-  reorderTeam: (eventId: string, team: string[]) => void
   setRunSheet: (eventId: string, patch: Partial<RunSheet>) => void
   setEventField: (eventId: string, patch: Partial<Pick<Event, 'priorityNotes' | 'managementNotes' | 'mapAttached' | 'neededCrew'>>) => void
   sendRoster: (eventId: string, staffIds?: string[]) => void
@@ -304,17 +303,6 @@ export const useStore = create<Store>()((set, get) => ({
       }),
     }))
     void db.from('event_crew').delete().match({ event_id: eventId, staff_id: staffId }).then(fail('unassign'))
-  },
-
-  reorderTeam: (eventId, team) => {
-    const ev = get().events.find((e) => e.id === eventId)
-    if (!ev) return
-    const prev = ev.runSheet.team
-    set((s) => ({ events: s.events.map((e) => (e.id === eventId ? { ...e, runSheet: { ...e.runSheet, team } } : e)) }))
-    team.forEach((staffId, position) => {
-      if (prev[position] === staffId) return
-      void db.from('event_crew').update({ position }).match({ event_id: eventId, staff_id: staffId }).then(fail('reorder'))
-    })
   },
 
   setRunSheet: (eventId, patch) => {

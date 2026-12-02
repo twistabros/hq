@@ -31,7 +31,6 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
   const trailers = useStore((s) => s.trailers)
   const cars = useStore((s) => s.cars)
   const assignStaff = useStore((s) => s.assignStaff)
-  const unassignStaff = useStore((s) => s.unassignStaff)
   const setRunSheet = useStore((s) => s.setRunSheet)
   const sendRoster = useStore((s) => s.sendRoster)
 
@@ -116,31 +115,6 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
 
       {tab === 'staff' && (
         <>
-          {event.runSheet.team.length > 0 && (
-            <div className="border-b border-line-2 px-4 py-2.5">
-              <p className="pb-1.5 text-[11px] font-semibold tracking-[.05em] text-muted uppercase">On this event · tap × to remove</p>
-              <div className="flex flex-wrap gap-1.5">
-                {event.runSheet.team.map((id) => {
-                  const s = staff.find((x) => x.id === id)
-                  if (!s) return null
-                  return (
-                    <span key={id} className="inline-flex items-center gap-1.5 rounded-md border border-[#dcdcd9] py-[2px] pr-1 pl-[2px] text-xs font-medium">
-                      <Avatar name={s.name} size={22} />
-                      {s.name}
-                      <button
-                        type="button"
-                        aria-label={`Remove ${s.name}`}
-                        onClick={() => unassignStaff(event.id, id)}
-                        className="grid h-5 w-5 place-items-center rounded text-[14px] leading-none text-muted hover:bg-brand-tint hover:text-brand"
-                      >
-                        ×
-                      </button>
-                    </span>
-                  )
-                })}
-              </div>
-            </div>
-          )}
           <div className="px-3 pt-2.5">
             <input
               value={q}
