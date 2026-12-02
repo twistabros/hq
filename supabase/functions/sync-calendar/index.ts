@@ -211,12 +211,14 @@ Deno.serve(async (req) => {
 
     const { data: trailerRows } = await db.from('trailers').select('id, name')
     const trailers = (trailerRows ?? []) as { id: string; name: string }[]
-    const { data: existing } = await db.from('events').select('id, gcal_id, title, date, start_time, end_time, venue, address, km, cancelled, trailer_id, trailer_custom, priority_notes, needed_crew').not('gcal_id', 'is', null)
+    const { data: existing } = await db.from('events').select('id, gcal_id, title, date, start_time, end_time, venue, address, km, cancelled, removed_at, trailer_id, trailer_custom, priority_notes, needed_crew').not('gcal_id', 'is', null)
     const byG = new Map((existing ?? []).map((e: any) => [e.gcal_id, e]))
 
     for (const it of items) {
       const gid = it.id as string
       const prev = byG.get(gid)
+      // deleted in HQ: leave it hidden whatever the calendar says
+      if (prev?.removed_at) continue
       if (it.status === 'cancelled') {
         if (prev && !prev.cancelled) {
           await db.from('events').update({ cancelled: true }).eq('id', prev.id)

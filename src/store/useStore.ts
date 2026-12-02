@@ -316,7 +316,7 @@ export const useStore = create<Store>()((set, get) => ({
     const gcal = evs.filter((e) => e.source === 'gcal').map((e) => e.id)
     const rest = evs.filter((e) => e.source !== 'gcal').map((e) => e.id)
     set((s) => ({ events: s.events.filter((e) => !gone.has(e.id)) }))
-    if (gcal.length) fail('delete events')(await db.from('events').update({ cancelled: true }).in('id', gcal))
+    if (gcal.length) fail('delete events')(await db.from('events').update({ cancelled: true, removed_at: nowIso() }).in('id', gcal))
     if (rest.length) fail('delete events')(await db.from('events').delete().in('id', rest))
     await get().load()
   },
@@ -324,7 +324,7 @@ export const useStore = create<Store>()((set, get) => ({
     const ev = get().events.find((e) => e.id === id)
     set((s) => ({ events: s.events.filter((e) => e.id !== id) }))
     // calendar events are hidden (cancelled) rather than deleted, so the sync doesn't bring them back
-    fail('delete event')(ev?.source === 'gcal' ? await db.from('events').update({ cancelled: true }).eq('id', id) : await db.from('events').delete().eq('id', id))
+    fail('delete event')(ev?.source === 'gcal' ? await db.from('events').update({ cancelled: true, removed_at: nowIso() }).eq('id', id) : await db.from('events').delete().eq('id', id))
     await get().load()
   },
 
