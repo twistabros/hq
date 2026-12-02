@@ -167,7 +167,7 @@ function mapEvent(r: Row, crew: Row[]): Event {
   return {
     id: r.id, title: r.title, date: d10(r.date), start: t5(r.start_time) ?? '', end: t5(r.end_time) ?? '', venue: r.venue ?? '', address: r.address ?? '', suburb: r.suburb ?? '',
     km: r.km ?? 0, mins: r.mins ?? 0, type: r.type, crowd: r.crowd ?? null, arrival: t5(r.arrival) ?? (t5(r.start_time) ?? ''), closing: t5(r.closing) ?? (t5(r.end_time) ?? ''),
-    neededCrew: r.needed_crew ?? 3,
+    neededCrew: r.needed_crew ?? 2,
     runSheet: {
       team: mine.map((c) => c.staff_id),
       leave: t5(r.leave_time),

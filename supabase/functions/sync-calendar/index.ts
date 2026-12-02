@@ -366,7 +366,7 @@ Deno.serve(async (req) => {
       if (!done.crowd && !has('crowd')) { const n = parseCrowd(desc); if (n) { out.crowd = n; done.crowd = 'calendar' } }
       if (!done.arrival && !has('arrival')) { const a = parseArrival(desc, String(row.start_time)); if (a) { out.arrival = a; done.arrival = 'calendar' } }
       const crowd = (out.crowd ?? cur?.crowd ?? null) as number | null
-      if (!done.crew && crowd && crowd >= 5000 && ((cur?.needed_crew ?? row.needed_crew ?? 3) === 3)) { out.needed_crew = 4; done.crew = 'big crowd' }
+      if (!done.crew && crowd && crowd >= 5000 && ((cur?.needed_crew ?? row.needed_crew ?? 2) === 2)) { out.needed_crew = 3; done.crew = 'big crowd' }
       // trailer: calendar first, then the first ready Twista trailer free that day (big crowds get the 2 Fryer first)
       let trailerId = (cur?.trailer_id ?? row.trailer_id ?? null) as string | null
       if (!trailerId && !cur?.trailer_custom && !done.trailer) {
@@ -437,7 +437,7 @@ Deno.serve(async (req) => {
       if (hints.trailerIds.length > 1 || hints.vans > 1) {
         const names = hints.trailerIds.map((id) => trailers.find((x) => x.id === id)?.name).filter(Boolean).join(' + ')
         row.priority_notes = `Calendar says ${hints.vans} van${hints.vans > 1 ? 's' : ''}${names ? ': ' + names : ''}. Only the first trailer is on this run sheet; add a second event for the other van.`
-        row.needed_crew = Math.max(3, hints.vans * 2)
+        row.needed_crew = Math.max(2, hints.vans * 2)
       }
       if (!prev) {
         if (warehouseAddr && loc.address) {
@@ -464,7 +464,7 @@ Deno.serve(async (req) => {
           const patch: Record<string, unknown> = { title: row.title, date: row.date, start_time: row.start_time, end_time: row.end_time, venue: row.venue, address: row.address, suburb: row.suburb, cancelled: hints.cancelled }
           if (!prev.trailer_id && !prev.trailer_custom && hints.trailerIds.length) patch.trailer_id = hints.trailerIds[0]
           if (!prev.priority_notes && row.priority_notes) patch.priority_notes = row.priority_notes
-          if (row.needed_crew && (prev.needed_crew ?? 3) === 3) patch.needed_crew = row.needed_crew
+          if (row.needed_crew && (prev.needed_crew ?? 2) === 2) patch.needed_crew = row.needed_crew
           if (prev.address !== row.address && warehouseAddr && loc.address) {
             const d = await driveFromWarehouse(warehouseAddr, loc.address)
             if (d) Object.assign(patch, d)

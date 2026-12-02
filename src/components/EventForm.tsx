@@ -26,7 +26,7 @@ export function EventForm({ event, onClose, onSaved }: { event?: Event; onClose:
     crowd: event?.crowd != null ? String(event.crowd) : '',
     arrival: event?.arrival ?? '',
     closing: event?.closing ?? '',
-    neededCrew: String(event?.neededCrew ?? 3),
+    neededCrew: String(event?.neededCrew ?? 2),
     km: String(event?.km ?? ''),
     mins: String(event?.mins ?? ''),
   })
@@ -45,7 +45,7 @@ export function EventForm({ event, onClose, onSaved }: { event?: Event; onClose:
           setBusy(true)
           const patch = {
             title: f.title.trim(), date: f.date, start: f.start, end: f.end, venue: f.venue.trim(), address: f.address.trim(), suburb: f.suburb.trim(), type: f.type,
-            crowd: f.crowd ? Number(f.crowd) : null, arrival: f.arrival || f.start, closing: f.closing || f.end, neededCrew: Math.max(1, Number(f.neededCrew) || 3),
+            crowd: f.crowd ? Number(f.crowd) : null, arrival: f.arrival || f.start, closing: f.closing || f.end, neededCrew: Math.max(1, Number(f.neededCrew) || 2),
             km: Number(f.km) || 0, mins: Number(f.mins) || 0,
           }
           const id = event ? (await updateEvent(event.id, patch), event.id) : await createEvent(patch)
