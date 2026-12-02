@@ -123,10 +123,10 @@ export function Shell() {
             Automations
           </NavLink>
           <div className="flex items-center justify-between gap-2 px-2.5 py-2 text-xs text-muted">
-            <span className="flex min-w-0 items-center gap-2" title={email ?? ''}>
+            <NavLink to="/account" onClick={() => setMenu(false)} className="flex min-w-0 items-center gap-2 rounded-md hover:text-ink" title={email ?? 'Account'}>
               <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-ink text-[9px] font-semibold text-white">{(email ?? 'A').slice(0, 2).toUpperCase()}</span>
               <span className="truncate">{OPEN_ACCESS ? 'Admin' : email?.split('@')[0] ?? 'Admin'}</span>
-            </span>
+            </NavLink>
             {OPEN_ACCESS ? (
               <span className="shrink-0 text-[11px] text-faint" title="Sign-in is switched off while the app is being set up">open access</span>
             ) : (

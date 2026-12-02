@@ -9,6 +9,7 @@ interface AuthState {
   init: () => () => void
   signInWithEmail: (email: string) => Promise<{ error: string | null }>
   signInWithGoogle: () => Promise<{ error: string | null }>
+  signInWithPassword: (email: string, password: string) => Promise<{ error: string | null }>
   signOut: () => Promise<void>
 }
 
@@ -34,6 +35,10 @@ export const useAuth = create<AuthState>()((set) => {
     },
     signInWithEmail: async (email) => {
       const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin } })
+      return { error: error?.message ?? null }
+    },
+    signInWithPassword: async (email, password) => {
+      const { error } = await supabase.auth.signInWithPassword({ email, password })
       return { error: error?.message ?? null }
     },
     signInWithGoogle: async () => {

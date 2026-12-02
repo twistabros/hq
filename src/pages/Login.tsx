@@ -6,6 +6,9 @@ import { Button, cx } from '../components/ui'
 export function Login() {
   const signIn = useAuth((s) => s.signInWithEmail)
   const signInGoogle = useAuth((s) => s.signInWithGoogle)
+  const signInPassword = useAuth((s) => s.signInWithPassword)
+  const [password, setPassword] = useState('')
+  const [usePw, setUsePw] = useState(false)
   const status = useAuth((s) => s.status)
   const email0 = useAuth((s) => s.email)
   const signOut = useAuth((s) => s.signOut)
@@ -68,10 +71,10 @@ export function Login() {
               e.preventDefault()
               setBusy(true)
               setError(null)
-              const r = await signIn(email.trim())
+              const r = usePw ? await signInPassword(email.trim(), password) : await signIn(email.trim())
               setBusy(false)
               if (r.error) setError(r.error)
-              else setSent(true)
+              else if (!usePw) setSent(true)
             }}
           >
             <label className="flex flex-col gap-1 text-xs text-muted">
@@ -86,11 +89,20 @@ export function Login() {
                 className="h-10 rounded-lg border border-[#dcdcd9] px-3 text-[14px] text-ink outline-none focus:border-ink"
               />
             </label>
+            {usePw && (
+              <label className="flex flex-col gap-1 text-xs text-muted">
+                Password
+                <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="h-10 rounded-lg border border-[#dcdcd9] px-3 text-[14px] text-ink outline-none focus:border-ink" />
+              </label>
+            )}
             {error && <p className="text-[12.5px] text-bad-ink">{error}</p>}
             <Button type="submit" variant="primary" size="lg" disabled={busy || !supabaseConfigured} className={cx(busy && 'opacity-70')}>
-              {busy ? 'Sending…' : 'Email me a sign-in link'}
+              {busy ? (usePw ? 'Signing in…' : 'Sending…') : usePw ? 'Sign in' : 'Email me a sign-in link'}
             </Button>
-            <p className="text-[11.5px] leading-relaxed text-muted">No password. Staff don't sign in here, they get links by text.</p>
+            <button type="button" className="self-start text-[11.5px] text-muted underline" onClick={() => { setUsePw((v) => !v); setError(null) }}>
+              {usePw ? 'Use an emailed link instead' : 'I have a password'}
+            </button>
+            <p className="text-[11.5px] leading-relaxed text-muted">Staff don't sign in here, they get links by text.</p>
           </form>
           </div>
         )}
