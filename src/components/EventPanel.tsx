@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { Staff } from '../data/types'
 import { Link } from 'react-router-dom'
 import { EventForm } from './EventForm'
 import type { CrewStatus, Event } from '../data/types'
@@ -44,6 +45,7 @@ export function EventPanel({
   const sendRoster = useStore((s) => s.sendRoster)
   const nudgeCrew = useStore((s) => s.nudgeCrew)
   const unassignStaff = useStore((s) => s.unassignStaff)
+  const reorderTeam = useStore((s) => s.reorderTeam)
 
   const [editing, setEditing] = useState(false)
   const st = eventStatus(event, TODAY)
@@ -111,29 +113,14 @@ export function EventPanel({
           <div>
             <div className={row}>
               <span className={lbl}>Team</span>
-              <span className="flex flex-wrap items-center gap-1.5">
-                {event.runSheet.team.map((id) => {
-                  const s = staff.find((x) => x.id === id)
-                  if (!s) return null
-                  const cs = event.crewStatus[id]
-                  return (
-                    <span key={id} className="group inline-flex items-center gap-1.5 rounded-md border border-[#dcdcd9] py-[2px] pr-1.5 pl-[2px] text-xs font-medium">
-                      <Avatar name={s.name} src={s.photoUrl} size={22} tone={cs === 'confirmed' ? undefined : cs === 'declined' ? 'declined' : 'unconfirmed'} />
-                      {s.name.split(' ')[0]}
-                      {s.roles.includes('drive') && <span className="text-[10px] text-muted">drives</span>}
-                      <button type="button" aria-label={`Remove ${s.name}`} onClick={() => unassignStaff(event.id, id)} className="ml-0.5 hidden text-faint hover:text-brand group-hover:inline">
-                        ×
-                      </button>
-                    </span>
-                  )
-                })}
-                {Array.from({ length: Math.max(0, event.neededCrew - event.runSheet.team.length) }).map((_, i) => (
-                  <EmptySlot key={i} size={26} onClick={() => onAssign('staff')} />
-                ))}
-                <button type="button" onClick={() => setEventField(event.id, { neededCrew: event.neededCrew + 1 })} className="text-[11px] text-muted hover:text-ink">
-                  + slot
-                </button>
-              </span>
+              <TeamSlots
+                event={event}
+                staff={staff}
+                onRemove={(id) => unassignStaff(event.id, id)}
+                onReorder={(order) => reorderTeam(event.id, order)}
+                onFill={() => onAssign('staff')}
+                onAddSlot={() => setEventField(event.id, { neededCrew: event.neededCrew + 1 })}
+              />
             </div>
             <div className={cx(row, 'rounded-md bg-brand-tint px-1 -mx-1')}>
               <span className={cx(lbl, 'pl-1 text-brand')}>Leave</span>
@@ -327,5 +314,79 @@ export function EventPanel({
         <span><Kbd>esc</Kbd> close</span>
       </div>
     </aside>
+  )
+}
+
+
+/** Team slots: numbered, drag a name to any slot, × to remove. Works with mouse, touch (iPad) and keyboard arrows. */
+function TeamSlots({ event, staff, onRemove, onReorder, onFill, onAddSlot }: { event: Event; staff: Staff[]; onRemove: (id: string) => void; onReorder: (order: string[]) => void; onFill: () => void; onAddSlot: () => void }) {
+  const [dragging, setDragging] = useState<string | null>(null)
+  const [over, setOver] = useState<number | null>(null)
+  const team = event.runSheet.team
+  const slots = Math.max(event.neededCrew, team.length)
+
+  const moveTo = (id: string, index: number) => {
+    const from = team.indexOf(id)
+    if (from < 0) return
+    const next = team.filter((x) => x !== id)
+    next.splice(Math.min(index, next.length), 0, id)
+    if (next.join() !== team.join()) onReorder(next)
+  }
+
+  return (
+    <span className="flex flex-wrap items-center gap-1.5">
+      {Array.from({ length: slots }).map((_, i) => {
+        const id = team[i]
+        const s = id ? staff.find((x) => x.id === id) : undefined
+        const cs = id ? event.crewStatus[id] : undefined
+        const isOver = over === i && dragging !== null && dragging !== id
+        return (
+          <span
+            key={i}
+            onDragOver={(e) => { e.preventDefault(); setOver(i) }}
+            onDragLeave={() => setOver((o) => (o === i ? null : o))}
+            onDrop={(e) => { e.preventDefault(); const d = e.dataTransfer.getData('text/staff') || dragging; if (d) moveTo(d, i); setDragging(null); setOver(null) }}
+            className={cx('inline-flex items-center rounded-md transition-shadow', isOver && 'ring-2 ring-ink ring-offset-1')}
+          >
+            {s && id ? (
+              <span
+                draggable
+                onDragStart={(e) => { e.dataTransfer.setData('text/staff', id); e.dataTransfer.effectAllowed = 'move'; setDragging(id) }}
+                onDragEnd={() => { setDragging(null); setOver(null) }}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowLeft' && i > 0) { e.preventDefault(); moveTo(id, i - 1) }
+                  if (e.key === 'ArrowRight' && i < team.length - 1) { e.preventDefault(); moveTo(id, i + 1) }
+                  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); onRemove(id) }
+                }}
+                tabIndex={0}
+                title={`${s.name} · slot ${i + 1} · drag to move, ← → to reorder`}
+                className={cx('inline-flex cursor-grab items-center gap-1.5 rounded-md border border-[#dcdcd9] bg-surface py-[2px] pr-1 pl-[2px] text-xs font-medium select-none active:cursor-grabbing', dragging === id && 'opacity-40')}
+              >
+                <span className="ml-1 w-3 text-center text-[10px] text-faint tabular-nums">{i + 1}</span>
+                <Avatar name={s.name} src={s.photoUrl} size={22} tone={cs === 'confirmed' ? undefined : cs === 'declined' ? 'declined' : 'unconfirmed'} />
+                {s.name.split(' ')[0]}
+                {s.roles.includes('drive') && <span className="text-[10px] text-muted">drives</span>}
+                <button
+                  type="button"
+                  aria-label={`Remove ${s.name} from this event`}
+                  onClick={(e) => { e.stopPropagation(); onRemove(id) }}
+                  className="ml-0.5 inline-flex size-5 items-center justify-center rounded text-[13px] leading-none text-muted hover:bg-bad-tint hover:text-bad-ink"
+                >
+                  ×
+                </button>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1">
+                <span className="w-3 text-center text-[10px] text-faint tabular-nums">{i + 1}</span>
+                <EmptySlot size={26} onClick={onFill} label={`Fill slot ${i + 1}`} />
+              </span>
+            )}
+          </span>
+        )
+      })}
+      <button type="button" onClick={onAddSlot} className="text-[11px] text-muted hover:text-ink">
+        + slot
+      </button>
+    </span>
   )
 }
