@@ -47,6 +47,8 @@ interface Actions {
   createEvent: (e: EventInput) => Promise<string>
   updateEvent: (id: string, patch: Partial<EventInput>) => Promise<void>
   deleteEvent: (id: string) => Promise<void>
+  /** Several at once. Calendar events are hidden (cancelled) so the sync doesn't bring them back; the rest are deleted. */
+  deleteEvents: (ids: string[]) => Promise<void>
   addTrailer: (name: string, otherBrand?: boolean) => void
   updateTrailer: (id: string, patch: Partial<Trailer>) => void
   addCar: (name: string, tows: Car['tows']) => void
@@ -307,9 +309,20 @@ export const useStore = create<Store>()((set, get) => ({
     await get().load()
   },
 
+  deleteEvents: async (ids) => {
+    if (!ids.length) return
+    const gone = new Set(ids)
+    const evs = get().events.filter((e) => gone.has(e.id))
+    const gcal = evs.filter((e) => e.source === 'gcal').map((e) => e.id)
+    const rest = evs.filter((e) => e.source !== 'gcal').map((e) => e.id)
+    set((s) => ({ events: s.events.filter((e) => !gone.has(e.id)) }))
+    if (gcal.length) fail('delete events')(await db.from('events').update({ cancelled: true }).in('id', gcal))
+    if (rest.length) fail('delete events')(await db.from('events').delete().in('id', rest))
+    await get().load()
+  },
   deleteEvent: async (id) => {
-    set((s) => ({ events: s.events.filter((e) => e.id !== id) }))
     const ev = get().events.find((e) => e.id === id)
+    set((s) => ({ events: s.events.filter((e) => e.id !== id) }))
     // calendar events are hidden (cancelled) rather than deleted, so the sync doesn't bring them back
     fail('delete event')(ev?.source === 'gcal' ? await db.from('events').update({ cancelled: true }).eq('id', id) : await db.from('events').delete().eq('id', id))
     await get().load()

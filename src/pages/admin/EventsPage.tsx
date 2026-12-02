@@ -15,6 +15,11 @@ export function EventsPage() {
   const [filter, setFilter] = useState<Filter>('upcoming')
   const [q, setQ] = useState('')
   const [adding, setAdding] = useState(false)
+  const deleteEvents = useStore((s) => s.deleteEvents)
+  // multi-select for bulk delete. Shift-click selects a range; the day box selects that day.
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [lastPick, setLastPick] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
 
   const list = useMemo(() => {
     let xs = [...events].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start))
@@ -26,6 +31,32 @@ export function EventsPage() {
   }, [events, filter, q])
 
   const names = Object.fromEntries(staff.map((s) => [s.id, s.name]))
+  const shownIds = list.map((e) => e.id)
+  const pickedEvents = list.filter((e) => picked.has(e.id))
+  const allPicked = list.length > 0 && pickedEvents.length === list.length
+  const setMany = (ids: string[], on: boolean) => {
+    const next = new Set(picked)
+    ids.forEach((x) => (on ? next.add(x) : next.delete(x)))
+    setPicked(next)
+  }
+  const pick = (id: string, range: boolean) => {
+    const on = !picked.has(id)
+    const [a, b] = [shownIds.indexOf(lastPick ?? id), shownIds.indexOf(id)].sort((x, y) => x - y)
+    setMany(range && lastPick && a >= 0 ? shownIds.slice(a, b + 1) : [id], on)
+    setLastPick(id)
+  }
+  const bulkDelete = async () => {
+    const n = pickedEvents.length
+    const cal = pickedEvents.filter((e) => e.source === 'gcal').length
+    const sample = pickedEvents.slice(0, 5).map((e) => `${e.title} (${dayLong(e.date)})`).join('\n')
+    const more = n > 5 ? `\n…and ${n - 5} more` : ''
+    const crewed = pickedEvents.filter((e) => e.runSheet.team.length).length
+    if (!confirm(`Delete ${n} event${n === 1 ? '' : 's'}?\n\n${sample}${more}\n\n${crewed ? `${crewed} of them have crew rostered; their shifts go too. ` : ''}${cal ? `${cal} came from Google Calendar: they're hidden here and won't sync back, but stay in the calendar.` : ''}`)) return
+    setBusy(true)
+    await deleteEvents(pickedEvents.map((e) => e.id))
+    setPicked(new Set())
+    setBusy(false)
+  }
   let lastDate = ''
 
   return (
@@ -58,9 +89,23 @@ export function EventsPage() {
       </header>
 
       <section className="px-4 py-4 md:px-6">
+        {pickedEvents.length > 0 && (
+          <div className="sticky top-0 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-[10px] border border-ink bg-ink px-3 py-2 text-[13px] text-white">
+            <b className="font-semibold">{pickedEvents.length} selected</b>
+            {!allPicked && <button type="button" className="text-white/70 hover:text-white" onClick={() => setPicked(new Set(shownIds))}>Select all {list.length}</button>}
+            <button type="button" className="text-white/70 hover:text-white" onClick={() => setPicked(new Set())}>Clear</button>
+            <span className="flex-1" />
+            <button type="button" disabled={busy} onClick={bulkDelete} className="h-8 rounded-md bg-brand px-3 font-semibold hover:brightness-110 disabled:opacity-60">
+              {busy ? 'Deleting…' : `Delete ${pickedEvents.length}`}
+            </button>
+          </div>
+        )}
         <div className="overflow-x-auto rounded-[10px] border border-line bg-surface">
           <div className="min-w-[900px]">
-            <div className="grid h-9 grid-cols-[96px_minmax(0,1fr)_150px_170px_130px] items-center gap-4 bg-surface-2 px-5 text-[11.5px] font-semibold tracking-[.04em] text-muted uppercase">
+            <div className="grid h-9 grid-cols-[28px_96px_minmax(0,1fr)_150px_170px_130px] items-center gap-4 bg-surface-2 pr-5 pl-3 text-[11.5px] font-semibold tracking-[.04em] text-muted uppercase">
+              <label className="flex h-9 cursor-pointer items-center justify-center" title={allPicked ? 'Clear selection' : 'Select all shown'}>
+                <input type="checkbox" className="size-4 accent-brand" aria-label="Select all events shown" checked={allPicked} ref={(el) => { if (el) el.indeterminate = pickedEvents.length > 0 && !allPicked }} onChange={() => setPicked(allPicked ? new Set() : new Set(shownIds))} />
+              </label>
               <span>Time</span>
               <span>Event</span>
               <span>Trailer</span>
@@ -77,12 +122,24 @@ export function EventsPage() {
               return (
                 <div key={e.id}>
                   {showDay && (
-                    <div className="flex items-center gap-2.5 bg-surface-2 px-5 pt-4 pb-2 text-xs font-semibold tracking-[.04em] text-muted uppercase">
+                    <div className="flex items-center gap-2.5 bg-surface-2 pt-4 pr-5 pb-2 pl-3 text-xs font-semibold tracking-[.04em] text-muted uppercase">
+                      {(() => {
+                        const day = list.filter((x) => x.date === e.date).map((x) => x.id)
+                        const all = day.every((x) => picked.has(x))
+                        return (
+                          <label className="flex w-7 cursor-pointer justify-center" title={`Select all on ${dayLong(e.date)}`}>
+                            <input type="checkbox" className="size-4 accent-brand" aria-label={`Select all events on ${dayLong(e.date)}`} checked={all} ref={(el) => { if (el) el.indeterminate = !all && day.some((x) => picked.has(x)) }} onChange={() => setMany(day, !all)} />
+                          </label>
+                        )
+                      })()}
                       {dayLong(e.date)}
                       {e.date === TODAY && <span className="rounded bg-ink px-1.5 py-px text-[10px] text-white">Today</span>}
                     </div>
                   )}
-                  <div className="grid h-14 grid-cols-[96px_minmax(0,1fr)_150px_170px_130px] items-center gap-4 border-t border-line-2 px-5 hover:bg-surface-2">
+                  <div className={cx('grid h-14 grid-cols-[28px_96px_minmax(0,1fr)_150px_170px_130px] items-center gap-4 border-t border-line-2 pr-5 pl-3 hover:bg-surface-2', picked.has(e.id) && 'bg-[#fff6d6] hover:bg-[#fff1c2]')}>
+                    <label className="flex h-14 cursor-pointer items-center justify-center">
+                      <input type="checkbox" className="size-4 accent-brand" aria-label={`Select ${e.title} on ${dayLong(e.date)}`} checked={picked.has(e.id)} onChange={(ev) => pick(e.id, (ev.nativeEvent as MouseEvent).shiftKey)} />
+                    </label>
                     <span className="text-[13px] font-medium">
                       {e.start}
                       <span className="block text-[11.5px] font-normal text-muted">till {e.end}</span>
