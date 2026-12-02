@@ -179,14 +179,21 @@ export function EventPanel({
                   onChange={(e) => setRunSheet(event.id, { potato: e.target.value === '' ? null : Number(e.target.value) })}
                   className={cx(inputCls, 'h-7 w-[104px]')}
                 />
-                <input
-                  type="text"
-                  value={event.runSheet.price ?? ''}
-                  placeholder="Price"
-                  aria-label="Price"
-                  onChange={(e) => setRunSheet(event.id, { price: e.target.value === '' ? null : e.target.value })}
-                  className={cx(inputCls, 'h-7 w-[104px]')}
-                />
+                <span className="relative inline-flex items-center">
+                  <span className="pointer-events-none absolute left-2 text-[13px] text-muted">$</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={(event.runSheet.price ?? '').replace(/^\$\s*/, '')}
+                    placeholder="Price"
+                    aria-label="Price in dollars"
+                    onChange={(e) => {
+                      const v = e.target.value.replace(/^\$\s*/, '').trim()
+                      setRunSheet(event.id, { price: v === '' ? null : '$' + v })
+                    }}
+                    className={cx(inputCls, 'h-7 w-[104px] pl-5')}
+                  />
+                </span>
               </span>
             </div>
             <div className={row}>
