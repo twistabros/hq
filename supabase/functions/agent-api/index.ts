@@ -72,25 +72,179 @@ const eventSummary = (e: any) => ({
 })
 const EVENT_SELECT = '*, trailer:trailers(name), car:cars(name), crew:event_crew(staff_id, status, position, staff(name))'
 
+/* ---------- sales leads ---------- */
+const LEAD_STAGES = ['new', 'contacted', 'replied', 'won', 'lost']
+const COMPANY_FIELDS = ['name', 'domain', 'website', 'type', 'suburb', 'phone', 'notes', 'stage']
+const PERSON_FIELDS = ['first_name', 'last_name', 'email', 'phone', 'role', 'notes', 'stage', 'do_not_email', 'company_id']
+/** Same rule as the database trigger: 'https://www.Example.com/x' → 'example.com'. */
+const cleanDomain = (s: unknown) => (typeof s === 'string' ? s.trim().toLowerCase().replace(/^([a-z]+:\/\/)?(www\.)?/, '').split('/')[0] || null : null)
+const nameKey = (s: unknown) => (typeof s === 'string' ? s.trim().toLowerCase().replace(/\s+/g, ' ') : '')
+/** Only the fields that were actually given, so a match never loses data to a blank. */
+const given = (r: Args, fields: string[]) =>
+  Object.fromEntries(fields.filter((f) => r[f] !== undefined && r[f] !== null && !(typeof r[f] === 'string' && r[f].trim() === '')).map((f) => [f, typeof r[f] === 'string' ? r[f].trim() : r[f]]))
+const chunks = <T,>(xs: T[], n: number) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n))
+
+type Skip = { row: Args; reason: string }
+async function upsertLeads(db: SupabaseClient, companiesIn: Args[], peopleIn: Args[], origin: { source: string; source_detail: string | null }) {
+  const skipped: Skip[] = []
+
+  /* companies: the ones passed, plus any named only on a person */
+  const wanted: Args[] = []
+  for (const r of companiesIn) {
+    if (!r || typeof r !== 'object') continue
+    if (!nameKey(r.name)) { skipped.push({ row: r, reason: 'company needs a name' }); continue }
+    if (r.stage && !LEAD_STAGES.includes(r.stage)) { skipped.push({ row: r, reason: `stage must be one of ${LEAD_STAGES.join(', ')}` }); continue }
+    wanted.push({ ...given(r, COMPANY_FIELDS), domain: cleanDomain(r.domain ?? r.website) })
+  }
+  for (const p of peopleIn) {
+    if (p && !p.company_id && nameKey(p.company_name)) wanted.push({ name: String(p.company_name).trim(), domain: cleanDomain(p.company_domain) })
+  }
+  // merge repeats within this call (same domain, or same name)
+  const merged: Args[] = []
+  for (const r of wanted) {
+    const same = merged.find((m) => (r.domain && m.domain === r.domain) || (nameKey(m.name) === nameKey(r.name) && (!r.domain || !m.domain || r.domain === m.domain)))
+    if (same) Object.assign(same, Object.fromEntries(Object.entries(r).filter(([, v]) => v != null)))
+    else merged.push({ ...r })
+  }
+
+  const domains = [...new Set(merged.map((r) => r.domain).filter(Boolean))] as string[]
+  const names = [...new Set(merged.map((r) => nameKey(r.name)))]
+  const people_domains = [...new Set(peopleIn.map((p) => cleanDomain(p?.company_domain)).filter(Boolean))] as string[]
+  const existing: any[] = []
+  for (const part of chunks([...new Set([...domains, ...people_domains])], 200)) existing.push(...must(await db.from('companies').select('id, name, name_key, domain').in('domain', part)) as any[])
+  for (const part of chunks(names, 200)) existing.push(...must(await db.from('companies').select('id, name, name_key, domain').in('name_key', part)) as any[])
+  const byDomain = new Map<string, any>(), byName = new Map<string, any>()
+  const remember = (co: any) => { if (co.domain) byDomain.set(co.domain, co); if (!byName.has(nameKey(co.name))) byName.set(nameKey(co.name), co) }
+  existing.forEach(remember)
+  const findCompany = (name: unknown, domain: string | null) => {
+    if (domain && byDomain.has(domain)) return byDomain.get(domain)
+    const n = byName.get(nameKey(name))
+    return n && (!domain || !n.domain || n.domain === domain) ? n : null
+  }
+
+  const co = { created: [] as any[], updated: [] as any[] }
+  const toInsert: Args[] = []
+  for (const r of merged) {
+    const hit = findCompany(r.name, r.domain)
+    const fields = Object.fromEntries(Object.entries(r).filter(([, v]) => v != null))
+    if (hit) {
+      // keep the name and domain already in HQ (they're what matched); fill a missing domain
+      const { name: _n, domain, ...patch } = fields
+      if (domain && !hit.domain) patch.domain = domain
+      if (Object.keys(patch).length) {
+        must(await db.from('companies').update(patch).eq('id', hit.id))
+        co.updated.push({ id: hit.id, name: hit.name })
+      }
+    } else toInsert.push({ ...fields, ...origin })
+  }
+  for (const part of chunks(toInsert, 200)) {
+    const rows = must(await db.from('companies').insert(part).select('id, name, name_key, domain')) as any[]
+    rows.forEach((x) => { remember(x); co.created.push({ id: x.id, name: x.name }) })
+  }
+
+  /* people */
+  const ppl = { created: [] as any[], updated: [] as any[] }
+  const rowsIn: Args[] = []
+  for (const p of peopleIn) {
+    if (!p || typeof p !== 'object') continue
+    let { first_name, last_name } = p
+    if (!first_name && !last_name && typeof p.name === 'string') {
+      const parts = p.name.trim().split(/\s+/)
+      first_name = parts.shift() ?? ''
+      last_name = parts.join(' ')
+    }
+    const r: Args = given({ ...p, first_name, last_name }, PERSON_FIELDS)
+    if (r.email) r.email = String(r.email).toLowerCase()
+    if (r.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email)) { skipped.push({ row: p, reason: 'email does not look right' }); continue }
+    if (!r.email && !nameKey(`${r.first_name ?? ''} ${r.last_name ?? ''}`)) { skipped.push({ row: p, reason: 'person needs a name or an email' }); continue }
+    if (r.stage && !LEAD_STAGES.includes(r.stage)) { skipped.push({ row: p, reason: `stage must be one of ${LEAD_STAGES.join(', ')}` }); continue }
+    if (!r.company_id && (p.company_domain || p.company_name)) {
+      const hit = findCompany(p.company_name, cleanDomain(p.company_domain))
+      if (hit) r.company_id = hit.id
+      else { skipped.push({ row: p, reason: 'company_domain not found; pass company_name too so it can be created' }); continue }
+    }
+    rowsIn.push(r)
+  }
+  const emails = [...new Set(rowsIn.map((r) => r.email).filter(Boolean))] as string[]
+  const nameKeys = [...new Set(rowsIn.filter((r) => !r.email).map((r) => nameKey(`${r.first_name ?? ''} ${r.last_name ?? ''}`)))]
+  const found: any[] = []
+  for (const part of chunks(emails, 200)) found.push(...must(await db.from('people').select('id, email, name_key, company_id, first_name, last_name').in('email', part)) as any[])
+  for (const part of chunks(nameKeys, 200)) found.push(...must(await db.from('people').select('id, email, name_key, company_id, first_name, last_name').in('name_key', part)) as any[])
+  const seen = new Map<string, any>()
+  const newPeople: Args[] = []
+  for (const r of rowsIn) {
+    const nk = nameKey(`${r.first_name ?? ''} ${r.last_name ?? ''}`)
+    const k = r.email ? `e:${r.email}` : `n:${nk}|${r.company_id ?? ''}`
+    const hit = seen.get(k) ?? (r.email ? found.find((x) => x.email === r.email) : found.find((x) => !x.email && x.name_key === nk && (x.company_id ?? '') === (r.company_id ?? '')))
+    if (hit?.pending) { Object.assign(hit.pending, r); continue } // repeat within this call
+    if (hit) {
+      must(await db.from('people').update(r).eq('id', hit.id))
+      ppl.updated.push({ id: hit.id, name: `${r.first_name ?? hit.first_name} ${r.last_name ?? hit.last_name}`.trim(), email: r.email ?? hit.email })
+      seen.set(k, hit)
+    } else {
+      const row = { ...r, ...origin }
+      newPeople.push(row)
+      seen.set(k, { pending: row })
+    }
+  }
+  for (const part of chunks(newPeople, 200)) {
+    const rows = must(await db.from('people').insert(part).select('id, first_name, last_name, email')) as any[]
+    rows.forEach((x) => ppl.created.push({ id: x.id, name: `${x.first_name} ${x.last_name}`.trim(), email: x.email }))
+  }
+
+  return {
+    companies: { created: co.created.length, updated: co.updated.length, rows: [...co.created.map((x) => ({ ...x, action: 'created' })), ...co.updated.map((x) => ({ ...x, action: 'updated' }))] },
+    people: { created: ppl.created.length, updated: ppl.updated.length, rows: [...ppl.created.map((x) => ({ ...x, action: 'created' })), ...ppl.updated.map((x) => ({ ...x, action: 'updated' }))] },
+    skipped,
+  }
+}
+
 /* ---------- generic table access ---------- */
 // Every app table. agent_keys and agent_audit are left out so an agent can't mint its own keys or erase its tracks.
 const TABLE_COLUMNS: Record<string, string> = {
-  staff: 'id, name, phone, email, link_emailed_at, suburb, km_to_warehouse, min_to_warehouse, roles (text[]: drive, english), since, licence, usual_days, notes, active, trial, reliability (0-100), link_token, photo_url, usual_avail (json: their usual answer per weekday, {"mon": same format as an availability day, ...}; fills in weeks they have not answered)',
+  staff: 'id, name, phone, email, link_emailed_at, suburb, km_to_warehouse, min_to_warehouse, roles (text[]: drive, english), since, licence, usual_days, notes, active, trial, reliability (0-100), photo_url, usual_avail (json: their usual answer per weekday, {"mon": same format as an availability day, ...}; fills in weeks they have not answered)',
   trailers: 'id, name, other_brand, gas_checked, oil_checked, oil_events_since, tyres_checked, rego_due, gas_compliance (dates), status (ready | gas-due | service), note, sort',
   cars: 'id, name, tows (large | small | none), rego_due, service_km, odometer, tyres (ok | worn), fuel_card, sort',
   equipment: 'id, name, kind (generator | lights), detail, where_now, returned, fuel, service (ok | due), note',
   events: 'id, title, date, start_time, end_time, venue, address, suburb, km, mins, type, crowd, arrival, closing, needed_crew, leave_time, trailer_id, trailer_custom, car_id, car_custom, potato, lights, generator, priority_notes, management_notes, map_url, roster_sent_at, multi_day_of, cancelled, source (manual | gcal | demo), gcal_id',
-  event_crew: 'event_id + staff_id (key), status (unsent | sent | confirmed | declined), position, checklist (text[]), photo_urls, packup_urls, report_start, report_end, report_sales, report_notes, report_submitted_at, left_at, clock_on_at, clock_off_at, token',
+  event_crew: 'event_id + staff_id (key), status (unsent | sent | confirmed | declined), position, checklist (text[]), photo_urls, packup_urls, report_start, report_end, report_sales, report_notes, report_submitted_at, left_at, clock_on_at, clock_off_at',
   availability: 'week_start (Monday) + staff_id (key), days (json: {"YYYY-MM-DD": "yes" | "no" | list of "morning" / "afternoon" / "evening" or {"slot":"afternoon","from":"12:00","to":"15:00"} for exact times}), replied_at',
   availability_requests: 'week_start (key), requested_at',
   messages: 'id, at, to_staff, to_all, kind (roster | availability | reminder | nudge | report | other), body, event_id, channel, status (queued | sent | failed | simulated), sent_by. New rows are queued to send as SMS.',
   maintenance_log: 'id, at (date), what, target, by, cost, note',
-  settings: 'key, value (json). Keys include automations, warehouse, site_url, admin_emails.',
-  admin_users: 'user_id, email, name, phone',
+  settings: 'key, value (json). Keys include automations and warehouse. admin_emails, site_url and agent_inbox are admin-only.',
   staff_chat: 'id, staff_id, at, sender (staff | agent | admin), sender_name, body, handled_at (staff messages: when answered), seen_at (replies: when the staff member saw it). Staff-app chat; prefer get_staff_inbox / reply_to_staff.',
+  companies: 'id, name, domain (unique, e.g. example.com.au; filled from website), website, type, suburb, phone, notes, stage (new | contacted | replied | won | lost), source (manual | agent | csv), source_detail, created_at, updated_at. Sales leads; prefer find_leads / upsert_leads.',
+  people: 'id, company_id, first_name, last_name, email (unique, lower-case), phone, role (job title), notes, stage (new | contacted | replied | won | lost), do_not_email, source (manual | agent | csv), source_detail, created_at, updated_at. Sales leads; prefer find_leads / upsert_leads.',
 }
 const TABLES = Object.keys(TABLE_COLUMNS)
 const TABLE_DOC = 'Tables and columns:\n' + TABLES.map((t) => `- ${t}: ${TABLE_COLUMNS[t]}`).join('\n')
+
+// Staff links are the only key a staff member has, so an agent never sees or sets them: anyone holding one
+// can clock on/off, change availability and chat as that person. They are hidden from every result
+// (including links inside message bodies), and token columns can't be selected, filtered, sorted or written.
+const SECRET_COLS = /token/i
+const LINK_TOKEN = /\b[0-9a-f]{24}\b/g
+function scrub(v: unknown): unknown {
+  if (typeof v === 'string') return v.replace(LINK_TOKEN, '[link]')
+  if (Array.isArray(v)) return v.map(scrub)
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([k]) => !SECRET_COLS.test(k)).map(([k, x]) => [k, scrub(x)]))
+  return v
+}
+const noSecretCols = (what: string, cols: Iterable<string>) => {
+  for (const c of cols) if (SECRET_COLS.test(c)) fail(`${what}: link tokens are off-limits to agents`)
+}
+// Settings an agent must not touch: who becomes an admin, where text-message links point, where staff messages are sent.
+const PROTECTED_SETTINGS = ['admin_emails', 'site_url', 'agent_inbox']
+function guardSettingsWrite(table: string, rows: Args[] | null, match: Args | null) {
+  if (table !== 'settings') return
+  for (const r of rows ?? []) if (typeof r.key !== 'string' || PROTECTED_SETTINGS.includes(r.key)) fail(`settings.${r.key} can only be changed by an admin in HQ`)
+  if (match) {
+    if (typeof match.key !== 'string' || Object.keys(match).length !== 1) fail('for settings, match must be exactly {"key": "<setting name>"}')
+    if (PROTECTED_SETTINGS.includes(match.key)) fail(`settings.${match.key} can only be changed by an admin in HQ`)
+  }
+}
+
 const OPS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'like', 'ilike', 'in', 'is']
 // deno-lint-ignore no-explicit-any
 function applyFilters(q: any, filters?: Args) {
@@ -549,6 +703,52 @@ const tools: Tool[] = [
     },
   },
 
+  // ----- sales leads -----
+  {
+    name: 'find_leads', scope: 'read',
+    description: 'Search sales leads. kind "people" (default) returns people with their company; kind "companies" returns companies with how many people each has. search matches name and email (people) or name and domain (companies).',
+    parameters: { type: 'object', properties: {
+      kind: { type: 'string', enum: ['people', 'companies'] },
+      search: { type: 'string', description: 'Part of a name, email or domain.' },
+      stage: { type: 'string', enum: LEAD_STAGES },
+      company_id: { type: 'string', description: 'kind people only: just the people at this company.' },
+      limit: { type: 'integer', minimum: 1, maximum: 1000, description: 'Default 100.' },
+    } },
+    async run(a, { db }) {
+      const s = (a.search ?? '').replace(/[,()%*]/g, ' ').trim()
+      if (a.kind === 'companies') {
+        let q = db.from('companies').select('*, people(count)').order('name')
+        if (s) q = q.or(`name_key.ilike.*${s.toLowerCase()}*,domain.ilike.*${s.toLowerCase()}*`)
+        if (a.stage) q = q.eq('stage', a.stage)
+        const rows = must(await q.limit(a.limit ?? 100)) as any[]
+        return { count: rows.length, companies: rows.map(({ people, name_key: _, ...c }) => ({ ...c, people: people?.[0]?.count ?? 0 })) }
+      }
+      let q = db.from('people').select('*, company:companies(id, name, domain)').order('first_name')
+      if (s) q = q.or(`name_key.ilike.*${s.toLowerCase()}*,email.ilike.*${s.toLowerCase()}*`)
+      if (a.stage) q = q.eq('stage', a.stage)
+      if (a.company_id) q = q.eq('company_id', a.company_id)
+      const rows = must(await q.limit(a.limit ?? 100)) as any[]
+      return { count: rows.length, people: rows.map(({ name_key: _, ...p }) => p) }
+    },
+  },
+  {
+    name: 'upsert_leads', scope: 'write',
+    description: 'Add or update sales leads in bulk (up to 500 companies and 500 people per call). Safe to re-run with the same list: people match on email (or on name + company when there is no email), companies match on website domain (or on name). Matched rows only get the fields you pass; blanks never overwrite. A person\'s company can be given as company_id, company_domain or company_name; a company that doesn\'t exist yet is created from company_name. Returns what was created, updated and skipped (with the reason).',
+    parameters: { type: 'object', properties: {
+      companies: { type: 'array', items: { type: 'object' }, description: 'Each: {name (required), domain, website, type (School, Council, Corporate…), suburb, phone, notes, stage}.' },
+      people: { type: 'array', items: { type: 'object' }, description: 'Each: {first_name, last_name (or name), email, phone, role, notes, stage, do_not_email, company_id | company_domain | company_name}. Needs a name or an email.' },
+      source: { type: 'string', enum: ['agent', 'csv'], description: 'Default agent. Use csv when the rows came from a spreadsheet.' },
+      source_detail: { type: 'string', description: 'Where the list came from, e.g. "Inner-north primary schools". Stored on new rows.' },
+    } },
+    async run(a, c) {
+      const companies: Args[] = a.companies ?? [], people: Args[] = a.people ?? []
+      if (!companies.length && !people.length) fail('pass companies, people or both')
+      if (companies.length > 500 || people.length > 500) fail('at most 500 companies and 500 people per call')
+      const origin = { source: a.source ?? 'agent', source_detail: a.source_detail ?? (a.source === 'csv' ? null : `agent:${c.key.name}`) }
+      return await upsertLeads(c.db, companies, people, origin)
+    },
+  },
+
   // ----- any table, any column -----
   {
     name: 'query_records', scope: 'read',
@@ -561,6 +761,8 @@ const tools: Tool[] = [
       limit: { type: 'integer', minimum: 1, maximum: 5000, description: 'Default 200.' },
     }, required: ['table'] },
     async run(a, { db }) {
+      noSecretCols('select', [a.select ?? '', a.order_by ?? ''])
+      noSecretCols('filters', Object.keys(a.filters ?? {}))
       let q = applyFilters(db.from(a.table).select(a.select ?? '*'), a.filters)
       if (a.order_by) q = q.order(a.order_by, { ascending: a.ascending ?? true })
       const rows = must(await q.limit(a.limit ?? 200)) as unknown[]
@@ -577,6 +779,9 @@ const tools: Tool[] = [
     }, required: ['table', 'values'] },
     async run(a, c) {
       let rows: Args[] = Array.isArray(a.values) ? a.values : [a.values]
+      for (const r of rows) noSecretCols('values', Object.keys(r ?? {}))
+      noSecretCols('on_conflict', [a.on_conflict ?? ''])
+      guardSettingsWrite(a.table, rows, null)
       if (a.table === 'messages') rows = rows.map((r) => ({ status: 'queued', ...r, sent_by: `agent:${c.key.name}` }))
       const q = a.on_conflict ? c.db.from(a.table).upsert(rows, { onConflict: a.on_conflict }) : c.db.from(a.table).insert(rows)
       const out = must(await q.select('*'))
@@ -593,6 +798,9 @@ const tools: Tool[] = [
     }, required: ['table', 'match', 'values'] },
     async run(a, { db }) {
       if (!Object.keys(a.match).length) fail('match is empty: name the rows to change, e.g. {"id": "..."}')
+      noSecretCols('match', Object.keys(a.match))
+      noSecretCols('values', Object.keys(a.values))
+      guardSettingsWrite(a.table, a.table === 'settings' && 'key' in a.values ? [a.values] : null, a.match)
       const out = must(await applyFilters(db.from(a.table).update(a.values), a.match).select('*')) as unknown[]
       return { table: a.table, updated: out.length, rows: out }
     },
@@ -606,6 +814,8 @@ const tools: Tool[] = [
     }, required: ['table', 'match'] },
     async run(a, { db }) {
       if (!Object.keys(a.match).length) fail('match is empty: name the rows to delete, e.g. {"id": "..."}')
+      noSecretCols('match', Object.keys(a.match))
+      guardSettingsWrite(a.table, null, a.match)
       const out = must(await applyFilters(db.from(a.table).delete(), a.match).select('*')) as unknown[]
       return { table: a.table, deleted: out.length, rows: out }
     },
@@ -664,7 +874,7 @@ async function callTool(c: Ctx, name: string, rawArgs: unknown): Promise<{ ok: t
   else {
     try {
       args = check(tool.parameters, rawArgs)
-      out = { ok: true, result: await tool.run(args, c) }
+      out = { ok: true, result: scrub(await tool.run(args, c)) }
     } catch (e) {
       out = e instanceof ToolError ? { ok: false, error: e.message, status: 400 } : { ok: false, error: 'internal error', status: 500 }
       if (!(e instanceof ToolError)) console.error(name, e)

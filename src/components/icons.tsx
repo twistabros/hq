@@ -157,3 +157,9 @@ export const RefreshIcon = (p: P) => (
     <path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" />
   </svg>
 )
+export const LeadsIcon = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20c.7-3.6 3.3-5.8 6.5-5.8s5.8 2.2 6.5 5.8M16 4.6a3.5 3.5 0 010 6.8M18 14.6c1.9.8 3.1 2.7 3.5 5.4" />
+  </svg>
+)

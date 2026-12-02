@@ -55,12 +55,13 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405)
   const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'))
 
-  // admins only
-  const jwt = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '')
-  const { data: u } = jwt ? await db.auth.getUser(jwt) : { data: { user: null } }
-  if (!u?.user) return json({ error: 'Sign in as an admin first' }, 401)
-  const { data: admin } = await db.from('admin_users').select('email').eq('user_id', u.user.id).maybeSingle()
-  if (!admin) return json({ error: 'Admins only' }, 403)
+  // admins only: same check as the rest of the app (is_admin, which needs a confirmed admin email)
+  const auth = req.headers.get('authorization') ?? ''
+  if (!/^Bearer\s+\S+$/i.test(auth)) return json({ error: 'Sign in as an admin first' }, 401)
+  const asCaller = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), { global: { headers: { Authorization: auth } }, auth: { persistSession: false } })
+  const { data: isAdmin, error: adminErr } = await asCaller.rpc('is_admin')
+  if (adminErr || isAdmin !== true) return json({ error: 'Admins only' }, 403)
+  const { data: u } = await asCaller.auth.getUser(auth.replace(/^Bearer\s+/i, ''))
 
   const { data: sec } = await db.from('app_secrets').select('value').eq('key', 'resend_api_key').maybeSingle()
   const { data: cfg } = await db.from('settings').select('value').eq('key', 'email').maybeSingle()
@@ -86,7 +87,8 @@ Deno.serve(async (req) => {
 
   const body = await req.json().catch(() => ({}))
   if (body.test) {
-    const to = admin.email || u.user.email || ''
+    const to = u?.user?.email ?? ''
+    if (!to) return json({ error: 'Your sign-in has no email address' }, 400)
     const err = await send(to, 'there', `${base}/me/sample-link`)
     return json(err ? { error: err } : { sent: [{ to }] })
   }

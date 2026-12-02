@@ -44,6 +44,25 @@ async function googleToken(scope: string): Promise<string> {
   return j.access_token
 }
 
+/* ---------- caller checks ---------- */
+
+/** True when the request carries a signed-in admin's session (the app's "Sync now" / "Recalculate" buttons).
+ *  The public anon key alone is not enough: it ships in the web app, so anyone has it. */
+async function isAdminCaller(req: Request): Promise<boolean> {
+  const auth = req.headers.get('authorization') ?? ''
+  if (!/^Bearer\s+\S+$/i.test(auth)) return false
+  const asCaller = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), { global: { headers: { Authorization: auth } }, auth: { persistSession: false } })
+  const { data, error } = await asCaller.rpc('is_admin')
+  return !error && data === true
+}
+
+function safeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false
+  let d = 0
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return d === 0
+}
+
 /* ---------- helpers ---------- */
 
 function localParts(iso: string): { date: string; time: string } {
@@ -228,14 +247,13 @@ async function ensureWatch(db: any, token: string, calendarId: string, secret: s
 /* ---------- main ---------- */
 
 Deno.serve(async (req) => {
+  // The scheduler sends the shared secret; people need an admin session (the public anon key alone is not enough).
   const secret = env('SYNC_SECRET')
-  const auth = req.headers.get('authorization') ?? ''
-  const apikey = req.headers.get('apikey') ?? ''
-  const publicKeys = [env('SUPABASE_ANON_KEY'), env('PUBLISHABLE_KEY')].filter(Boolean)
+  const sent = (h: string) => secret.length >= 16 && safeEqual(req.headers.get(h) ?? '', secret)
   // Google Calendar push: every change to the calendar POSTs here with the token we set on the channel
   const push = !!req.headers.get('x-goog-channel-id')
   if (push && req.headers.get('x-goog-resource-state') === 'sync') return new Response('ok') // channel created, nothing changed
-  const ok = (secret && (req.headers.get('x-sync-secret') === secret || (push && req.headers.get('x-goog-channel-token') === secret))) || publicKeys.includes(apikey) || publicKeys.some((k) => auth === `Bearer ${k}`)
+  const ok = sent('x-sync-secret') || (push && sent('x-goog-channel-token')) || (await isAdminCaller(req))
   if (!ok) return new Response('unauthorized', { status: 401 })
   // ?dry=1 → work out the auto-plan and report it, writing nothing
   const dry = new URL(req.url).searchParams.get('dry') === '1'
