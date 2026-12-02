@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { eventStatus, trailerClashes, trailerLabel, useStore } from '../../store/useStore'
 import { TODAY, addDays, dayShort, iso, parse, stamp, toLocal, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES, MONTHS_FULL } from '../../lib/date'
@@ -81,6 +81,15 @@ export function WeekBoard() {
 
   const scopeDays = view === 'month' ? monthDays.filter((d) => d.slice(0, 7) === monthFirst.slice(0, 7)) : days
   const weekEvents = useMemo(() => events.filter((e) => scopeDays.includes(e.date)).sort((a, b) => a.start.localeCompare(b.start)), [events, scopeDays])
+  // chronological order for swiping between events on the phone
+  const ordered = useMemo(() => [...weekEvents].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)), [weekEvents])
+  const touch = useRef<{ x: number; y: number } | null>(null)
+  const step = (dir: 1 | -1) => {
+    if (!selectedId) return
+    const i = ordered.findIndex((e) => e.id === selectedId)
+    const next = ordered[i + dir]
+    if (next) select(next.id)
+  }
   const byDate = useMemo(() => {
     const m: Record<string, Event[]> = {}
     for (const e of events) (m[e.date] ??= []).push(e)
@@ -261,8 +270,32 @@ export function WeekBoard() {
       </div>
 
       {selected && (
-        <div className="fixed inset-0 z-40 bg-surface md:static md:z-auto md:h-full md:w-[420px] md:shrink-0">
-          <div className="h-full overflow-hidden">
+        <div
+          className="fixed inset-0 z-40 flex flex-col bg-surface md:static md:z-auto md:h-full md:w-[420px] md:shrink-0"
+          onTouchStart={(e) => { const t = e.touches[0]; touch.current = { x: t.clientX, y: t.clientY } }}
+          onTouchEnd={(e) => {
+            const s0 = touch.current
+            touch.current = null
+            if (!s0 || panel.mode !== 'event') return
+            const t = e.changedTouches[0]
+            const dx = t.clientX - s0.x
+            const dy = t.clientY - s0.y
+            if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return
+            // swipe right → next event, swipe left → previous
+            step(dx > 0 ? 1 : -1)
+          }}
+        >
+          {panel.mode === 'event' && (() => {
+            const i = ordered.findIndex((e) => e.id === selectedId)
+            return (
+              <div className="flex items-center justify-between border-b border-line-2 bg-surface-2 px-2 py-1 text-[12px] text-muted md:hidden">
+                <button type="button" disabled={i <= 0} onClick={() => step(-1)} className="rounded px-2 py-1 disabled:opacity-30">‹ Previous</button>
+                <span>{i + 1} of {ordered.length} · swipe to move</span>
+                <button type="button" disabled={i >= ordered.length - 1} onClick={() => step(1)} className="rounded px-2 py-1 disabled:opacity-30">Next ›</button>
+              </div>
+            )
+          })()}
+          <div className="min-h-0 flex-1 overflow-hidden">
             {panel.mode === 'assign' ? (
               <AssignPanel key={selected.id + panel.tab} event={selected} initialTab={panel.tab} onClose={() => setPanel({ mode: 'event' })} />
             ) : (
