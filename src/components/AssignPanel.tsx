@@ -14,7 +14,8 @@ import {
   trailerLabel,
   useStore,
 } from '../store/useStore'
-import { dayLong, fmtDuration, weekStart, weekDays } from '../lib/date'
+import { dayLong, fmtDuration, fmtTime, weekStart, weekDays } from '../lib/date'
+import { slotLong } from '../lib/avail'
 import { Avatar, Button, Kbd, Tag, cx } from './ui'
 import { XIcon } from './icons'
 
@@ -36,18 +37,18 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
   const sendRoster = useStore((s) => s.sendRoster)
 
   const slot = event.runSheet.team.length + 1
-  const needsTow = !event.runSheet.team.some((id) => staff.find((s) => s.id === id)?.roles.includes('tows'))
+  const needsTow = !event.runSheet.team.some((id) => staff.find((s) => s.id === id)?.roles.includes('drive'))
 
   const ranked = useMemo(() => {
     const thisWeek = weekDays(weekStart(event.date))
     return staff
       .filter((s) => s.active && !event.runSheet.team.includes(s.id))
       .map((s) => {
-        const avail = staffAvailability(availability, s.id, event.date)
+        const avail = staffAvailability(availability, s.id, event.date, event.runSheet.leave ?? event.start, event.end)
         const clash = eventsFor(events, s.id, event.date).find((e) => e.id !== event.id && overlaps(e, event))
         const drive = driveToVenue(s, event)
         const shiftsThisWeek = events.filter((e) => thisWeek.includes(e.date) && e.runSheet.team.includes(s.id)).length
-        let bucket: 'best' | 'far' | 'no' = 'best'
+        let bucket: 'best' | 'far' | 'part' | 'no' = 'best'
         let reason = ''
         if (clash) {
           bucket = 'no'
@@ -55,6 +56,9 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
         } else if (avail === 'no') {
           bucket = 'no'
           reason = 'Said unavailable'
+        } else if (avail === 'part') {
+          bucket = 'part'
+          reason = `Only free ${slotLong(availability.find((w) => w.weekStart === weekStart(event.date))?.replies[s.id]?.days[event.date]).toLowerCase()}`
         } else if (drive.mins > 60) {
           bucket = 'far'
         }
@@ -62,9 +66,12 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
       })
       .filter((r) => !q || r.s.name.toLowerCase().includes(q.toLowerCase()))
       .sort((a, b) => {
-        const order = { best: 0, far: 1, no: 2 }
+        const order = { best: 0, far: 1, part: 2, no: 3 }
         if (order[a.bucket] !== order[b.bucket]) return order[a.bucket] - order[b.bucket]
-        if (a.avail !== b.avail) return a.avail === 'yes' ? -1 : 1
+        if (a.avail !== b.avail) {
+          const rank = { yes: 0, part: 1, unknown: 2, no: 3 }
+          return rank[a.avail] - rank[b.avail]
+        }
         if (a.drive.mins !== b.drive.mins) return a.drive.mins - b.drive.mins
         return a.shiftsThisWeek - b.shiftsThisWeek
       })
@@ -93,7 +100,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
             <h2 className="truncate text-[15px] font-semibold tracking-tight">{event.title}</h2>
             <p className="mt-1 text-[12.5px] text-ink-2">
               Crew slot <b className="font-semibold">{Math.min(slot, event.neededCrew)} of {event.neededCrew}</b>
-              {needsTow && ' · needs a tow driver'}
+              {needsTow && ' · needs a driver'}
             </p>
           </div>
           <Button variant="ghost" onClick={onClose} aria-label="Close">
@@ -132,8 +139,9 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
                 <div key={r.s.id}>
                   {showHeader && (
                     <p className="flex justify-between px-3 pt-3.5 pb-1 text-[11px] font-semibold tracking-[.05em] text-muted uppercase">
-                      <span>{r.bucket === 'best' ? 'Best picks' : r.bucket === 'far' ? 'Available, further away' : 'Not an option'}</span>
+                      <span>{r.bucket === 'best' ? 'Best picks' : r.bucket === 'far' ? 'Available, further away' : r.bucket === 'part' ? 'Free for part of it' : 'Not an option'}</span>
                       {r.bucket === 'best' && <span className="font-normal tracking-normal normal-case">available · free · nearest</span>}
+                      {r.bucket === 'part' && <span className="font-normal tracking-normal normal-case">{fmtTime(event.runSheet.leave ?? event.start)} – {fmtTime(event.end)}</span>}
                     </p>
                   )}
                   <button
@@ -145,15 +153,15 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
                       r.bucket === 'no' ? 'opacity-50' : 'hover:border-line hover:bg-surface-2',
                     )}
                   >
-                    <Avatar name={r.s.name} size={32} />
+                    <Avatar name={r.s.name} src={r.s.photoUrl} size={32} />
                     <span className="min-w-0">
                       <span className="block truncate text-[13px] font-medium">{r.s.name}</span>
                       <span className="block truncate text-[11.5px] text-muted">
                         {r.reason ||
                           [
                             r.avail === 'yes' ? 'Available' : r.avail === 'unknown' ? 'No reply yet' : '',
-                            r.s.roles.includes('tows') ? 'can tow' : '',
-                            r.s.roles.includes('lead') ? 'lead' : '',
+                            r.s.roles.includes('drive') ? 'drives' : '',
+                            r.s.roles.includes('english') ? 'English' : '',
                             r.s.suburb,
                           ]
                             .filter(Boolean)

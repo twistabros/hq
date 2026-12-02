@@ -184,7 +184,7 @@ export function ReportsPage() {
                       const chased = chasedTimes(e.id, sid)
                       return (
                         <div key={sid} className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 border-t border-line-2 px-4 py-2 pl-7 text-[12.5px] md:grid-cols-[28px_150px_110px_70px_minmax(0,1fr)_90px]">
-                          <Avatar name={name(sid)} size={28} />
+                          <Avatar name={name(sid)} src={staff.find((s) => s.id === sid)?.photoUrl} size={28} />
                           <span className="truncate font-medium">{name(sid)}</span>
                           <span className="hidden tabular-nums text-muted md:block">{r ? `${r.start} – ${r.end}` : 'No report'}</span>
                           <span className="hidden tabular-nums md:block">{r ? `${((toMin(r.end) - toMin(r.start)) / 60).toFixed(1)} h` : '—'}</span>

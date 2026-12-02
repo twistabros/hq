@@ -1,4 +1,4 @@
-export type Role = 'lead' | 'tows' | 'fryer' | 'register'
+export type Role = 'drive' | 'english'
 
 export interface Staff {
   id: string
@@ -17,6 +17,7 @@ export interface Staff {
   trial?: boolean
   /** opens /me and /a links · from the database */
   linkToken?: string
+  photoUrl?: string | null
 }
 
 export type TrailerStatus = 'ready' | 'gas-due' | 'service'
@@ -117,10 +118,15 @@ export interface Event {
   /** per staff: the token that opens their /s and /r links · from the database */
   crewTokens?: Record<string, string>
   leftAt?: Record<string, string>
+  /** per staff: clock on/off as local 'YYYY-MM-DDTHH:MM', and metres from the warehouse when it was tapped */
+  clock?: Record<string, { on: string | null; off: string | null; onM: number | null; offM: number | null }>
+  packupUrls?: Record<string, string[]>
   source?: 'manual' | 'gcal' | 'demo'
 }
 
-export type Avail = 'yes' | 'no'
+export type Slot = 'morning' | 'afternoon' | 'evening'
+/** A day's answer: 'yes' = any time, 'no' = can't, or just the parts of the day they're free. */
+export type Avail = 'yes' | 'no' | Slot[]
 
 export interface AvailabilityWeek {
   weekStart: string

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useStore } from '../../store/useStore'
 import { TODAY, addDays, dayShort, stamp, weekDays, weekLabel, weekNumber, weekStart } from '../../lib/date'
+import { slotLong, slotShort } from '../../lib/avail'
 import { Avatar, Button, Card, CardHeader, Chip, cx } from '../../components/ui'
 import { ChevronLeft, ChevronRight } from '../../components/icons'
 
@@ -29,7 +30,7 @@ export function AvailabilityPage() {
         days.map((d) => {
           const evs = events.filter((e) => e.date === d)
           const need = evs.reduce((n, e) => n + e.neededCrew, 0)
-          const have = active.filter((s) => week?.replies[s.id]?.days[d] === 'yes' || evs.some((e) => e.runSheet.team.includes(s.id))).length
+          const have = active.filter((s) => { const a = week?.replies[s.id]?.days[d]; return (a && a !== 'no') || evs.some((e) => e.runSheet.team.includes(s.id)) }).length
           return [d, { need, have, events: evs.length }]
         }),
       ),
@@ -42,10 +43,12 @@ export function AvailabilityPage() {
     if (rostered) return 's'
     const r = week?.replies[sid]
     if (!r) return week?.requestedAt ? 'w' : 'u'
-    return r.days[d] === 'yes' ? 'y' : 'n'
+    const a = r.days[d]
+    return a === 'yes' ? 'y' : Array.isArray(a) && a.length ? 'p' : 'n'
   }
   const cellCls: Record<string, string> = {
     y: 'bg-ok-tint border-[#b9e6c6]',
+    p: 'bg-ok-tint/50 border-[#b9e6c6] border-dashed',
     n: 'bg-bad-tint border-[#f3b4b4]',
     w: 'bg-warn-tint border-[#f1dc8a]',
     s: 'bg-[#dbeafe] border-[#93c5fd]',
@@ -88,7 +91,8 @@ export function AvailabilityPage() {
         </p>
         <div className="flex flex-wrap gap-3.5 text-xs text-muted">
           {[
-            ['y', 'Available'],
+            ['y', 'Available all day'],
+            ['p', 'Part of the day'],
             ['n', 'Not available'],
             ['w', 'No reply yet'],
             ['s', 'Already rostered'],
@@ -116,11 +120,11 @@ export function AvailabilityPage() {
               return (
                 <div key={s.id} className="grid grid-cols-[220px_repeat(7,minmax(0,1fr))_130px] items-center border-t border-line-2">
                   <div className="flex items-center gap-2.5 px-3 py-2.5">
-                    <Avatar name={s.name} size={30} tone={!r && week?.requestedAt ? 'unconfirmed' : undefined} />
+                    <Avatar name={s.name} src={s.photoUrl} size={30} tone={!r && week?.requestedAt ? 'unconfirmed' : undefined} />
                     <span className="min-w-0">
                       <Link to={`/staff?id=${s.id}`} className="block truncate text-[13px] font-medium hover:text-brand">{s.name}</Link>
                       <span className="block truncate text-[11px] text-muted">
-                        {[s.roles.includes('lead') && 'Lead', s.roles.includes('tows') && 'tows', s.suburb].filter(Boolean).join(' · ')}
+                        {[s.roles.includes('drive') && 'drives', s.suburb].filter(Boolean).join(' · ')}
                       </span>
                     </span>
                   </div>
@@ -128,8 +132,10 @@ export function AvailabilityPage() {
                     const k = cell(s.id, d)
                     const ev = events.find((e) => e.date === d && e.runSheet.team.includes(s.id))
                     return (
-                      <span key={d} className="flex justify-center px-1.5 py-2" title={ev ? ev.title : k === 'y' ? 'Available' : k === 'n' ? 'Not available' : 'No reply'}>
-                        <i className={cx('block h-[30px] w-full max-w-[64px] rounded-md border', cellCls[k])} />
+                      <span key={d} className="flex justify-center px-1.5 py-2" title={ev ? ev.title : k === 'y' ? 'Available all day' : k === 'p' ? slotLong(week?.replies[s.id]?.days[d]) : k === 'n' ? 'Not available' : 'No reply'}>
+                        <i className={cx('flex h-[30px] w-full max-w-[64px] items-center justify-center rounded-md border text-[10.5px] font-semibold not-italic text-ok-ink', cellCls[k])}>
+                          {k === 'p' && slotShort(week?.replies[s.id]?.days[d])}
+                        </i>
                       </span>
                     )
                   })}
@@ -165,7 +171,7 @@ export function AvailabilityPage() {
             <CardHeader>What staff receive</CardHeader>
             <div className="flex flex-col gap-2.5 px-4 py-3.5">
               <div className="max-w-[260px] rounded-[12px_12px_12px_2px] bg-surface-3 px-3 py-2.5 text-[12.5px] leading-snug">
-                Hey Sam 👋 Twista Bros here. Which days can you work next week ({weekLabel(ws)})? Tap to answer, takes 10 sec:{' '}
+                Hey Sam 👋 Twista Bros here. When can you work next week ({weekLabel(ws)})? Tap to answer, takes 10 sec:{' '}
                 <Link to={`/a/${ws}/${staff.find((s) => s.active)?.linkToken ?? ''}`} className="text-brand underline">hq.twistabros.com.au/a/{ws.slice(5)}</Link>
               </div>
               <p className="text-[11.5px] text-muted">Sent by SMS · template "Weekly availability" · tap the link to try the staff side</p>

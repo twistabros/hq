@@ -39,7 +39,7 @@ export function ReportSubmitPage() {
 
   const { event: e, me } = v
   const hasGen = !!e.generator && !/^no\b/i.test(e.generator)
-  const isLead = me.roles.includes('lead') || !v.team.some((s) => s.roles.includes('lead'))
+  const isLead = v.team[0]?.id === me.id || v.team.length === 1
   const hours = Math.max(0, (toMin(end) - toMin(start)) / 60)
   const inputCls = 'h-12 w-full rounded-xl border border-[#dcdcd9] bg-surface px-3.5 text-[16px] outline-none focus:border-ink'
 
@@ -91,13 +91,13 @@ export function ReportSubmitPage() {
             <input type="checkbox" className="size-6 accent-ink" checked={genBack} onChange={(x) => setGenBack(x.target.checked)} />
             {e.generator} is back in the warehouse
           </label>
-          {!genBack && <p className="text-[13px] text-bad-ink">It has to come home tonight. Musti will see it's out.</p>}
+          {!genBack && <p className="text-[13px] text-bad-ink">It has to come home tonight. We'll see it's out.</p>}
         </PCard>
       )}
 
       <PCard>
         <PLabel>Notes</PLabel>
-        <textarea rows={3} placeholder="Ran out of anything? Problems with the trailer? Anything Musti should know." className={cx(inputCls, 'h-auto resize-y py-3 text-[15px]')} value={notes} onChange={(x) => setNotes(x.target.value)} />
+        <textarea rows={3} placeholder="Ran out of anything? Problems with the trailer? Anything we should know." className={cx(inputCls, 'h-auto resize-y py-3 text-[15px]')} value={notes} onChange={(x) => setNotes(x.target.value)} />
       </PCard>
 
       {err && <p className="px-1 text-[12.5px] text-bad-ink">Couldn't save: {err}</p>}

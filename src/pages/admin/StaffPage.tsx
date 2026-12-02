@@ -5,8 +5,12 @@ import type { Role, Staff } from '../../data/types'
 import { TODAY, addDays, dayShort, stamp, toMin, weekDays, weekStart } from '../../lib/date'
 import { Avatar, Button, CardHeader, Field, Tag, cx, inputCls } from '../../components/ui'
 import { XIcon } from '../../components/icons'
+import { uploadStaffPhoto } from '../../lib/staffApi'
 
-const roleLabel: Record<Role, string> = { lead: 'Lead', tows: 'Tows', fryer: 'Fryer', register: 'Register' }
+const roleLabel: Record<Role, string> = { drive: 'Drive', english: 'English' }
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+/** usual_days is stored as 'Mon, Tue, Sat' so older free-text values still read fine. */
+const usualList = (v: string) => DAYS.filter((d) => new RegExp(`\\b${d}`, 'i').test(v))
 
 export function StaffPage() {
   const [params, setParams] = useSearchParams()
@@ -16,6 +20,7 @@ export function StaffPage() {
   const requestAvailability = useStore((s) => s.requestAvailability)
   const updateStaff = useStore((s) => s.updateStaff)
   const addStaff = useStore((s) => s.addStaff)
+  const deleteStaff = useStore((s) => s.deleteStaff)
   const [showInactive, setShowInactive] = useState(false)
   const [editing, setEditing] = useState(false)
 
@@ -41,7 +46,8 @@ export function StaffPage() {
     const w = availability.find((a) => a.weekStart === weekStart(d))
     const r = w?.replies[sid]
     if (!r) return 'bg-surface-3 border-line text-faint'
-    return r.days[d] === 'yes' ? 'bg-ok-tint border-[#b9e6c6] text-ok-ink' : 'bg-bad-tint border-[#f3b4b4] text-bad-ink'
+    const a = r.days[d]
+    return a === 'yes' ? 'bg-ok-tint border-[#b9e6c6] text-ok-ink' : Array.isArray(a) ? 'bg-[linear-gradient(135deg,var(--color-ok-tint)_50%,var(--color-surface-3)_50%)] border-[#b9e6c6] text-ok-ink' : 'bg-bad-tint border-[#f3b4b4] text-bad-ink'
   }
 
   const cols = 'grid-cols-[minmax(0,1.6fr)_160px_120px_108px_96px_84px]'
@@ -62,7 +68,7 @@ export function StaffPage() {
             <Button
               variant="primary"
               onClick={() => {
-                const id = addStaff({ name: 'New staff member', phone: '', suburb: 'Melbourne', kmToWarehouse: 20, minToWarehouse: 25, roles: ['register'], since: TODAY.slice(0, 7), licence: 'Full', usualDays: '', notes: '', active: true, reliability: null, trial: true })
+                const id = addStaff({ name: 'New staff member', phone: '', suburb: 'Melbourne', kmToWarehouse: 20, minToWarehouse: 25, roles: [], since: TODAY.slice(0, 7), licence: 'Full', usualDays: '', notes: '', active: true, reliability: null, trial: true })
                 select(id)
                 setEditing(true)
               }}
@@ -87,11 +93,11 @@ export function StaffPage() {
                   className={cx('grid h-14 w-full items-center gap-3.5 border-t border-line-2 px-4 text-left hover:bg-surface-2', cols, s.id === selectedId && 'bg-brand-tint shadow-[inset_3px_0_0_#d40000]', !s.active && 'opacity-60')}
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
-                    <Avatar name={s.name} size={30} />
+                    <Avatar name={s.name} src={s.photoUrl} size={30} />
                     <span className="min-w-0">
                       <span className="block truncate text-[13.5px] font-medium">{s.name}</span>
                       <span className="block truncate text-[11.5px] text-muted">
-                        {s.roles.includes('lead') ? 'Lead · ' : ''}since {s.since.slice(0, 4)}{s.trial ? ' · trial' : ''}{!s.active ? ' · inactive' : ''}
+                        since {s.since.slice(0, 4)}{s.trial ? ' · trial' : ''}{!s.active ? ' · inactive' : ''}
                       </span>
                     </span>
                   </span>
@@ -126,7 +132,7 @@ export function StaffPage() {
               )
             })}
             <div className="border-t border-line-2 bg-surface-2 px-4 py-2.5 text-xs text-muted">
-              Reliability = on-time leave check-ins + setup photos sent + reports submitted, last 90 days. Next-week squares: green available, red not available, blue rostered, grey no reply.
+              Reliability = on-time leave check-ins + setup photos sent + reports submitted, last 90 days. Next-week squares: green available, half green part of the day, red not available, blue rostered, grey no reply.
             </div>
           </div>
         </section>
@@ -136,11 +142,11 @@ export function StaffPage() {
         <div className="fixed inset-0 z-40 bg-surface md:static md:z-auto md:h-full md:w-[360px] md:shrink-0 md:border-l md:border-line">
           <div className="flex h-full flex-col overflow-auto">
             <div className="flex items-center gap-3 border-b border-line-2 px-4 pt-4 pb-3.5">
-              <Avatar name={selected.name} size={44} />
+              <StaffPhoto s={selected} onSet={(url) => updateStaff(selected.id, { photoUrl: url })} />
               <div className="min-w-0 flex-1">
                 <h2 className="truncate text-[16px] font-semibold">{selected.name}</h2>
                 <p className="truncate text-[12.5px] text-muted">
-                  {[selected.roles.includes('lead') && 'Lead', selected.roles.includes('tows') && 'tows', selected.suburb, `since ${selected.since}`].filter(Boolean).join(' · ')}
+                  {[selected.roles.includes('drive') && 'drives', selected.suburb, `since ${selected.since}`].filter(Boolean).join(' · ')}
                 </p>
               </div>
               <Button size="sm" onClick={() => setEditing((v) => !v)}>{editing ? 'Done' : 'Edit'}</Button>
@@ -148,7 +154,23 @@ export function StaffPage() {
             </div>
 
             {editing ? (
-              <EditForm s={selected} onChange={(p) => updateStaff(selected.id, p)} />
+              <>
+                <EditForm s={selected} onChange={(p) => updateStaff(selected.id, p)} />
+                <div className="mt-auto border-t border-line-2 px-4 py-3">
+                  <Button
+                    variant="ghost"
+                    className="text-bad-ink"
+                    onClick={() => {
+                      if (confirm(`Delete ${selected.name}? They come off every roster and their history goes too. To keep history, untick Active instead.`)) {
+                        deleteStaff(selected.id)
+                        select(null)
+                      }
+                    }}
+                  >
+                    Delete {selected.name.split(' ')[0]}
+                  </Button>
+                </div>
+              </>
             ) : (
               <>
                 <div className="flex gap-2 px-4 pt-3.5">
@@ -166,9 +188,9 @@ export function StaffPage() {
                 <dl className="grid grid-cols-[100px_minmax(0,1fr)] gap-x-3 gap-y-2 px-4 py-3.5 text-[13px]">
                   <dt className="text-muted">Phone</dt><dd className="font-medium">{selected.phone || '—'}</dd>
                   <dt className="text-muted">Home</dt><dd className="font-medium">{selected.suburb} · {selected.kmToWarehouse} km, ~{selected.minToWarehouse} min to warehouse</dd>
-                  <dt className="text-muted">Can do</dt><dd className="font-medium">{selected.roles.map((r) => roleLabel[r]).join(' · ')}</dd>
+                  <dt className="text-muted">Can do</dt><dd className="font-medium">{selected.roles.map((r) => roleLabel[r]).join(' · ') || '—'}</dd>
                   <dt className="text-muted">Licence</dt><dd className="font-medium">{selected.licence}</dd>
-                  <dt className="text-muted">Usual days</dt><dd className="font-medium">{selected.usualDays || '—'}</dd>
+                  <dt className="text-muted">Usual days</dt><dd className="font-medium">{usualList(selected.usualDays).length === 7 ? 'Any day' : usualList(selected.usualDays).join(', ') || selected.usualDays || '—'}</dd>
                   <dt className="text-muted">Notes</dt><dd>{selected.notes || '—'}</dd>
                 </dl>
                 <CardHeader className="border-t">Upcoming</CardHeader>
@@ -243,10 +265,81 @@ function EditForm({ s, onChange }: { s: Staff; onChange: (p: Partial<Staff>) => 
         </div>
       </div>
       <Field label="Licence"><input className={inputCls} value={s.licence} onChange={(e) => onChange({ licence: e.target.value })} /></Field>
-      <Field label="Usual days"><input className={inputCls} value={s.usualDays} onChange={(e) => onChange({ usualDays: e.target.value })} /></Field>
+      <div>
+        <p className="mb-1 text-xs text-muted">Usual days</p>
+        <div className="flex flex-wrap gap-1.5">
+          {DAYS.map((d) => {
+            const on = usualList(s.usualDays).includes(d)
+            return (
+              <button
+                key={d}
+                type="button"
+                onClick={() => {
+                  const cur = usualList(s.usualDays)
+                  const next = on ? cur.filter((x) => x !== d) : [...cur, d]
+                  onChange({ usualDays: DAYS.filter((x) => next.includes(x)).join(', ') })
+                }}
+                className={cx('rounded-md border px-2.5 py-1 text-xs font-medium', on ? 'border-ink bg-ink text-white' : 'border-[#dcdcd9]')}
+              >
+                {d}
+              </button>
+            )
+          })}
+        </div>
+      </div>
       <Field label="Notes"><textarea rows={3} className={cx(inputCls, 'h-auto py-2')} value={s.notes} onChange={(e) => onChange({ notes: e.target.value })} /></Field>
       <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={s.active} onChange={(e) => onChange({ active: e.target.checked })} />Active</label>
       <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={!!s.trial} onChange={(e) => onChange({ trial: e.target.checked })} />On trial</label>
     </div>
+  )
+}
+
+/** The photo at the top of a person's panel. Click to add or change it. */
+function StaffPhoto({ s, onSet }: { s: Staff; onSet: (url: string | null) => void }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  return (
+    <span className="relative shrink-0">
+      <label className={cx('group relative block cursor-pointer rounded-full', busy && 'pointer-events-none opacity-60')} title={s.photoUrl ? 'Change photo' : 'Add photo'}>
+        <Avatar name={s.name} src={s.photoUrl} size={52} />
+        <span className="absolute -right-0.5 -bottom-0.5 inline-flex size-[22px] items-center justify-center rounded-full border-2 border-white bg-ink text-white group-hover:bg-brand">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+            <circle cx="12" cy="13" r="3.5" />
+          </svg>
+        </span>
+        <input
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          aria-label={s.photoUrl ? `Change ${s.name}'s photo` : `Add a photo of ${s.name}`}
+          onChange={async (e) => {
+            const f = e.target.files?.[0]
+            e.target.value = ''
+            if (!f) return
+            setBusy(true)
+            setErr(null)
+            try {
+              onSet(await uploadStaffPhoto(s.id, f))
+            } catch (x) {
+              setErr((x as Error).message)
+            }
+            setBusy(false)
+          }}
+        />
+      </label>
+      {s.photoUrl && (
+        <button
+          type="button"
+          aria-label={`Remove ${s.name}'s photo`}
+          title="Remove photo"
+          onClick={() => confirm(`Remove ${s.name}'s photo?`) && onSet(null)}
+          className="absolute -top-0.5 -right-0.5 inline-flex size-[18px] items-center justify-center rounded-full border-2 border-white bg-surface-3 text-[11px] leading-none text-muted hover:bg-bad-tint hover:text-bad-ink"
+        >
+          ×
+        </button>
+      )}
+      {err && <span className="absolute top-full left-0 mt-0.5 text-[10.5px] whitespace-nowrap text-bad-ink">Upload failed</span>}
+    </span>
   )
 }

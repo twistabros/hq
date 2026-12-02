@@ -14,16 +14,16 @@ import type {
 import { fromMin, roundDown5, toMin } from '../lib/date'
 
 export const staff: Staff[] = [
-  { id: 'sp', name: 'Sam Petrou', phone: '0400 000 112', suburb: 'Werribee', kmToWarehouse: 6, minToWarehouse: 11, roles: ['lead', 'tows', 'fryer', 'register'], since: '2022-03', licence: 'Full · tow-rated vehicles OK', usualDays: 'Thu – Sun, not Mon', notes: 'Best lead for school fetes. Prefers Werribee Big.', active: true, reliability: 98 },
-  { id: 'tm', name: 'Tom Marsh', phone: '0400 000 208', suburb: 'Altona', kmToWarehouse: 14, minToWarehouse: 19, roles: ['lead', 'tows'], since: '2021-09', licence: 'Full · tow-rated vehicles OK', usualDays: 'Any day', notes: 'Knows every market site.', active: true, reliability: 96 },
-  { id: 'pr', name: 'Priya Raman', phone: '0400 000 377', suburb: 'Footscray', kmToWarehouse: 22, minToWarehouse: 28, roles: ['fryer', 'register'], since: '2024-02', licence: 'Full', usualDays: 'Mon – Fri evenings, weekends', notes: '', active: true, reliability: 100 },
-  { id: 'jl', name: 'Jordan Lee', phone: '0400 000 491', suburb: 'Brunswick', kmToWarehouse: 31, minToWarehouse: 36, roles: ['fryer'], since: '2023-06', licence: 'Full', usualDays: 'Weekends', notes: 'Uni on Tue/Wed.', active: true, reliability: 88 },
-  { id: 'le', name: 'Lee Nguyen', phone: '0400 000 526', suburb: 'Noble Park', kmToWarehouse: 44, minToWarehouse: 48, roles: ['tows', 'fryer'], since: '2024-10', licence: 'Full · tow-rated vehicles OK', usualDays: 'Wed – Sun', notes: 'Lives south-east, good for Dandenong side.', active: true, reliability: 95 },
-  { id: 'ma', name: 'Maya Abdi', phone: '0400 000 640', suburb: 'Clayton', kmToWarehouse: 39, minToWarehouse: 44, roles: ['tows', 'register'], since: '2025-01', licence: 'Full · tow-rated vehicles OK', usualDays: 'Any day except Fri', notes: '', active: true, reliability: 97 },
-  { id: 'ak', name: 'Aisha Khan', phone: '0400 000 783', suburb: 'Werribee', kmToWarehouse: 8, minToWarehouse: 13, roles: ['fryer', 'register'], since: '2025-03', licence: 'Full', usualDays: 'Wed – Sat', notes: 'Slow to reply to texts, call if urgent.', active: true, reliability: 79 },
-  { id: 'nr', name: 'Noah Rossi', phone: '0400 000 915', suburb: 'Keysborough', kmToWarehouse: 47, minToWarehouse: 52, roles: ['register'], since: '2026-11', licence: 'Probationary', usualDays: 'Weekends', notes: 'Trial period, pair with a lead.', active: true, reliability: null, trial: true },
-  { id: 'dk', name: 'Dan Kowalski', phone: '0400 000 201', suburb: 'Sunshine', kmToWarehouse: 18, minToWarehouse: 24, roles: ['lead', 'tows', 'fryer'], since: '2020-02', licence: 'Full · tow-rated vehicles OK', usualDays: '—', notes: 'Overseas until Feb.', active: false, reliability: 94 },
-  { id: 'eh', name: 'Ella Hart', phone: '0400 000 334', suburb: 'Point Cook', kmToWarehouse: 12, minToWarehouse: 16, roles: ['register'], since: '2025-06', licence: 'Full', usualDays: '—', notes: 'Left Oct 2026.', active: false, reliability: 90 },
+  { id: 'sp', name: 'Sam Petrou', phone: '0400 000 112', suburb: 'Werribee', kmToWarehouse: 6, minToWarehouse: 11, roles: ['drive', 'english'], since: '2022-03', licence: 'Full · tow-rated vehicles OK', usualDays: 'Thu – Sun, not Mon', notes: 'Best lead for school fetes. Prefers Werribee Big.', active: true, reliability: 98 },
+  { id: 'tm', name: 'Tom Marsh', phone: '0400 000 208', suburb: 'Altona', kmToWarehouse: 14, minToWarehouse: 19, roles: ['drive', 'english'], since: '2021-09', licence: 'Full · tow-rated vehicles OK', usualDays: 'Any day', notes: 'Knows every market site.', active: true, reliability: 96 },
+  { id: 'pr', name: 'Priya Raman', phone: '0400 000 377', suburb: 'Footscray', kmToWarehouse: 22, minToWarehouse: 28, roles: ['english'], since: '2024-02', licence: 'Full', usualDays: 'Mon – Fri evenings, weekends', notes: '', active: true, reliability: 100 },
+  { id: 'jl', name: 'Jordan Lee', phone: '0400 000 491', suburb: 'Brunswick', kmToWarehouse: 31, minToWarehouse: 36, roles: ['english'], since: '2023-06', licence: 'Full', usualDays: 'Weekends', notes: 'Uni on Tue/Wed.', active: true, reliability: 88 },
+  { id: 'le', name: 'Lee Nguyen', phone: '0400 000 526', suburb: 'Noble Park', kmToWarehouse: 44, minToWarehouse: 48, roles: ['drive', 'english'], since: '2024-10', licence: 'Full · tow-rated vehicles OK', usualDays: 'Wed – Sun', notes: 'Lives south-east, good for Dandenong side.', active: true, reliability: 95 },
+  { id: 'ma', name: 'Maya Abdi', phone: '0400 000 640', suburb: 'Clayton', kmToWarehouse: 39, minToWarehouse: 44, roles: ['drive', 'english'], since: '2025-01', licence: 'Full · tow-rated vehicles OK', usualDays: 'Any day except Fri', notes: '', active: true, reliability: 97 },
+  { id: 'ak', name: 'Aisha Khan', phone: '0400 000 783', suburb: 'Werribee', kmToWarehouse: 8, minToWarehouse: 13, roles: ['english'], since: '2025-03', licence: 'Full', usualDays: 'Wed – Sat', notes: 'Slow to reply to texts, call if urgent.', active: true, reliability: 79 },
+  { id: 'nr', name: 'Noah Rossi', phone: '0400 000 915', suburb: 'Keysborough', kmToWarehouse: 47, minToWarehouse: 52, roles: ['english'], since: '2026-11', licence: 'Probationary', usualDays: 'Weekends', notes: 'Trial period, pair with a lead.', active: true, reliability: null, trial: true },
+  { id: 'dk', name: 'Dan Kowalski', phone: '0400 000 201', suburb: 'Sunshine', kmToWarehouse: 18, minToWarehouse: 24, roles: ['drive', 'english'], since: '2020-02', licence: 'Full · tow-rated vehicles OK', usualDays: '—', notes: 'Overseas until Feb.', active: false, reliability: 94 },
+  { id: 'eh', name: 'Ella Hart', phone: '0400 000 334', suburb: 'Point Cook', kmToWarehouse: 12, minToWarehouse: 16, roles: ['english'], since: '2025-06', licence: 'Full', usualDays: '—', notes: 'Left Oct 2026.', active: false, reliability: 90 },
 ]
 
 export const trailers: Trailer[] = [
@@ -239,8 +239,8 @@ export const availability: AvailabilityWeek[] = [
 ]
 
 export const messages: Message[] = [
-  { id: 'm1', at: '2026-11-30T09:00', to: 'all', kind: 'availability', text: 'Which days can you work next week (7–13 Dec)? Tap to answer: hq.twistabros.com.au/a/…' },
-  { id: 'm2', at: '2026-12-07T09:00', to: 'all', kind: 'availability', text: 'Which days can you work next week (14–20 Dec)? Tap to answer: hq.twistabros.com.au/a/…' },
+  { id: 'm1', at: '2026-11-30T09:00', to: 'all', kind: 'availability', text: 'When can you work next week (7–13 Dec)? Tap to answer: hq.twistabros.com.au/a/…' },
+  { id: 'm2', at: '2026-12-07T09:00', to: 'all', kind: 'availability', text: 'When can you work next week (14–20 Dec)? Tap to answer: hq.twistabros.com.au/a/…' },
   { id: 'm3', at: '2026-12-07T14:02', to: 'sp', kind: 'roster', eventId: 'e50b', text: "You're on a shift 🍟 Wed 10 Dec · Wilandra Rise PS Fun Fair · LEAVE warehouse 12:00…" },
   { id: 'm4', at: '2026-12-07T14:02', to: 'ak', kind: 'roster', eventId: 'e50b', text: "You're on a shift 🍟 Wed 10 Dec · Wilandra Rise PS Fun Fair · LEAVE warehouse 12:00…" },
   { id: 'm5', at: '2026-12-08T00:30', to: 'pr', kind: 'report', eventId: 'e49b', text: 'How did St Kilda go? Send your hours, sales and notes: hq.twistabros.com.au/r/…' },
@@ -248,10 +248,10 @@ export const messages: Message[] = [
 ]
 
 export const maintenanceLog: MaintenanceLog[] = [
-  { id: 'l1', at: '2026-12-01', what: 'Gas swapped', target: 'Crown, Crown 2, Crown 4, B1', by: 'Musti' },
+  { id: 'l1', at: '2026-12-01', what: 'Gas swapped', target: 'Crown, Crown 2, Crown 4, B1', by: 'Admin' },
   { id: 'l2', at: '2026-11-30', what: 'Gas swapped', target: 'Werribee Big', by: 'Sam · from trailer check' },
-  { id: 'l3', at: '2026-11-28', what: 'Repair', target: 'Juice Box', by: 'Musti', cost: 380, note: 'Tyre blowout on Monash, towed to Werribee Tyres' },
-  { id: 'l4', at: '2026-11-28', what: 'Gas swapped', target: '2 Fryer', by: 'Musti' },
+  { id: 'l3', at: '2026-11-28', what: 'Repair', target: 'Juice Box', by: 'Admin', cost: 380, note: 'Tyre blowout on Monash, towed to Werribee Tyres' },
+  { id: 'l4', at: '2026-11-28', what: 'Gas swapped', target: '2 Fryer', by: 'Admin' },
   { id: 'l5', at: '2026-11-22', what: 'Oil changed', target: 'Crown 4', by: 'Maya · from trailer check' },
-  { id: 'l6', at: '2026-11-14', what: 'Gas swapped', target: 'Crown 3', by: 'Musti' },
+  { id: 'l6', at: '2026-11-14', what: 'Gas swapped', target: 'Crown 3', by: 'Admin' },
 ]
