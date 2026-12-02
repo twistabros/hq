@@ -17,6 +17,7 @@ export interface Staff {
   trial?: boolean
   /** opens /me and /a links · from the database */
   linkToken?: string
+  photoUrl?: string | null
 }
 
 export type TrailerStatus = 'ready' | 'gas-due' | 'service'

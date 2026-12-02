@@ -4,9 +4,9 @@ import { cx } from '../../../components/ui'
 import { CHECKLIST } from '../../../data/types'
 import { dayFull, dayLong, toLocal, toMin, weekLabel } from '../../../lib/date'
 import { getFix, staffApi, t5, uploadSlotPhoto, type Fix, type HomeShift } from '../../../lib/staffApi'
-import { OnClock, useStaff } from './StaffApp'
+import { OnClock, PhotoPicker, useStaff } from './StaffApp'
 import { count, distLabel, far, hm, hours, hoursOwed, isLead, minutesOf, stepOf, toConfirm, todayShift } from './shift'
-import { Btn, Card, DayBox, Label, Pill, Spinner, Stepper } from './ui'
+import { Btn, Card, DayBox, Face, Label, Pill, Spinner, Stepper } from './ui'
 
 const PinI = () => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -511,7 +511,7 @@ function TeamCard({ s }: { s: HomeShift }) {
       <Label>Team</Label>
       {others.map((t) => (
         <div key={t.id} className="flex items-center gap-3">
-          <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-3 text-xs font-bold">{t.name.split(' ').map((x) => x[0]).slice(0, 2).join('')}</span>
+          <Face name={t.name} src={t.photo_url} size={44} />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] font-semibold">{t.name}{t.roles.includes('lead') && <span className="ml-1.5 text-xs font-medium text-muted">lead</span>}</span>
             <span className="text-[13px] text-muted">{t.clock_on_at ? `On the clock since ${hm(t.clock_on_at)}` : t.status === 'confirmed' ? 'Confirmed' : 'Not confirmed yet'}</span>
@@ -556,7 +556,8 @@ export function NeedsYou({ exclude }: { exclude?: string }) {
   const confirm = toConfirm(home).filter((x) => x.event_id !== exclude)
   const owed = hoursOwed(home)
   const avail = home.next_week.asked && !home.next_week.replied
-  const n = confirm.length + owed.length + (avail ? 1 : 0)
+  const photo = !home.me.photo_url
+  const n = confirm.length + owed.length + (avail ? 1 : 0) + (photo ? 1 : 0)
   if (!n) return null
   const respond = (t: string, a: 'confirmed' | 'declined') => void staffApi.respond(t, a).then(refresh)
   return (
@@ -596,6 +597,20 @@ export function NeedsYou({ exclude }: { exclude?: string }) {
           </span>
           <Btn to={`/me/${token}/availability`} variant="dark" className="h-10 text-[13.5px]">Answer</Btn>
         </div>
+      )}
+      {photo && (
+        <PhotoPicker className="flex items-center gap-3">
+          {(busy, err) => (
+            <>
+              <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-surface-3 text-ink-2"><CamI s={22} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] font-semibold">Add a photo of yourself</span>
+                <span className="block truncate text-[13px] text-muted">{err ? "Didn't upload. Try again" : 'So the team knows who to look for'}</span>
+              </span>
+              <span className="inline-flex h-10 items-center rounded-xl bg-ink px-4 text-[13.5px] font-semibold text-white">{busy ? <Spinner /> : 'Add'}</span>
+            </>
+          )}
+        </PhotoPicker>
       )}
     </Card>
   )

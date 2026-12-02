@@ -98,7 +98,7 @@ export function EventsPage() {
                     <span>{trailer ? <TrailerPill name={trailer} clash={clash} /> : <span className="text-xs text-muted">—</span>}</span>
                     <span className="flex items-center">
                       {e.runSheet.team.map((id) => (
-                        <Avatar key={id} name={names[id] ?? id} size={26} stacked tone={e.crewStatus[id] === 'confirmed' ? undefined : e.crewStatus[id] === 'declined' ? 'declined' : 'unconfirmed'} />
+                        <Avatar key={id} name={names[id] ?? id} src={staff.find((x) => x.id === id)?.photoUrl} size={26} stacked tone={e.crewStatus[id] === 'confirmed' ? undefined : e.crewStatus[id] === 'declined' ? 'declined' : 'unconfirmed'} />
                       ))}
                       {st !== 'done' &&
                         Array.from({ length: Math.max(0, e.neededCrew - e.runSheet.team.length) }).map((_, i) => <EmptySlot key={i} size={26} stacked />)}

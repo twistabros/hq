@@ -29,6 +29,7 @@ Then open http://localhost:5173.
   - **Today**: event day in 5 steps: clock on at the warehouse (location checked) → load up + Leaving now → 2 setup photos (front, inside) → 2 pack-up photos (inside the trailer) → clock off at the warehouse (locked until the pack-up photos are in; leads add sales here)
   - **My shifts**: upcoming (confirm in place) and past
   - **Availability**: per day, Morning / Afternoon / Evening (tap the day for all day or off), week by week
+  - **Your photo**: tap your name at the bottom of the menu to add or change it
   - **My hours**: hours by week, from clock on/off
   - The warehouse location pin is set under Automations → Warehouse; clocking on/off more than 300 m away is flagged to admin
 - `/a/:weekStart/:staffToken` old availability text link, now opens the staff app's Availability page

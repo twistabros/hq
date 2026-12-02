@@ -118,3 +118,15 @@ export function Stepper({ step, notes }: { step: number; notes?: (string | null)
 }
 
 export const Spinner = () => <span className="inline-block size-5 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden />
+
+/** A person's photo, or their initials when there isn't one. */
+export function Face({ name, src, size = 36, dark }: { name: string; src?: string | null; size?: number; dark?: boolean }) {
+  return (
+    <span
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.34) }}
+      className={cx('inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-bold', dark ? 'bg-ink text-yellow' : 'bg-surface-3 text-ink')}
+    >
+      {src ? <img src={src} alt="" className="size-full object-cover" /> : name.split(' ').map((x) => x[0]).slice(0, 2).join('').toUpperCase()}
+    </span>
+  )
+}

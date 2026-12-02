@@ -120,7 +120,7 @@ export function AvailabilityPage() {
               return (
                 <div key={s.id} className="grid grid-cols-[220px_repeat(7,minmax(0,1fr))_130px] items-center border-t border-line-2">
                   <div className="flex items-center gap-2.5 px-3 py-2.5">
-                    <Avatar name={s.name} size={30} tone={!r && week?.requestedAt ? 'unconfirmed' : undefined} />
+                    <Avatar name={s.name} src={s.photoUrl} size={30} tone={!r && week?.requestedAt ? 'unconfirmed' : undefined} />
                     <span className="min-w-0">
                       <Link to={`/staff?id=${s.id}`} className="block truncate text-[13px] font-medium hover:text-brand">{s.name}</Link>
                       <span className="block truncate text-[11px] text-muted">

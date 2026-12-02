@@ -240,6 +240,7 @@ export function WeekBoard() {
                         clash={!!e.runSheet.trailerId && clashByDay[d].has(e.runSheet.trailerId)}
                         trailerName={trailerLabel(trailers, e.runSheet.trailerId)}
                         staffNames={Object.fromEntries(staff.map((s) => [s.id, s.name]))}
+                        staffPhotos={Object.fromEntries(staff.map((s) => [s.id, s.photoUrl ?? null]))}
                         onClick={() => select(e.id === selectedId ? null : e.id)}
                         onSlot={() => {
                           select(e.id)
@@ -280,6 +281,7 @@ function EventCard({
   clash,
   trailerName,
   staffNames,
+  staffPhotos,
   onClick,
   onSlot,
 }: {
@@ -288,6 +290,7 @@ function EventCard({
   clash: boolean
   trailerName?: string
   staffNames: Record<string, string>
+  staffPhotos?: Record<string, string | null>
   onClick: () => void
   onSlot: () => void
 }) {
@@ -319,7 +322,7 @@ function EventCard({
         </span>
         <span className="flex shrink-0 items-center" onClick={(ev) => ev.stopPropagation()}>
           {e.runSheet.team.map((id) => (
-            <Avatar key={id} name={staffNames[id] ?? id} size={22} stacked tone={e.crewStatus[id] === 'confirmed' ? undefined : e.crewStatus[id] === 'declined' ? 'declined' : 'unconfirmed'} />
+            <Avatar key={id} name={staffNames[id] ?? id} src={staffPhotos?.[id]} size={22} stacked tone={e.crewStatus[id] === 'confirmed' ? undefined : e.crewStatus[id] === 'declined' ? 'declined' : 'unconfirmed'} />
           ))}
           {st !== 'done' && Array.from({ length: empty }).map((_, i) => <EmptySlot key={i} size={22} stacked onClick={onSlot} />)}
         </span>

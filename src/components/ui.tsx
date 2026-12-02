@@ -86,8 +86,11 @@ export function Avatar({
   className,
   stacked,
   title,
+  src,
 }: {
   name: string
+  /** photo; falls back to initials */
+  src?: string | null
   size?: number
   tone?: 'unconfirmed' | 'dark' | 'declined'
   className?: string
@@ -99,7 +102,7 @@ export function Avatar({
       title={title ?? name}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.38) }}
       className={cx(
-        'inline-flex shrink-0 items-center justify-center rounded-full border-2 border-white font-semibold',
+        'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white font-semibold',
         tone === 'unconfirmed' && 'bg-warn-tint text-warn-ink',
         tone === 'declined' && 'bg-bad-tint text-bad-ink line-through',
         tone === 'dark' && 'bg-ink text-white',
@@ -108,7 +111,7 @@ export function Avatar({
         className,
       )}
     >
-      {initials(name)}
+      {src ? <img src={src} alt="" className={cx('size-full rounded-full object-cover', tone === 'unconfirmed' && 'opacity-60', tone === 'declined' && 'opacity-40 grayscale')} /> : initials(name)}
     </span>
   )
 }
