@@ -6,7 +6,7 @@ export interface ShiftView {
   event: {
     id: string; title: string; date: string; start_time: string; end_time: string; venue: string; address: string; suburb: string; km: number; mins: number
     type: string; arrival: string | null; closing: string | null; leave_time: string | null; trailer_name: string | null; car_name: string | null
-    potato: number | null; lights: string | null; generator: string | null; priority_notes: string; management_notes: string; map_url: string | null; day_index: number
+    potato: number | null; lights: string | null; generator: string | null; priority_notes: string; map_url: string | null; day_index: number
   }
   me: { id: string; name: string; roles: string[]; min_to_warehouse: number; link_token: string }
   crew: { status: 'unsent' | 'sent' | 'confirmed' | 'declined'; checklist: string[]; photo_urls: string[]; report_start: string | null; report_end: string | null; report_sales: number | null; report_notes: string | null; report_submitted_at: string | null; left_at: string | null }
@@ -17,6 +17,27 @@ export interface MyShifts {
   me: { id: string; name: string; link_token: string }
   shifts: { event_id: string; title: string; date: string; start_time: string; end_time: string; leave_time: string | null; trailer_name: string | null; status: string; token: string; report_submitted: boolean; others: string[] }[]
 }
+
+export type Team = { id: string; name: string; phone: string; roles: string[]; status: string; clock_on_at: string | null }[]
+
+export interface HomeShift {
+  event_id: string; title: string; date: string; start_time: string; end_time: string; arrival: string | null; closing: string | null; leave_time: string | null
+  venue: string; address: string; suburb: string; km: number; mins: number; trailer_name: string | null; car_name: string | null
+  potato: number | null; generator: string | null; priority_notes: string; map_url: string | null
+  status: 'unsent' | 'sent' | 'confirmed' | 'declined'; token: string; checklist: string[]; setup_urls: string[]; packup_urls: string[]; left_at: string | null
+  clock_on_at: string | null; clock_on_distance_m: number | null; clock_off_at: string | null; clock_off_distance_m: number | null
+  report_start: string | null; report_end: string | null; report_sales: number | null; report_submitted_at: string | null
+  team: Team
+}
+
+export interface StaffHome {
+  today: string
+  me: { id: string; name: string; roles: string[]; trial: boolean; min_to_warehouse: number; link_token: string }
+  next_week: { week_start: string; asked: boolean; replied: boolean }
+  shifts: HomeShift[]
+}
+
+export interface Fix { lat: number; lng: number; accuracy: number }
 
 export interface AvailabilityView {
   me: { id: string; name: string }
@@ -42,19 +63,58 @@ export const staffApi = {
   report: (token: string, r: { start: string; end: string; sales: number; notes: string; generatorBack: boolean | null }) =>
     rpc<void>('shift_report', { p_token: token, p_start: r.start, p_end: r.end, p_sales: r.sales, p_notes: r.notes, p_generator_back: r.generatorBack }),
   myShifts: (staffToken: string) => rpc<MyShifts>('my_shifts', { p_staff_token: staffToken }),
+  home: (staffToken: string) => rpc<StaffHome>('staff_home', { p_staff_token: staffToken }),
+  clock: (token: string, action: 'on' | 'off', fix: Fix | null, extra?: { sales?: number | null; notes?: string; generatorBack?: boolean | null }) =>
+    rpc<{ at: string; distance_m: number | null }>('shift_clock', {
+      p_token: token, p_action: action, p_lat: fix?.lat ?? null, p_lng: fix?.lng ?? null, p_accuracy: fix?.accuracy ?? null,
+      p_sales: extra?.sales ?? null, p_notes: extra?.notes ?? null, p_generator_back: extra?.generatorBack ?? null,
+    }),
+  photoSlot: (token: string, stage: 'setup' | 'packup', slot: 1 | 2, url: string) => rpc<void>('shift_photo_slot', { p_token: token, p_stage: stage, p_slot: slot, p_url: url }),
   availability: (staffToken: string, week: string) => rpc<AvailabilityView>('availability_view', { p_staff_token: staffToken, p_week: week }),
   setAvailability: (staffToken: string, week: string, days: Record<string, 'yes' | 'no'>) => rpc<void>('availability_set', { p_staff_token: staffToken, p_week: week, p_days: days }),
 }
 
-/** Upload a setup photo and record it against the shift. Returns the public URL. */
-export async function uploadSetupPhoto(token: string, eventId: string, staffId: string, file: File, slot: number): Promise<string> {
-  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace('jpeg', 'jpg')
-  const path = `${eventId}/${staffId}/${slot}-${Date.now()}.${ext}`
-  const { error } = await supabase.storage.from('setup-photos').upload(path, file, { upsert: true, contentType: file.type || 'image/jpeg' })
+/** Shrink a phone photo to ~1600 px JPEG so it uploads on a weak signal. Falls back to the original. */
+async function shrink(file: File): Promise<Blob> {
+  try {
+    const bmp = await createImageBitmap(file)
+    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bmp.width * scale)
+    canvas.height = Math.round(bmp.height * scale)
+    canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', 0.82))
+    return blob && blob.size < file.size ? blob : file
+  } catch {
+    return file
+  }
+}
+
+/** Upload a setup (1 = front, 2 = inside) or pack-up photo into its slot. Returns the public URL. */
+export async function uploadSlotPhoto(token: string, eventId: string, staffId: string, file: File, stage: 'setup' | 'packup', slot: 1 | 2): Promise<string> {
+  const body = await shrink(file)
+  const jpeg = body !== file
+  const ext = jpeg ? 'jpg' : (file.name.split('.').pop() || 'jpg').toLowerCase().replace('jpeg', 'jpg')
+  const path = `${eventId}/${staffId}/${stage}-${slot}-${Date.now()}.${ext}`
+  const { error } = await supabase.storage.from('setup-photos').upload(path, body, { upsert: true, contentType: jpeg ? 'image/jpeg' : file.type || 'image/jpeg' })
   if (error) throw new Error(error.message)
   const url = supabase.storage.from('setup-photos').getPublicUrl(path).data.publicUrl
-  await staffApi.photo(token, url)
+  await staffApi.photoSlot(token, stage, slot, url)
   return url
 }
+
+/** One location fix for clocking on/off. Rejects with a plain-English reason. */
+export function getFix(): Promise<Fix> {
+  return new Promise((resolve, reject) => {
+    if (!('geolocation' in navigator)) return reject(new Error("This phone can't share its location."))
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: Math.round(p.coords.accuracy) }),
+      (e) => reject(new Error(e.code === e.PERMISSION_DENIED ? 'Location is turned off for this site. Allow it in your browser settings, then try again.' : "Couldn't get your location. Step outside or check your signal, then try again.")),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
+    )
+  })
+}
+
+export const OFFICE_SMS = 'sms:0477304055'
 
 export const t5 = (t: string | null | undefined) => (t ? t.slice(0, 5) : null)

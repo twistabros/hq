@@ -11,7 +11,11 @@ import { FleetPage } from './pages/admin/FleetPage'
 import { AutomationsPage } from './pages/admin/AutomationsPage'
 import { AccountPage } from './pages/admin/AccountPage'
 import { ShiftPage } from './pages/staff/ShiftPage'
-import { MyShiftsPage } from './pages/staff/MyShiftsPage'
+import { StaffApp } from './pages/staff/app/StaffApp'
+import { TodayPage } from './pages/staff/app/TodayPage'
+import { ShiftsPage } from './pages/staff/app/ShiftsPage'
+import { AvailabilityPage as StaffAvailabilityPage } from './pages/staff/app/AvailabilityPage'
+import { HoursPage } from './pages/staff/app/HoursPage'
 import { AvailabilityReplyPage } from './pages/staff/AvailabilityReplyPage'
 import { ReportSubmitPage } from './pages/staff/ReportSubmitPage'
 
@@ -22,7 +26,12 @@ export default function App() {
         {/* staff-facing, phone-first, no login: the token in the link is the key */}
         <Route path="s/:token" element={<ShiftPage />} />
         <Route path="r/:token" element={<ReportSubmitPage />} />
-        <Route path="me/:staffToken" element={<MyShiftsPage />} />
+        <Route path="me/:staffToken" element={<StaffApp />}>
+          <Route index element={<TodayPage />} />
+          <Route path="shifts" element={<ShiftsPage />} />
+          <Route path="availability" element={<StaffAvailabilityPage />} />
+          <Route path="hours" element={<HoursPage />} />
+        </Route>
         <Route path="a/:weekStart/:staffToken" element={<AvailabilityReplyPage />} />
 
         {/* admin */}

@@ -125,11 +125,15 @@ function mapEvent(r: Row, crew: Row[]): Event {
   const reports: Record<string, Report | undefined> = {}
   const crewTokens: Record<string, string> = {}
   const leftAt: Record<string, string> = {}
+  const clock: NonNullable<Event['clock']> = {}
+  const packupUrls: Record<string, string[]> = {}
   for (const c of mine) {
     crewStatus[c.staff_id] = c.status
     checklist[c.staff_id] = c.checklist ?? []
-    photos[c.staff_id] = (c.photo_urls ?? []).length
-    photoUrls[c.staff_id] = c.photo_urls ?? []
+    photos[c.staff_id] = (c.photo_urls ?? []).filter(Boolean).length
+    photoUrls[c.staff_id] = (c.photo_urls ?? []).filter(Boolean)
+    packupUrls[c.staff_id] = (c.packup_urls ?? []).filter(Boolean)
+    if (c.clock_on_at) clock[c.staff_id] = { on: toLocal(c.clock_on_at), off: toLocal(c.clock_off_at), onM: c.clock_on_distance_m ?? null, offM: c.clock_off_distance_m ?? null }
     crewTokens[c.staff_id] = c.token
     if (c.left_at) leftAt[c.staff_id] = toLocal(c.left_at) as string
     reports[c.staff_id] = c.report_submitted_at
@@ -150,7 +154,7 @@ function mapEvent(r: Row, crew: Row[]): Event {
       generatorId: r.generator ?? null,
     },
     priorityNotes: r.priority_notes ?? '', managementNotes: r.management_notes ?? '', mapAttached: !!r.map_url,
-    crewStatus, rosterSentAt: toLocal(r.roster_sent_at), checklist, photos, photoUrls, reports, multiDayOf: r.multi_day_of ?? undefined, crewTokens, leftAt, source: r.source,
+    crewStatus, rosterSentAt: toLocal(r.roster_sent_at), checklist, photos, photoUrls, reports, multiDayOf: r.multi_day_of ?? undefined, crewTokens, leftAt, clock, packupUrls, source: r.source,
   }
 }
 function mapAvailability(reqs: Row[], rows: Row[]): AvailabilityWeek[] {

@@ -61,7 +61,7 @@ export function AccountPage() {
               setProfileMsg(error ? { ok: false, text: error.message } : { ok: true, text: 'Saved' })
             }}
           >
-            <Field label="Name"><input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Musti" /></Field>
+            <Field label="Name"><input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" /></Field>
             <Field label="Phone"><input className={inputCls} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="04xx xxx xxx" /></Field>
             <div className="flex items-center gap-3">
               <Button type="submit" variant="primary">Save</Button>

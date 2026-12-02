@@ -35,7 +35,7 @@ export function Login() {
         {status === 'no-access' ? (
           <div className="flex flex-col gap-3">
             <p className="text-[13.5px] leading-relaxed">
-              <b className="font-semibold">{email0}</b> is signed in but isn't on the admin list. Ask Musti to add the email in Settings → admins, then sign in again.
+              <b className="font-semibold">{email0}</b> is signed in but isn't on the admin list. Ask an admin to add the email in Settings → admins, then sign in again.
             </p>
             <Button onClick={() => void signOut()}>Sign out</Button>
           </div>
