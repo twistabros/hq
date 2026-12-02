@@ -140,6 +140,17 @@ Deno.serve(async (req) => {
     if (!calendarId) throw new Error('GOOGLE_CALENDAR_ID not set')
     const token = await googleToken('https://www.googleapis.com/auth/calendar.readonly')
 
+    // ?debug=probe → try to subscribe to the configured calendar and read it, returning Google's exact answers
+    if (new URL(req.url).searchParams.get('debug') === 'probe') {
+      const h = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+      const sub = await fetch('https://www.googleapis.com/calendar/v3/users/me/calendarList', { method: 'POST', headers: h, body: JSON.stringify({ id: calendarId }) })
+      const subJ = await sub.json().catch(() => null)
+      const get = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}`, { headers: h })
+      const getJ = await get.json().catch(() => null)
+      const ev = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?maxResults=3&singleEvents=true&timeMin=${new Date().toISOString()}`, { headers: h })
+      const evJ = await ev.json().catch(() => null)
+      return new Response(JSON.stringify({ calendar_id: calendarId, subscribe: { status: sub.status, body: subJ }, get: { status: get.status, body: getJ }, events: { status: ev.status, count: evJ?.items?.length, error: evJ?.error?.message } }, null, 1), { headers: { 'Content-Type': 'application/json' } })
+    }
     // ?debug=calendars → which calendars the service account can see (sharing check)
     if (new URL(req.url).searchParams.get('debug') === 'calendars') {
       const r = await fetch('https://www.googleapis.com/calendar/v3/users/me/calendarList', { headers: { Authorization: `Bearer ${token}` } })
