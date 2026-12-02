@@ -75,6 +75,37 @@ function splitLocation(loc: string): { venue: string; address: string; suburb: s
   return { venue: venue || suburb, address, suburb }
 }
 
+/** Twista's calendar conventions: ❌ = cancelled/postponed, brand emoji and "(Crown 4)" style trailer hints. */
+function parseHints(title: string, trailers: { id: string; name: string }[]): { cancelled: boolean; trailerIds: string[]; vans: number } {
+  const t = title.toLowerCase()
+  const cancelled = title.includes('❌') || /\b(postponed|cancelled|canceled)\b/i.test(title)
+  const found: string[] = []
+  // short names people use in titles → fleet name
+  const aliases: Record<string, string[]> = { 'Small Trailer': ['small trailer', 'small'], '2 Fryer': ['2 fryer', '2fryer', 'two fryer'], 'Werribee Big': ['werribee big', 'wbig'], 'Werribee Small': ['werribee small', 'wsmall'] }
+  let rest = ' ' + t + ' '
+  const candidates = trailers.flatMap((tr) => [tr.name.toLowerCase(), ...(aliases[tr.name] ?? [])].map((n) => ({ id: tr.id, n }))).sort((x, y) => y.n.length - x.n.length)
+  for (const c of candidates) {
+    const re = new RegExp(`(^|[^a-z0-9])(${c.n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})(?![a-z0-9])`, 'i')
+    const m = re.exec(rest)
+    if (m) {
+      if (!found.includes(c.id)) found.push(c.id)
+      rest = rest.slice(0, m.index + m[1].length) + ' '.repeat(m[2].length) + rest.slice(m.index + m[0].length)
+    }
+  }
+  const brand = (emoji: string, name: string) => {
+    if (title.includes(emoji) || t.includes(name.toLowerCase().split(' ')[0])) {
+      const tr = trailers.find((x) => x.name.toLowerCase() === name.toLowerCase())
+      if (tr && !found.includes(tr.id)) found.push(tr.id)
+    }
+  }
+  brand('💕', 'Chubby Spuds')
+  brand('👽', 'Alien Fries')
+  brand('🥤', 'Juice Box')
+  brand('🧃', 'Juice Box')
+  const vans = Math.max(1, (title.match(/🥔/g) ?? []).length, found.length)
+  return { cancelled, trailerIds: found, vans }
+}
+
 function stripHtml(s: string): string {
   return s.replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim()
 }
@@ -140,6 +171,17 @@ Deno.serve(async (req) => {
     if (!calendarId) throw new Error('GOOGLE_CALENDAR_ID not set')
     const token = await googleToken('https://www.googleapis.com/auth/calendar.readonly')
 
+    // ?debug=probe → try to subscribe to the configured calendar and read it, returning Google's exact answers
+    if (new URL(req.url).searchParams.get('debug') === 'probe') {
+      const h = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+      const sub = await fetch('https://www.googleapis.com/calendar/v3/users/me/calendarList', { method: 'POST', headers: h, body: JSON.stringify({ id: calendarId }) })
+      const subJ = await sub.json().catch(() => null)
+      const get = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}`, { headers: h })
+      const getJ = await get.json().catch(() => null)
+      const ev = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?maxResults=3&singleEvents=true&timeMin=${new Date().toISOString()}`, { headers: h })
+      const evJ = await ev.json().catch(() => null)
+      return new Response(JSON.stringify({ calendar_id: calendarId, subscribe: { status: sub.status, body: subJ }, get: { status: get.status, body: getJ }, events: { status: ev.status, count: evJ?.items?.length, error: evJ?.error?.message } }, null, 1), { headers: { 'Content-Type': 'application/json' } })
+    }
     // ?debug=calendars → which calendars the service account can see (sharing check)
     if (new URL(req.url).searchParams.get('debug') === 'calendars') {
       const r = await fetch('https://www.googleapis.com/calendar/v3/users/me/calendarList', { headers: { Authorization: `Bearer ${token}` } })
@@ -167,7 +209,9 @@ Deno.serve(async (req) => {
       pageToken = j.nextPageToken ?? ''
     } while (pageToken)
 
-    const { data: existing } = await db.from('events').select('id, gcal_id, title, date, start_time, end_time, venue, address, km, cancelled').not('gcal_id', 'is', null)
+    const { data: trailerRows } = await db.from('trailers').select('id, name')
+    const trailers = (trailerRows ?? []) as { id: string; name: string }[]
+    const { data: existing } = await db.from('events').select('id, gcal_id, title, date, start_time, end_time, venue, address, km, cancelled, trailer_id, trailer_custom, priority_notes, needed_crew').not('gcal_id', 'is', null)
     const byG = new Map((existing ?? []).map((e: any) => [e.gcal_id, e]))
 
     for (const it of items) {
@@ -184,6 +228,7 @@ Deno.serve(async (req) => {
       const s = allDay ? { date: it.start.date, time: '09:00' } : localParts(it.start.dateTime)
       const e = allDay ? { date: it.end.date, time: '17:00' } : localParts(it.end.dateTime)
       const loc = splitLocation(it.location ?? '')
+      const hints = parseHints(it.summary ?? '', trailers)
       const row: Record<string, unknown> = {
         gcal_id: gid,
         source: 'gcal',
@@ -196,7 +241,13 @@ Deno.serve(async (req) => {
         suburb: loc.suburb,
         type: guessType(it.summary ?? ''),
         management_notes: stripHtml(it.description ?? ''),
-        cancelled: false,
+        cancelled: hints.cancelled,
+      }
+      if (hints.trailerIds.length) row.trailer_id = hints.trailerIds[0]
+      if (hints.trailerIds.length > 1 || hints.vans > 1) {
+        const names = hints.trailerIds.map((id) => trailers.find((x) => x.id === id)?.name).filter(Boolean).join(' + ')
+        row.priority_notes = `Calendar says ${hints.vans} van${hints.vans > 1 ? 's' : ''}${names ? ': ' + names : ''}. Only the first trailer is on this run sheet; add a second event for the other van.`
+        row.needed_crew = Math.max(3, hints.vans * 2)
       }
       if (!prev) {
         if (warehouseAddr && loc.address) {
@@ -207,10 +258,13 @@ Deno.serve(async (req) => {
         if (error) throw new Error(`insert ${row.title}: ${error.message}`)
         state.added++
       } else {
-        const changed = prev.title !== row.title || prev.date !== row.date || String(prev.start_time).slice(0, 5) !== row.start_time || String(prev.end_time).slice(0, 5) !== row.end_time || prev.address !== row.address || prev.cancelled
+        const changed = prev.title !== row.title || prev.date !== row.date || String(prev.start_time).slice(0, 5) !== row.start_time || String(prev.end_time).slice(0, 5) !== row.end_time || prev.address !== row.address || prev.cancelled !== hints.cancelled || (!prev.trailer_id && !prev.trailer_custom && hints.trailerIds.length > 0) || (hints.vans > 1 && (prev.needed_crew ?? 3) === 3)
         if (changed) {
           // never touch the run sheet; refresh what the calendar owns
-          const patch: Record<string, unknown> = { title: row.title, date: row.date, start_time: row.start_time, end_time: row.end_time, venue: row.venue, address: row.address, suburb: row.suburb, cancelled: false }
+          const patch: Record<string, unknown> = { title: row.title, date: row.date, start_time: row.start_time, end_time: row.end_time, venue: row.venue, address: row.address, suburb: row.suburb, cancelled: hints.cancelled }
+          if (!prev.trailer_id && !prev.trailer_custom && hints.trailerIds.length) patch.trailer_id = hints.trailerIds[0]
+          if (!prev.priority_notes && row.priority_notes) patch.priority_notes = row.priority_notes
+          if (row.needed_crew && (prev.needed_crew ?? 3) === 3) patch.needed_crew = row.needed_crew
           if (prev.address !== row.address && warehouseAddr && loc.address) {
             const d = await driveFromWarehouse(warehouseAddr, loc.address)
             if (d) Object.assign(patch, d)

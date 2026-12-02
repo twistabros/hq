@@ -4,6 +4,11 @@ import { findGenerator, trailerLabel, useStore } from '../../store/useStore'
 import { TODAY, addDays, dayMonth, dayShort, weekDays, weekStart } from '../../lib/date'
 import { Button, Card, CardHeader, Chip, Field, Kpi, SectionLabel, Tag, cx, inputCls } from '../../components/ui'
 import { CarIcon, GeneratorIcon, LightIcon, TrailerIcon } from '../../components/icons'
+import { FleetItemForm, type FleetTarget } from '../../components/FleetItemForm'
+import { create } from 'zustand'
+
+const useEditTarget = create<{ target: FleetTarget | null; open: (t: FleetTarget) => void; close: () => void }>()((set) => ({ target: null, open: (target) => set({ target }), close: () => set({ target: null }) }))
+const nameBtn = 'truncate text-left text-[13.5px] font-medium hover:text-brand hover:underline'
 
 const tabs = [
   { id: 'week', label: 'This week' },
@@ -13,8 +18,11 @@ const tabs = [
 
 export function FleetPage() {
   const { tab = 'week' } = useParams()
+  const target = useEditTarget((s) => s.target)
+  const close = useEditTarget((s) => s.close)
   return (
     <div className="flex min-h-screen flex-col">
+      {target && <FleetItemForm key={target.item.id} target={target} onClose={close} />}
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 md:px-6">
         <div className="flex flex-wrap items-center gap-4">
           <h1 className="text-[16px] font-semibold tracking-tight">Trailers &amp; cars</h1>
@@ -145,7 +153,7 @@ function WeekTab() {
                   <div key={t.id} className={cx(rowCls, 'h-[50px]', clash && 'bg-brand-tint')}>
                     <span className="flex min-w-0 items-center gap-2.5">
                       <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-3"><TrailerIcon width={18} height={18} /></span>
-                      <span className="truncate text-[13.5px] font-medium">{t.name}</span>
+                      <button type="button" className={nameBtn} onClick={() => useEditTarget.getState().open({ kind: 'trailer', item: t })}>{t.name}</button>
                       {t.otherBrand && <Tag>Other brand</Tag>}
                     </span>
                     <Strip xs={xs} />
@@ -187,7 +195,7 @@ function WeekTab() {
                   <div key={c.id} className={cx(rowCls, 'h-[50px]')}>
                     <span className="flex min-w-0 items-center gap-2.5">
                       <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-3"><CarIcon width={18} height={18} /></span>
-                      <span className="truncate text-[13.5px] font-medium">{c.name}</span>
+                      <button type="button" className={nameBtn} onClick={() => useEditTarget.getState().open({ kind: 'car', item: c })}>{c.name}</button>
                       <Tag tone={c.tows === 'large' ? 'ok' : c.tows === 'small' ? 'warn' : undefined}>{c.tows === 'large' ? 'Tows large' : c.tows === 'small' ? 'Small only' : 'No tow'}</Tag>
                     </span>
                     <Strip xs={xs} />
@@ -269,7 +277,7 @@ function MaintenanceTab() {
                   const tone = t.status === 'service' ? 'warn' : gasBad || oilBad ? 'bad' : next === 'Nothing' ? 'ok' : 'warn'
                   return (
                     <div key={t.id} className={cx('grid h-[50px] items-center gap-3 border-t border-line-2 px-4', cols, tone === 'bad' && 'bg-brand-tint')}>
-                      <span className="truncate text-[13.5px] font-medium">{t.name}</span>
+                      <button type="button" className={nameBtn} onClick={() => useEditTarget.getState().open({ kind: 'trailer', item: t })}>{t.name}</button>
                       <C ok bad={gasBad} due={g > 10} small={`last ${dayMonth(t.gasChecked)}`}>{gasBad ? `Overdue ${g - 14} d` : g > 10 ? `Due ${14 - g} d` : 'OK'}</C>
                       <C ok bad={oilBad} due={t.oilEventsSince >= 5} small={`${t.oilEventsSince} events ago`}>{oilBad ? 'Due' : 'OK'}</C>
                       <C ok bad={t.status === 'service'} small={t.status === 'service' ? 'Werribee Tyres' : dayMonth(t.tyresChecked)}>{t.status === 'service' ? 'In service' : 'OK'}</C>
@@ -295,7 +303,7 @@ function MaintenanceTab() {
                   const next = regoDays <= 14 ? 'Pay rego' : serviceIn <= 1000 ? 'Book service' : c.tyres === 'worn' ? 'Tyres this month' : 'Nothing'
                   return (
                     <div key={c.id} className={cx('grid h-[50px] items-center gap-3 border-t border-line-2 px-4', cols, regoDays <= 14 && 'bg-brand-tint')}>
-                      <span className="truncate text-[13.5px] font-medium">{c.name}</span>
+                      <button type="button" className={nameBtn} onClick={() => useEditTarget.getState().open({ kind: 'car', item: c })}>{c.name}</button>
                       <C ok bad={regoDays <= 14} small={dayMonth(c.regoDue)}>{regoDays <= 14 ? `${regoDays} days` : c.regoDue.slice(0, 7)}</C>
                       <C ok due={serviceIn <= 1000} small={`every 10,000`}>{serviceIn <= 1000 ? `Due ${serviceIn.toLocaleString()} km` : 'OK'}</C>
                       <span className="text-[12.5px] tabular-nums">{c.odometer.toLocaleString()} km</span>
@@ -420,7 +428,7 @@ function EquipmentTab() {
                       <span className="flex min-w-0 items-center gap-2.5">
                         <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-3">{e.kind === 'generator' ? <GeneratorIcon width={18} height={18} /> : <LightIcon width={18} height={18} />}</span>
                         <span className="min-w-0">
-                          <span className="block truncate text-[13.5px] font-medium">{e.name}</span>
+                          <button type="button" className={nameBtn + ' block'} onClick={() => useEditTarget.getState().open({ kind: 'equipment', item: e })}>{e.name}</button>
                           <span className="block truncate text-[11px] text-muted">{e.detail}</span>
                         </span>
                       </span>

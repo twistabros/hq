@@ -9,6 +9,7 @@ import { ReportsPage } from './pages/admin/ReportsPage'
 import { StaffPage } from './pages/admin/StaffPage'
 import { FleetPage } from './pages/admin/FleetPage'
 import { AutomationsPage } from './pages/admin/AutomationsPage'
+import { AccountPage } from './pages/admin/AccountPage'
 import { ShiftPage } from './pages/staff/ShiftPage'
 import { StaffApp } from './pages/staff/app/StaffApp'
 import { TodayPage } from './pages/staff/app/TodayPage'
@@ -50,6 +51,7 @@ export default function App() {
           <Route path="fleet" element={<FleetPage />} />
           <Route path="fleet/:tab" element={<FleetPage />} />
           <Route path="automations" element={<AutomationsPage />} />
+          <Route path="account" element={<AccountPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
