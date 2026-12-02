@@ -57,7 +57,9 @@ export function AutomationsPage() {
   const syncing = useStore((s) => s.syncing)
   const recalc = useStore((s) => s.recalcDriveTimes)
   const [recalcMsg, setRecalcMsg] = useState<string | null>(null)
-  const sync = settings.gcal_sync as { status?: string; last_at?: string; error?: string; added?: number; updated?: number; cancelled?: number } | undefined
+  const sync = settings.gcal_sync as { status?: string; last_at?: string; error?: string; added?: number; updated?: number; cancelled?: number; planned?: number; trigger?: string } | undefined
+  const watch = settings.gcal_watch as { id?: string; expiration?: number; error?: string } | undefined
+  const plan = (settings.calendar_auto_plan ?? {}) as { on?: boolean; assign?: 'off' | 'booked' | 'all' }
   const warehouse = (settings.warehouse ?? {}) as { name?: string; suburb?: string; address?: string; lat?: number; lng?: number }
   const [pinMsg, setPinMsg] = useState<string | null>(null)
   const staff = useStore((s) => s.staff)
@@ -80,9 +82,19 @@ export function AutomationsPage() {
             <CardHeader right={<Button size="sm" disabled={syncing} onClick={() => void syncNow()}>{syncing ? 'Syncing…' : 'Sync now'}</Button>}>Google Calendar</CardHeader>
             <div className="flex flex-col gap-2 px-4 py-3 text-[13px]">
               {sync?.status === 'ok' ? (
+                <>
                 <p>
-                  Last sync {stamp(toLocal(sync.last_at) ?? '')} · {sync.added ?? 0} added, {sync.updated ?? 0} updated, {sync.cancelled ?? 0} cancelled. Runs every 5 minutes.
+                  Last sync {stamp(toLocal(sync.last_at) ?? '')}{sync.trigger === 'push' ? ' (calendar change)' : ''} · {sync.added ?? 0} added, {sync.updated ?? 0} updated, {sync.cancelled ?? 0} cancelled
+                  {sync.planned ? `, ${sync.planned} run sheets filled in` : ''}.
                 </p>
+                <p className="text-[12.5px] text-ink-2">
+                  {watch?.id && watch.expiration && watch.expiration > Date.now() ? (
+                    <><b className="font-semibold text-ok-ink">Instant:</b> calendar changes arrive within seconds. Every 5 minutes as a backup.</>
+                  ) : (
+                    <>Every 5 minutes.{watch?.error ? <span className="text-bad-ink"> Instant updates aren't on: {watch.error}</span> : ' Instant updates switch on at the next sync.'}</>
+                  )}
+                </p>
+                </>
               ) : (
                 <>
                   <p className="text-bad-ink">{sync?.error ?? 'Not set up yet.'}</p>
@@ -92,6 +104,26 @@ export function AutomationsPage() {
                   </p>
                 </>
               )}
+              <div className="mt-1 flex flex-col gap-2 border-t border-line-2 pt-3">
+                <label className="flex items-start gap-2.5">
+                  <input type="checkbox" className="mt-0.5 size-4 accent-brand" checked={!!plan.on} onChange={(e) => setSetting('calendar_auto_plan', { ...plan, on: e.target.checked })} />
+                  <span>
+                    <b className="font-semibold">Fill in run sheets from the calendar</b>
+                    <span className="block text-[12px] text-muted">
+                      For upcoming events: crowd and arrival time from the description, a trailer named in the title or on an "SOT:" line, crew 4 for 5,000+ people, lights "No" when it finishes before dark, and leave time from drive time. Only empty fields, once each, so your changes stick.
+                    </span>
+                  </span>
+                </label>
+                <label className={cx('flex flex-col gap-1 pl-[26px] text-[12px] text-muted', !plan.on && 'opacity-50')}>
+                  Also hand out free trailers, cars and lights
+                  <select className={cx(inputCls, 'w-auto')} disabled={!plan.on} value={plan.assign ?? 'off'} onChange={(e) => setSetting('calendar_auto_plan', { ...plan, assign: e.target.value })}>
+                    <option value="off">No, I'll pick them</option>
+                    <option value="booked">For booked events ("We are booked in", paid, 🥔 or ✅ in the title)</option>
+                    <option value="all">For every calendar event</option>
+                  </select>
+                  <span>Picks the first ready Twista trailer not already out that day (2 Fryer first for 3,000+ people), a car that can tow it, and a lights kit if it runs past sunset.</span>
+                </label>
+              </div>
             </div>
           </Card>
           <Card>

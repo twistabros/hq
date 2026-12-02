@@ -1,5 +1,7 @@
 // Google Calendar → events table. Read-only on the calendar side.
-// Runs every 5 minutes from pg_cron, and on demand from the "Sync now" button.
+// Runs the moment the calendar changes (Google push channel, renewed automatically), every 5 minutes from
+// pg_cron as a backup, and on demand from the "Sync now" button. New and existing upcoming events get their
+// run sheet filled in where empty: crowd, arrival, trailer, car, lights, leave time (see plan()).
 //
 // Secrets (Supabase → Edge Functions → Secrets):
 //   GOOGLE_SA_EMAIL        service account email
@@ -40,6 +42,25 @@ async function googleToken(scope: string): Promise<string> {
   const j = await r.json()
   if (!r.ok) throw new Error(`Google token: ${j.error_description ?? j.error ?? r.status}`)
   return j.access_token
+}
+
+/* ---------- caller checks ---------- */
+
+/** True when the request carries a signed-in admin's session (the app's "Sync now" / "Recalculate" buttons).
+ *  The public anon key alone is not enough: it ships in the web app, so anyone has it. */
+async function isAdminCaller(req: Request): Promise<boolean> {
+  const auth = req.headers.get('authorization') ?? ''
+  if (!/^Bearer\s+\S+$/i.test(auth)) return false
+  const asCaller = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), { global: { headers: { Authorization: auth } }, auth: { persistSession: false } })
+  const { data, error } = await asCaller.rpc('is_admin')
+  return !error && data === true
+}
+
+function safeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false
+  let d = 0
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return d === 0
 }
 
 /* ---------- helpers ---------- */
@@ -141,25 +162,112 @@ async function routeMatrix(key: string, origin: string, dest: string): Promise<{
   return { km: Math.round(el.distanceMeters / 1000), mins: Math.round(parseFloat(String(el.duration).replace('s', '')) / 60) }
 }
 
+/* ---------- auto-plan: fill the run sheet from the calendar text, then from free fleet ---------- */
+
+const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + (m || 0) }
+const fromMin = (n: number) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`
+
+/** A field line from the description, e.g. "Expected Attendees: 2,000". */
+function field(desc: string, re: RegExp): string | null {
+  for (const line of desc.split('\n')) {
+    const m = /^\s*([^:]{2,40}):\s*(.+)$/.exec(line)
+    if (m && re.test(m[1])) return m[2].trim()
+  }
+  return null
+}
+
+/** "3,500 - 5,000" → 5000; "380 students plus" → 380; "to be confirmed" → null. */
+function parseCrowd(desc: string): number | null {
+  const v = field(desc, /expected attendees|attendance|crowd/i)
+  const nums = (v ?? '').replace(/(\d),(\d{3})/g, '$1$2').match(/\d+(?:\.\d+)?\s*k?/gi) ?? []
+  const n = nums.map((x) => (/k/i.test(x) ? parseFloat(x) * 1000 : parseFloat(x))).filter((x) => x >= 20 && x <= 500000)
+  return n.length ? Math.round(Math.max(...n)) : null
+}
+
+/** First clock time in a string: "4.30pm", "5:00 PM", "16:30". */
+function parseTime(v: string): string | null {
+  const m = /(\d{1,2})(?:[.:](\d{2}))?\s*(am|pm)\b/i.exec(v) ?? /\b(\d{1,2})[:.](\d{2})\b/.exec(v)
+  if (!m) return null
+  let h = Number(m[1]) % 12
+  if (!m[3]) h = Number(m[1])
+  else if (m[3].toLowerCase() === 'pm') h += 12
+  if (h > 23) return null
+  return fromMin(h * 60 + Number(m[2] ?? 0))
+}
+
+/** Vendor arrival from lines like "Arrive and Sign In: 4.30pm" or "Vendor arrival / gate opens: 3pm". */
+function parseArrival(desc: string, start: string): string | null {
+  const v = field(desc, /arriv|sign in|bump.?in|set.?up|vendor/i)
+  const t = v ? parseTime(v) : null
+  if (!t) return null
+  const gap = toMin(start) - toMin(t)
+  return gap > 0 && gap <= 240 ? t : null
+}
+
+/** Trailer named in the description: only "SOT:", "Trailer:" or "Van:" lines, so ordinary words don't match. */
+function descTrailer(desc: string, trailers: { id: string; name: string }[]): string | null {
+  const v = field(desc, /^(sot|trailer|van|truck)$/i)
+  if (!v) return null
+  return parseHints(v, trailers).trailerIds[0] ?? null
+}
+
+/** Rough Melbourne sunset (minutes after midnight, local clock) by month. */
+const SUNSET = [20 * 60 + 45, 20 * 60 + 20, 19 * 60 + 45, 17 * 60 + 55, 17 * 60 + 20, 17 * 60 + 8, 17 * 60 + 18, 17 * 60 + 45, 18 * 60 + 10, 19 * 60 + 40, 20 * 60 + 10, 20 * 60 + 38]
+const needsLights = (date: string, end: string) => toMin(end) >= SUNSET[Number(date.slice(5, 7)) - 1] - 30
+
+/** Small trailers can go behind any towing car; the rest need a large tow. */
+const towNeed = (name: string): 'small' | 'large' => (/small/i.test(name) ? 'small' : 'large')
+
+/* ---------- push channel ---------- */
+
+/** Make sure a Google push channel points at this function. Returns a short status for the sync log. */
+async function ensureWatch(db: any, token: string, calendarId: string, secret: string, force: boolean): Promise<string> {
+  if (!secret) return 'off: SYNC_SECRET not set'
+  const { data } = await db.from('settings').select('value').eq('key', 'gcal_watch').maybeSingle()
+  const cur = data?.value as { id?: string; resourceId?: string; expiration?: number } | undefined
+  const left = cur?.expiration ? cur.expiration - Date.now() : 0
+  if (!force && cur?.id && left > 86400e3) return `on until ${new Date(cur.expiration!).toISOString()}`
+  const h = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+  const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/watch`, {
+    method: 'POST', headers: h,
+    body: JSON.stringify({ id: crypto.randomUUID(), type: 'web_hook', address: `${env('SUPABASE_URL')}/functions/v1/sync-calendar`, token: secret, params: { ttl: String(7 * 86400) } }),
+  })
+  const j = await r.json().catch(() => null)
+  if (!r.ok) {
+    await db.from('settings').upsert({ key: 'gcal_watch', value: { ...(cur ?? {}), error: j?.error?.message ?? `HTTP ${r.status}`, tried_at: new Date().toISOString() } })
+    return `error: ${j?.error?.message ?? r.status}`
+  }
+  // close the old channel so Google doesn't send everything twice
+  if (cur?.id && cur.resourceId) await fetch('https://www.googleapis.com/calendar/v3/channels/stop', { method: 'POST', headers: h, body: JSON.stringify({ id: cur.id, resourceId: cur.resourceId }) }).catch(() => null)
+  const value = { id: j.id, resourceId: j.resourceId, expiration: Number(j.expiration), created_at: new Date().toISOString() }
+  await db.from('settings').upsert({ key: 'gcal_watch', value })
+  return `on until ${new Date(value.expiration).toISOString()}`
+}
+
 /* ---------- main ---------- */
 
 Deno.serve(async (req) => {
+  // The scheduler sends the shared secret; people need an admin session (the public anon key alone is not enough).
   const secret = env('SYNC_SECRET')
-  const auth = req.headers.get('authorization') ?? ''
-  const apikey = req.headers.get('apikey') ?? ''
-  const publicKeys = [env('SUPABASE_ANON_KEY'), env('PUBLISHABLE_KEY')].filter(Boolean)
-  const ok = (secret && req.headers.get('x-sync-secret') === secret) || publicKeys.includes(apikey) || publicKeys.some((k) => auth === `Bearer ${k}`)
+  const sent = (h: string) => secret.length >= 16 && safeEqual(req.headers.get(h) ?? '', secret)
+  // Google Calendar push: every change to the calendar POSTs here with the token we set on the channel
+  const push = !!req.headers.get('x-goog-channel-id')
+  if (push && req.headers.get('x-goog-resource-state') === 'sync') return new Response('ok') // channel created, nothing changed
+  const ok = sent('x-sync-secret') || (push && sent('x-goog-channel-token')) || (await isAdminCaller(req))
   if (!ok) return new Response('unauthorized', { status: 401 })
+  // ?dry=1 → work out the auto-plan and report it, writing nothing
+  const dry = new URL(req.url).searchParams.get('dry') === '1'
+  const trigger = push ? 'push' : req.headers.get('x-sync-secret') ? 'schedule' : 'manual'
 
   const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'))
   const started = new Date().toISOString()
-  const state = { last_at: started, status: 'running', added: 0, updated: 0, cancelled: 0, error: null as string | null }
+  const state = { last_at: started, status: 'running', trigger, added: 0, updated: 0, cancelled: 0, planned: 0, error: null as string | null, watch: null as string | null, preview: [] as unknown[] }
 
   try {
     const { data: wh0 } = await db.from('settings').select('value').eq('key', 'warehouse').maybeSingle()
     const warehouseAddr: string = wh0?.value?.address || ''
     // drive times for events missing them (manual ones too); independent of the calendar
-    if (warehouseAddr && env('GOOGLE_MAPS_KEY')) {
+    if (warehouseAddr && env('GOOGLE_MAPS_KEY') && !dry) {
       const { data: missing } = await db.from('events').select('id, address').eq('km', 0).neq('address', '').eq('cancelled', false).limit(20)
       for (const m of missing ?? []) {
         const d = await driveFromWarehouse(warehouseAddr, m.address)
@@ -170,6 +278,10 @@ Deno.serve(async (req) => {
     const calendarId = env('GOOGLE_CALENDAR_ID')
     if (!calendarId) throw new Error('GOOGLE_CALENDAR_ID not set')
     const token = await googleToken('https://www.googleapis.com/auth/calendar.readonly')
+
+    // Keep a push channel open so calendar changes arrive in seconds. Google channels expire (we ask for 7 days),
+    // so any scheduled run renews it when it has under a day left. The 5-minute schedule stays as the backup.
+    if (trigger !== 'push' && !dry) state.watch = await ensureWatch(db, token, calendarId, secret, new URL(req.url).searchParams.get('rewatch') === '1')
 
     // ?debug=probe → try to subscribe to the configured calendar and read it, returning Google's exact answers
     if (new URL(req.url).searchParams.get('debug') === 'probe') {
@@ -209,17 +321,92 @@ Deno.serve(async (req) => {
       pageToken = j.nextPageToken ?? ''
     } while (pageToken)
 
-    const { data: trailerRows } = await db.from('trailers').select('id, name')
-    const trailers = (trailerRows ?? []) as { id: string; name: string }[]
-    const { data: existing } = await db.from('events').select('id, gcal_id, title, date, start_time, end_time, venue, address, km, cancelled, trailer_id, trailer_custom, priority_notes, needed_crew').not('gcal_id', 'is', null)
+    const { data: trailerRows } = await db.from('trailers').select('id, name, other_brand, status, sort').order('sort')
+    const trailers = (trailerRows ?? []) as { id: string; name: string; other_brand: boolean; status: string }[]
+    const { data: carRows } = await db.from('cars').select('id, name, tows').order('sort')
+    const cars = (carRows ?? []) as { id: string; name: string; tows: 'large' | 'small' | 'none' }[]
+    const { data: lightRows } = await db.from('equipment').select('id, name').eq('kind', 'lights').order('name')
+    const lightsKit = (lightRows ?? []) as { id: string; name: string }[]
+    const { data: existing } = await db.from('events').select('id, gcal_id, title, date, start_time, end_time, venue, address, km, mins, cancelled, removed_at, trailer_id, trailer_custom, car_id, car_custom, crowd, arrival, leave_time, lights, priority_notes, needed_crew, auto_plan').not('gcal_id', 'is', null)
     const byG = new Map((existing ?? []).map((e: any) => [e.gcal_id, e]))
+
+    // what each day already has booked, so auto-picks never double up (manual events count too)
+    const today = localParts(new Date().toISOString()).date
+    const { data: booked } = await db.from('events').select('id, date, trailer_id, car_id, lights').eq('cancelled', false).gte('date', today)
+    const used = new Map<string, { trailers: Set<string>; cars: Set<string>; lights: Set<string> }>()
+    const day = (d: string) => used.get(d) ?? (used.set(d, { trailers: new Set(), cars: new Set(), lights: new Set() }), used.get(d)!)
+    for (const b of booked ?? []) {
+      if (b.trailer_id) day(b.date).trailers.add(b.trailer_id)
+      if (b.car_id) day(b.date).cars.add(b.car_id)
+      if (b.lights) day(b.date).lights.add(String(b.lights).toLowerCase())
+    }
+
+    // Automations → Google Calendar → "Fill in run sheets automatically" (a dry run always plans, to preview)
+    const { data: apSetting } = await db.from('settings').select('value').eq('key', 'calendar_auto_plan').maybeSingle()
+    const autoPlanOn = dry || apSetting?.value?.on === true
+    // second level: also hand out free trailers, cars and lights. Off unless turned on, because the calendar holds
+    // more than the jobs Twista runs (enquiries, other brands), so it needs a rule for which events get fleet.
+    const assignMode: 'off' | 'booked' | 'all' = dry ? ((new URL(req.url).searchParams.get('assign') as any) ?? 'off') : (apSetting?.value?.assign ?? 'off')
+    const isBooked = (desc: string, title: string) => /we are booked in|booked in|confirmed|paid/i.test(desc) || /🥔|✅/.test(title)
+
+    /** Fill what's still empty, once per field (auto_plan remembers), so admin edits are never overwritten. */
+    const plan = (cur: any, row: Record<string, unknown>, desc: string): Record<string, unknown> => {
+      const date = String(row.date)
+      if (!autoPlanOn || date < today) return {}
+      const allDay = String(row.end_time ?? '').startsWith('23:59') // calendar placeholder times, not real ones
+      const mayAssign = assignMode === 'all' || (assignMode === 'booked' && isBooked(desc, String(row.title ?? '')))
+      const done: Record<string, string> = { ...(cur?.auto_plan ?? {}) }
+      const out: Record<string, unknown> = {}
+      const d = day(date)
+      const has = (k: string) => (cur ? cur[k] != null && cur[k] !== '' : row[k] != null && row[k] !== '')
+      // from the calendar text
+      if (!done.crowd && !has('crowd')) { const n = parseCrowd(desc); if (n) { out.crowd = n; done.crowd = 'calendar' } }
+      if (!done.arrival && !has('arrival')) { const a = parseArrival(desc, String(row.start_time)); if (a) { out.arrival = a; done.arrival = 'calendar' } }
+      const crowd = (out.crowd ?? cur?.crowd ?? null) as number | null
+      if (!done.crew && crowd && crowd >= 5000 && ((cur?.needed_crew ?? row.needed_crew ?? 3) === 3)) { out.needed_crew = 4; done.crew = 'big crowd' }
+      // trailer: calendar first, then the first ready Twista trailer free that day (big crowds get the 2 Fryer first)
+      let trailerId = (cur?.trailer_id ?? row.trailer_id ?? null) as string | null
+      if (!trailerId && !cur?.trailer_custom && !done.trailer) {
+        const named = descTrailer(desc, trailers)
+        const pool = trailers.filter((t) => !t.other_brand && t.status === 'ready' && !d.trailers.has(t.id))
+        if (crowd && crowd >= 3000) pool.sort((a, b) => Number(b.id === '2fryer') - Number(a.id === '2fryer'))
+        trailerId = named ?? (mayAssign ? pool[0]?.id : null) ?? null
+        if (trailerId) { out.trailer_id = trailerId; done.trailer = named ? 'calendar' : 'free that day' }
+      }
+      if (trailerId) d.trailers.add(trailerId)
+      const tr = trailers.find((t) => t.id === trailerId)
+      // car: a free car that can tow it (other brands bring their own)
+      if (tr && !tr.other_brand && mayAssign && !cur?.car_id && !cur?.car_custom && !done.car) {
+        const need = towNeed(tr.name)
+        const car = cars.find((c) => !d.cars.has(c.id) && (c.tows === 'large' || (need === 'small' && c.tows === 'small')))
+        if (car) { out.car_id = car.id; done.car = `tows ${need}, free that day`; d.cars.add(car.id) }
+      } else if (cur?.car_id) d.cars.add(cur.car_id)
+      // lights: needed if it runs past about sunset
+      const end = String(row.end_time ?? cur?.end_time ?? '').slice(0, 5)
+      if (!done.lights && !has('lights') && end && !allDay) {
+        if (needsLights(date, end)) {
+          if (!mayAssign) { /* leave it for the admin: it needs a kit */ } else {
+          const kit = lightsKit.find((l) => !d.lights.has(l.name.toLowerCase()))
+          if (kit) { out.lights = kit.name; d.lights.add(kit.name.toLowerCase()); done.lights = 'runs after sunset' }
+          }
+        } else { out.lights = 'No'; done.lights = 'finishes before dark' }
+      }
+      // leave time from arrival and drive time
+      const mins = Number(row.mins ?? cur?.mins ?? 0)
+      const arrival = String(out.arrival ?? cur?.arrival ?? row.start_time ?? '').slice(0, 5)
+      if (!done.leave && !allDay && !cur?.leave_time && mins > 0 && arrival) { out.leave_time = fromMin(Math.max(0, Math.floor((toMin(arrival) - mins - 15) / 5) * 5)); done.leave = 'arrival − drive − 15 min' }
+      if (Object.keys(out).length) out.auto_plan = { ...done, at: new Date().toISOString() }
+      return out
+    }
 
     for (const it of items) {
       const gid = it.id as string
       const prev = byG.get(gid)
+      // deleted in HQ: leave it hidden whatever the calendar says
+      if (prev?.removed_at) continue
       if (it.status === 'cancelled') {
         if (prev && !prev.cancelled) {
-          await db.from('events').update({ cancelled: true }).eq('id', prev.id)
+          if (!dry) await db.from('events').update({ cancelled: true }).eq('id', prev.id)
           state.cancelled++
         }
         continue
@@ -254,13 +441,23 @@ Deno.serve(async (req) => {
           const d = await driveFromWarehouse(warehouseAddr, loc.address)
           if (d) Object.assign(row, d)
         }
+        const p = plan(null, row, String(row.management_notes ?? ''))
+        if (Object.keys(p).length) { Object.assign(row, p); state.planned++ }
+        if (dry) { state.preview.push({ new: true, title: row.title, date: row.date, ...p }); continue }
         const { error } = await db.from('events').insert(row)
         if (error) throw new Error(`insert ${row.title}: ${error.message}`)
         state.added++
       } else {
         const changed = prev.title !== row.title || prev.date !== row.date || String(prev.start_time).slice(0, 5) !== row.start_time || String(prev.end_time).slice(0, 5) !== row.end_time || prev.address !== row.address || prev.cancelled !== hints.cancelled || (!prev.trailer_id && !prev.trailer_custom && hints.trailerIds.length > 0) || (hints.vans > 1 && (prev.needed_crew ?? 3) === 3)
+        const filled = plan(prev, { ...row, mins: prev.mins }, String(row.management_notes ?? ''))
+        if (dry) { if (Object.keys(filled).length) { state.planned++; state.preview.push({ title: row.title, date: row.date, ...filled }) } continue }
+        if (!changed && Object.keys(filled).length) {
+          const { error } = await db.from('events').update(filled).eq('id', prev.id)
+          if (error) throw new Error(`plan ${row.title}: ${error.message}`)
+          state.planned++
+        }
         if (changed) {
-          // never touch the run sheet; refresh what the calendar owns
+          // never touch the run sheet; refresh what the calendar owns (auto-plan only fills empty fields)
           const patch: Record<string, unknown> = { title: row.title, date: row.date, start_time: row.start_time, end_time: row.end_time, venue: row.venue, address: row.address, suburb: row.suburb, cancelled: hints.cancelled }
           if (!prev.trailer_id && !prev.trailer_custom && hints.trailerIds.length) patch.trailer_id = hints.trailerIds[0]
           if (!prev.priority_notes && row.priority_notes) patch.priority_notes = row.priority_notes
@@ -269,6 +466,8 @@ Deno.serve(async (req) => {
             const d = await driveFromWarehouse(warehouseAddr, loc.address)
             if (d) Object.assign(patch, d)
           }
+          Object.assign(patch, filled)
+          if (Object.keys(filled).length) state.planned++
           const { error } = await db.from('events').update(patch).eq('id', prev.id)
           if (error) throw new Error(`update ${row.title}: ${error.message}`)
           state.updated++
@@ -281,6 +480,8 @@ Deno.serve(async (req) => {
     state.status = 'error'
     state.error = (err as Error).message
   }
-  await db.from('settings').upsert({ key: 'gcal_sync', value: state })
+  if (dry) return new Response(JSON.stringify(state), { headers: { 'Content-Type': 'application/json' } })
+  const { preview: _p, ...log } = state
+  await db.from('settings').upsert({ key: 'gcal_sync', value: log })
   return new Response(JSON.stringify(state), { status: state.status === 'error' ? 500 : 200, headers: { 'Content-Type': 'application/json' } })
 })

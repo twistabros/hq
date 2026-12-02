@@ -202,24 +202,49 @@ async function upsertLeads(db: SupabaseClient, companiesIn: Args[], peopleIn: Ar
 /* ---------- generic table access ---------- */
 // Every app table. agent_keys and agent_audit are left out so an agent can't mint its own keys or erase its tracks.
 const TABLE_COLUMNS: Record<string, string> = {
-  staff: 'id, name, phone, suburb, km_to_warehouse, min_to_warehouse, roles (text[]: drive, english), since, licence, usual_days, notes, active, trial, reliability (0-100), link_token, photo_url, usual_avail (json: their usual answer per weekday, {"mon": same format as an availability day, ...}; fills in weeks they have not answered)',
+  staff: 'id, name, phone, suburb, km_to_warehouse, min_to_warehouse, roles (text[]: drive, english), since, licence, usual_days, notes, active, trial, reliability (0-100), photo_url, usual_avail (json: their usual answer per weekday, {"mon": same format as an availability day, ...}; fills in weeks they have not answered)',
   trailers: 'id, name, other_brand, gas_checked, oil_checked, oil_events_since, tyres_checked, rego_due, gas_compliance (dates), status (ready | gas-due | service), note, sort',
   cars: 'id, name, tows (large | small | none), rego_due, service_km, odometer, tyres (ok | worn), fuel_card, sort',
   equipment: 'id, name, kind (generator | lights), detail, where_now, returned, fuel, service (ok | due), note',
   events: 'id, title, date, start_time, end_time, venue, address, suburb, km, mins, type, crowd, arrival, closing, needed_crew, leave_time, trailer_id, trailer_custom, car_id, car_custom, potato, lights, generator, priority_notes, management_notes, map_url, roster_sent_at, multi_day_of, cancelled, source (manual | gcal | demo), gcal_id',
-  event_crew: 'event_id + staff_id (key), status (unsent | sent | confirmed | declined), position, checklist (text[]), photo_urls, packup_urls, report_start, report_end, report_sales, report_notes, report_submitted_at, left_at, clock_on_at, clock_off_at, token',
+  event_crew: 'event_id + staff_id (key), status (unsent | sent | confirmed | declined), position, checklist (text[]), photo_urls, packup_urls, report_start, report_end, report_sales, report_notes, report_submitted_at, left_at, clock_on_at, clock_off_at',
   availability: 'week_start (Monday) + staff_id (key), days (json: {"YYYY-MM-DD": "yes" | "no" | list of "morning" / "afternoon" / "evening" or {"slot":"afternoon","from":"12:00","to":"15:00"} for exact times}), replied_at',
   availability_requests: 'week_start (key), requested_at',
   messages: 'id, at, to_staff, to_all, kind (roster | availability | reminder | nudge | report | other), body, event_id, channel, status (queued | sent | failed | simulated), sent_by. New rows are queued to send as SMS.',
   maintenance_log: 'id, at (date), what, target, by, cost, note',
-  settings: 'key, value (json). Keys include automations, warehouse, site_url, admin_emails.',
-  admin_users: 'user_id, email, name, phone',
+  settings: 'key, value (json). Keys include automations and warehouse. admin_emails, site_url and agent_inbox are admin-only.',
   staff_chat: 'id, staff_id, at, sender (staff | agent | admin), sender_name, body, handled_at (staff messages: when answered), seen_at (replies: when the staff member saw it). Staff-app chat; prefer get_staff_inbox / reply_to_staff.',
   companies: 'id, name, domain (unique, e.g. example.com.au; filled from website), website, type, suburb, phone, notes, stage (new | contacted | replied | won | lost), source (manual | agent | csv), source_detail, created_at, updated_at. Sales leads; prefer find_leads / upsert_leads.',
   people: 'id, company_id, first_name, last_name, email (unique, lower-case), phone, role (job title), notes, stage (new | contacted | replied | won | lost), do_not_email, source (manual | agent | csv), source_detail, created_at, updated_at. Sales leads; prefer find_leads / upsert_leads.',
 }
 const TABLES = Object.keys(TABLE_COLUMNS)
 const TABLE_DOC = 'Tables and columns:\n' + TABLES.map((t) => `- ${t}: ${TABLE_COLUMNS[t]}`).join('\n')
+
+// Staff links are the only key a staff member has, so an agent never sees or sets them: anyone holding one
+// can clock on/off, change availability and chat as that person. They are hidden from every result
+// (including links inside message bodies), and token columns can't be selected, filtered, sorted or written.
+const SECRET_COLS = /token/i
+const LINK_TOKEN = /\b[0-9a-f]{24}\b/g
+function scrub(v: unknown): unknown {
+  if (typeof v === 'string') return v.replace(LINK_TOKEN, '[link]')
+  if (Array.isArray(v)) return v.map(scrub)
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([k]) => !SECRET_COLS.test(k)).map(([k, x]) => [k, scrub(x)]))
+  return v
+}
+const noSecretCols = (what: string, cols: Iterable<string>) => {
+  for (const c of cols) if (SECRET_COLS.test(c)) fail(`${what}: link tokens are off-limits to agents`)
+}
+// Settings an agent must not touch: who becomes an admin, where text-message links point, where staff messages are sent.
+const PROTECTED_SETTINGS = ['admin_emails', 'site_url', 'agent_inbox']
+function guardSettingsWrite(table: string, rows: Args[] | null, match: Args | null) {
+  if (table !== 'settings') return
+  for (const r of rows ?? []) if (typeof r.key !== 'string' || PROTECTED_SETTINGS.includes(r.key)) fail(`settings.${r.key} can only be changed by an admin in HQ`)
+  if (match) {
+    if (typeof match.key !== 'string' || Object.keys(match).length !== 1) fail('for settings, match must be exactly {"key": "<setting name>"}')
+    if (PROTECTED_SETTINGS.includes(match.key)) fail(`settings.${match.key} can only be changed by an admin in HQ`)
+  }
+}
+
 const OPS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'like', 'ilike', 'in', 'is']
 // deno-lint-ignore no-explicit-any
 function applyFilters(q: any, filters?: Args) {
@@ -736,6 +761,8 @@ const tools: Tool[] = [
       limit: { type: 'integer', minimum: 1, maximum: 5000, description: 'Default 200.' },
     }, required: ['table'] },
     async run(a, { db }) {
+      noSecretCols('select', [a.select ?? '', a.order_by ?? ''])
+      noSecretCols('filters', Object.keys(a.filters ?? {}))
       let q = applyFilters(db.from(a.table).select(a.select ?? '*'), a.filters)
       if (a.order_by) q = q.order(a.order_by, { ascending: a.ascending ?? true })
       const rows = must(await q.limit(a.limit ?? 200)) as unknown[]
@@ -752,6 +779,9 @@ const tools: Tool[] = [
     }, required: ['table', 'values'] },
     async run(a, c) {
       let rows: Args[] = Array.isArray(a.values) ? a.values : [a.values]
+      for (const r of rows) noSecretCols('values', Object.keys(r ?? {}))
+      noSecretCols('on_conflict', [a.on_conflict ?? ''])
+      guardSettingsWrite(a.table, rows, null)
       if (a.table === 'messages') rows = rows.map((r) => ({ status: 'queued', ...r, sent_by: `agent:${c.key.name}` }))
       const q = a.on_conflict ? c.db.from(a.table).upsert(rows, { onConflict: a.on_conflict }) : c.db.from(a.table).insert(rows)
       const out = must(await q.select('*'))
@@ -768,6 +798,9 @@ const tools: Tool[] = [
     }, required: ['table', 'match', 'values'] },
     async run(a, { db }) {
       if (!Object.keys(a.match).length) fail('match is empty: name the rows to change, e.g. {"id": "..."}')
+      noSecretCols('match', Object.keys(a.match))
+      noSecretCols('values', Object.keys(a.values))
+      guardSettingsWrite(a.table, a.table === 'settings' && 'key' in a.values ? [a.values] : null, a.match)
       const out = must(await applyFilters(db.from(a.table).update(a.values), a.match).select('*')) as unknown[]
       return { table: a.table, updated: out.length, rows: out }
     },
@@ -781,6 +814,8 @@ const tools: Tool[] = [
     }, required: ['table', 'match'] },
     async run(a, { db }) {
       if (!Object.keys(a.match).length) fail('match is empty: name the rows to delete, e.g. {"id": "..."}')
+      noSecretCols('match', Object.keys(a.match))
+      guardSettingsWrite(a.table, null, a.match)
       const out = must(await applyFilters(db.from(a.table).delete(), a.match).select('*')) as unknown[]
       return { table: a.table, deleted: out.length, rows: out }
     },
@@ -839,7 +874,7 @@ async function callTool(c: Ctx, name: string, rawArgs: unknown): Promise<{ ok: t
   else {
     try {
       args = check(tool.parameters, rawArgs)
-      out = { ok: true, result: await tool.run(args, c) }
+      out = { ok: true, result: scrub(await tool.run(args, c)) }
     } catch (e) {
       out = e instanceof ToolError ? { ok: false, error: e.message, status: 400 } : { ok: false, error: 'internal error', status: 500 }
       if (!(e instanceof ToolError)) console.error(name, e)
