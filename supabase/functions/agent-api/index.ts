@@ -101,7 +101,7 @@ const tools: Tool[] = [
     description: 'Full detail for one event: run sheet, notes, crew with confirm status and post-event reports, and messages sent about it.',
     parameters: { type: 'object', properties: { event_id: { type: 'string' } }, required: ['event_id'] },
     async run(a, { db }) {
-      const e = must(await db.from('events').select(EVENT_SELECT.replace('position, staff(name)', 'position, checklist, photo_urls, report_start, report_end, report_sales, report_notes, report_submitted_at, left_at, staff(name, phone, roles)')).eq('id', a.event_id).maybeSingle()) as any
+      const e = must(await db.from('events').select(EVENT_SELECT.replace('position, staff(name)', 'position, checklist, photo_urls, report_start, report_end, report_sales, report_notes, report_submitted_at, left_at, clock_on_at, clock_on_distance_m, clock_off_at, clock_off_distance_m, staff(name, phone, roles)')).eq('id', a.event_id).maybeSingle()) as any
       if (!e) fail(`no event with id ${a.event_id}`)
       const msgs = must(await db.from('messages').select('at, to_staff, kind, body, status, sent_by').eq('event_id', a.event_id).order('at'))
       return {
@@ -112,6 +112,8 @@ const tools: Tool[] = [
         crew: (e.crew ?? []).sort((x: any, y: any) => x.position - y.position).map((x: any) => ({
           staff_id: x.staff_id, name: x.staff?.name, phone: x.staff?.phone, roles: x.staff?.roles, status: x.status,
           checklist_done: x.checklist?.length ?? 0, photos: x.photo_urls?.length ?? 0, left_at: x.left_at,
+          clock_on: x.clock_on_at ? { at: x.clock_on_at, metres_from_venue: x.clock_on_distance_m } : null,
+          clock_off: x.clock_off_at ? { at: x.clock_off_at, metres_from_venue: x.clock_off_distance_m } : null,
           report: x.report_submitted_at ? { start: hhmm(x.report_start), end: hhmm(x.report_end), sales: x.report_sales, notes: x.report_notes, submitted_at: x.report_submitted_at } : null,
         })),
         messages: msgs,
@@ -120,10 +122,10 @@ const tools: Tool[] = [
   },
   {
     name: 'list_staff', scope: 'read',
-    description: 'Staff directory: id, name, phone, suburb, roles (e.g. lead, driver), drive time to the warehouse, usual days, notes, reliability.',
+    description: 'Staff directory: id, name, phone, suburb, roles (drive = can drive/tow, english = good English for the register), drive time to the warehouse, usual days, notes, reliability.',
     parameters: { type: 'object', properties: {
       include_inactive: { type: 'boolean' },
-      role: { type: 'string', description: 'Only staff with this role.' },
+      role: { type: 'string', enum: ['drive', 'english'], description: 'Only staff with this role.' },
       search: { type: 'string', description: 'Case-insensitive match on name.' },
     } },
     async run(a, { db }) {
@@ -154,7 +156,7 @@ const tools: Tool[] = [
   },
   {
     name: 'get_availability', scope: 'read',
-    description: 'Availability replies for a week (weeks start Monday): each active staff member\'s yes/no per day, who has not replied, and whether the ask has gone out.',
+    description: 'Availability replies for a week (weeks start Monday): each active staff member\'s answer per day ("yes", "no", or a list of morning / afternoon / evening), who has not replied, and whether the ask has gone out.',
     parameters: { type: 'object', properties: { week_start: { ...DATE, description: 'Any date in the week; snapped to its Monday. Default next week.' } } },
     async run(a, { db }) {
       const ws = mondayOf(a.week_start ?? addDays(melToday(), 7))
@@ -174,8 +176,8 @@ const tools: Tool[] = [
   },
   {
     name: 'find_available_staff', scope: 'read',
-    description: 'Who can work on a date: active staff grouped into available (said yes), unknown (no reply), unavailable (said no), and already_rostered (on another event that day). Use before assign_staff.',
-    parameters: { type: 'object', properties: { date: DATE, role: { type: 'string', description: 'Only staff with this role, e.g. lead or driver.' } }, required: ['date'] },
+    description: 'Who can work on a date: active staff grouped into available (said yes, all day), partial (only some of morning / afternoon / evening, see slots), unknown (no reply), unavailable (said no), and already_rostered (on another event that day). Use before assign_staff.',
+    parameters: { type: 'object', properties: { date: DATE, role: { type: 'string', enum: ['drive', 'english'], description: 'Only staff with this role.' } }, required: ['date'] },
     async run(a, { db }) {
       let sq = db.from('staff').select('id, name, roles, suburb, min_to_warehouse, reliability, trial').eq('active', true).order('name')
       if (a.role) sq = sq.contains('roles', [a.role])
@@ -187,10 +189,11 @@ const tools: Tool[] = [
       const said = new Map(must(av).map((r: any) => [r.staff_id, r.days?.[a.date]]))
       const on = new Map<string, any[]>()
       for (const r of must(rostered) as any[]) on.set(r.staff_id, [...(on.get(r.staff_id) ?? []), { event_id: r.events.id, title: r.events.title, status: r.status }])
-      const out: Record<string, any[]> = { available: [], unknown: [], unavailable: [], already_rostered: [] }
+      const out: Record<string, any[]> = { available: [], partial: [], unknown: [], unavailable: [], already_rostered: [] }
       for (const s of must(staff) as any[]) {
         if (on.has(s.id)) out.already_rostered.push({ ...s, events: on.get(s.id) })
         else if (said.get(s.id) === 'yes') out.available.push(s)
+        else if (Array.isArray(said.get(s.id)) && said.get(s.id).length) out.partial.push({ ...s, slots: said.get(s.id) })
         else if (said.get(s.id) === 'no') out.unavailable.push(s)
         else out.unknown.push(s)
       }

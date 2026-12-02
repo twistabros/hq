@@ -43,7 +43,7 @@ Point any remote-MCP client (Claude, xAI remote MCP tools, Cursor…) at `…/ag
 ## Deploy
 
 ```bash
-scripts/db.sh supabase/migrations/0011_agent_api.sql
+scripts/db.sh supabase/migrations/0016_agent_api.sql
 supabase functions deploy agent-api --no-verify-jwt   # the agent key is checked in the function, not the gateway
 ```
 
