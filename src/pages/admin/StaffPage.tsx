@@ -42,7 +42,8 @@ export function StaffPage() {
     const w = availability.find((a) => a.weekStart === weekStart(d))
     const r = w?.replies[sid]
     if (!r) return 'bg-surface-3 border-line text-faint'
-    return r.days[d] === 'yes' ? 'bg-ok-tint border-[#b9e6c6] text-ok-ink' : 'bg-bad-tint border-[#f3b4b4] text-bad-ink'
+    const a = r.days[d]
+    return a === 'yes' ? 'bg-ok-tint border-[#b9e6c6] text-ok-ink' : Array.isArray(a) ? 'bg-[linear-gradient(135deg,var(--color-ok-tint)_50%,var(--color-surface-3)_50%)] border-[#b9e6c6] text-ok-ink' : 'bg-bad-tint border-[#f3b4b4] text-bad-ink'
   }
 
   const cols = 'grid-cols-[minmax(0,1.6fr)_160px_120px_108px_96px_84px]'

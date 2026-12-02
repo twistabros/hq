@@ -123,7 +123,9 @@ export interface Event {
   source?: 'manual' | 'gcal' | 'demo'
 }
 
-export type Avail = 'yes' | 'no'
+export type Slot = 'morning' | 'afternoon' | 'evening'
+/** A day's answer: 'yes' = any time, 'no' = can't, or just the parts of the day they're free. */
+export type Avail = 'yes' | 'no' | Slot[]
 
 export interface AvailabilityWeek {
   weekStart: string

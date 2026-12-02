@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { supabase, SITE } from '../lib/supabase'
+import { covers } from '../lib/avail'
 import type {
   AvailabilityWeek,
   Avail,
@@ -528,7 +529,7 @@ export const useStore = create<Store>()((set, get) => ({
     const ws = weekStart(weekStartDate)
     const at = localNow()
     const tokens = Object.fromEntries(get().staff.map((s) => [s.id, s.linkToken ?? '…']))
-    const msgs: Message[] = staffIds.map((id) => ({ id: localId('m'), at, to: id, kind: 'availability', text: `Which days can you work the week of ${ws}? Tap to answer: ${SITE}/a/${ws}/${tokens[id]}` }))
+    const msgs: Message[] = staffIds.map((id) => ({ id: localId('m'), at, to: id, kind: 'availability', text: `When can you work the week of ${ws}? Tap to answer: ${SITE}/a/${ws}/${tokens[id]}` }))
     set((s) => {
       const existing = s.availability.find((a) => a.weekStart === ws)
       const week: AvailabilityWeek = existing ? { ...existing, requestedAt: at } : { weekStart: ws, requestedAt: at, replies: {} }
@@ -553,7 +554,7 @@ export const useStore = create<Store>()((set, get) => ({
 
   nudgeAvailability: (weekStartDate, staffId) => {
     const tok = get().staff.find((s) => s.id === staffId)?.linkToken ?? '…'
-    const m: Message = { id: localId('m'), at: localNow(), to: staffId, kind: 'nudge', text: `Quick one — which days can you work the week of ${weekStartDate}? ${SITE}/a/${weekStartDate}/${tok}` }
+    const m: Message = { id: localId('m'), at: localNow(), to: staffId, kind: 'nudge', text: `Quick one — when can you work the week of ${weekStartDate}? ${SITE}/a/${weekStartDate}/${tok}` }
     set((s) => ({ messages: [...s.messages, m] }))
     void db.from('messages').insert({ to_staff: staffId, kind: 'nudge', body: m.text, status: 'simulated' }).then(fail('nudge'))
   },
@@ -666,12 +667,15 @@ export function firstName(name: string): string {
   return name.split(' ')[0]
 }
 
-export function staffAvailability(av: AvailabilityWeek[], staffId: string, date: string): Avail | 'unknown' {
+/** What a person said about a day. With a shift's times, 'part' means they're free for only some of it. */
+export function staffAvailability(av: AvailabilityWeek[], staffId: string, date: string, from?: string, to?: string): 'yes' | 'part' | 'no' | 'unknown' {
   const ws = weekStart(date)
   const week = av.find((a) => a.weekStart === ws)
   const r = week?.replies[staffId]
   if (!r) return 'unknown'
-  return r.days[date] ?? 'no'
+  const a: Avail = r.days[date] ?? 'no'
+  if (from && to) return covers(a, from, to)
+  return a === 'yes' ? 'yes' : a === 'no' ? 'no' : 'part'
 }
 
 export function eventsFor(events: Event[], staffId: string, date: string): Event[] {

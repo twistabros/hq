@@ -239,8 +239,8 @@ export const availability: AvailabilityWeek[] = [
 ]
 
 export const messages: Message[] = [
-  { id: 'm1', at: '2026-11-30T09:00', to: 'all', kind: 'availability', text: 'Which days can you work next week (7–13 Dec)? Tap to answer: hq.twistabros.com.au/a/…' },
-  { id: 'm2', at: '2026-12-07T09:00', to: 'all', kind: 'availability', text: 'Which days can you work next week (14–20 Dec)? Tap to answer: hq.twistabros.com.au/a/…' },
+  { id: 'm1', at: '2026-11-30T09:00', to: 'all', kind: 'availability', text: 'When can you work next week (7–13 Dec)? Tap to answer: hq.twistabros.com.au/a/…' },
+  { id: 'm2', at: '2026-12-07T09:00', to: 'all', kind: 'availability', text: 'When can you work next week (14–20 Dec)? Tap to answer: hq.twistabros.com.au/a/…' },
   { id: 'm3', at: '2026-12-07T14:02', to: 'sp', kind: 'roster', eventId: 'e50b', text: "You're on a shift 🍟 Wed 10 Dec · Wilandra Rise PS Fun Fair · LEAVE warehouse 12:00…" },
   { id: 'm4', at: '2026-12-07T14:02', to: 'ak', kind: 'roster', eventId: 'e50b', text: "You're on a shift 🍟 Wed 10 Dec · Wilandra Rise PS Fun Fair · LEAVE warehouse 12:00…" },
   { id: 'm5', at: '2026-12-08T00:30', to: 'pr', kind: 'report', eventId: 'e49b', text: 'How did St Kilda go? Send your hours, sales and notes: hq.twistabros.com.au/r/…' },

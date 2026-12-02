@@ -591,7 +591,7 @@ export function NeedsYou({ exclude }: { exclude?: string }) {
         <div className="flex items-center gap-3">
           <span className="flex w-12 shrink-0 flex-col items-center rounded-xl bg-warn-tint py-1.5 text-[11px] font-bold text-warn-ink uppercase">Next<b className="text-[12px]">week</b></span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[15px] font-semibold">Which days can you work?</span>
+            <span className="block truncate text-[15px] font-semibold">When can you work?</span>
             <span className="text-[13px] text-muted">{weekLabel(home.next_week.week_start)} · 10 seconds</span>
           </span>
           <Btn to={`/me/${token}/availability`} variant="dark" className="h-10 text-[13.5px]">Answer</Btn>

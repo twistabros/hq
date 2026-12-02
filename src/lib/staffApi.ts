@@ -1,5 +1,6 @@
 /* Staff-side data access. No login: each call carries the token from the link in the text message,
    and the database functions behind these only ever return that person's own data. */
+import type { Avail } from '../data/types'
 import { supabase } from './supabase'
 
 export interface ShiftView {
@@ -41,7 +42,7 @@ export interface Fix { lat: number; lng: number; accuracy: number }
 
 export interface AvailabilityView {
   me: { id: string; name: string }
-  days: Record<string, 'yes' | 'no'> | null
+  days: Record<string, Avail> | null
   rostered: Record<string, string>
 }
 
@@ -71,7 +72,7 @@ export const staffApi = {
     }),
   photoSlot: (token: string, stage: 'setup' | 'packup', slot: 1 | 2, url: string) => rpc<void>('shift_photo_slot', { p_token: token, p_stage: stage, p_slot: slot, p_url: url }),
   availability: (staffToken: string, week: string) => rpc<AvailabilityView>('availability_view', { p_staff_token: staffToken, p_week: week }),
-  setAvailability: (staffToken: string, week: string, days: Record<string, 'yes' | 'no'>) => rpc<void>('availability_set', { p_staff_token: staffToken, p_week: week, p_days: days }),
+  setAvailability: (staffToken: string, week: string, days: Record<string, Avail>) => rpc<void>('availability_set', { p_staff_token: staffToken, p_week: week, p_days: days }),
 }
 
 /** Shrink a phone photo to ~1600 px JPEG so it uploads on a weak signal. Falls back to the original. */
