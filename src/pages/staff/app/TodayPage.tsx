@@ -213,7 +213,7 @@ function Problem({ err, noFix, onWithout, what }: { err: string; noFix: boolean;
       <p>{err}</p>
       {noFix && (
         <button type="button" onClick={onWithout} className="self-start text-[13.5px] font-semibold underline">
-          {what} without location (Musti will be told)
+          {what} without location (it'll be flagged)
         </button>
       )}
     </div>
@@ -240,7 +240,7 @@ function LoadUpStep({ s }: { s: HomeShift }) {
   return (
     <Card className="border-2 border-ink" label="Load up">
       {far(s.clock_on_distance_m) && (
-        <p className="rounded-xl bg-warn-tint p-3 text-[13px] text-warn-ink">You clocked on {distLabel(s.clock_on_distance_m!)} from the warehouse. Musti can see this.</p>
+        <p className="rounded-xl bg-warn-tint p-3 text-[13px] text-warn-ink">You clocked on {distLabel(s.clock_on_distance_m!)} from the warehouse. This is flagged on your shift.</p>
       )}
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
@@ -296,7 +296,7 @@ function LoadUpStep({ s }: { s: HomeShift }) {
 const PHOTO = {
   setup: {
     title: 'Set up? Take 2 photos',
-    sub: 'One of the front, one of the inside. Musti sees them straight away.',
+    sub: 'One of the front, one of the inside. We see them straight away.',
     slots: [
       { name: 'Front', hint: 'Whole trailer, sign showing' },
       { name: 'Inside', hint: 'Fryer, hot water, counter' },
@@ -431,7 +431,7 @@ function ClockOffStep({ s }: { s: HomeShift }) {
         </label>
       )}
       <label className="flex flex-col gap-1 text-xs font-semibold text-muted">
-        Notes for Musti (optional)
+        Notes (optional)
         <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ran low on anything? Trailer problems?" className={cx(field, 'h-auto resize-none py-2.5 text-[15px] text-ink')} />
       </label>
       <Btn variant="go" disabled={!ready} busy={!!busy} onClick={() => void go()} className="h-16 text-[18px]">

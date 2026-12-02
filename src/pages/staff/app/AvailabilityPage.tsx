@@ -50,7 +50,7 @@ export function AvailabilityPage() {
           </button>
           <div className="flex-1 text-center">
             <div className="text-[18px] font-extrabold">{weekLabel(ws)}</div>
-            <div className="text-[12.5px] text-muted">{label}{asked && ' · Musti asked Monday'}</div>
+            <div className="text-[12.5px] text-muted">{label}{asked && ' · asked Monday'}</div>
           </div>
           <button type="button" aria-label="Next week" disabled={ws >= addDays(thisWeek, 21)} onClick={() => setWs(addDays(ws, 7))} className="inline-flex size-11 items-center justify-center rounded-xl border border-line bg-surface disabled:opacity-40">
             <Chev />
@@ -121,7 +121,7 @@ export function AvailabilityPage() {
         >
           {busy ? <Spinner /> : sent ? 'Update' : `Send · ${yes} day${yes === 1 ? '' : 's'}`}
         </Btn>
-        <p className="text-center text-[12.5px] text-muted">Musti rosters from this, so keep it honest 🙏</p>
+        <p className="text-center text-[12.5px] text-muted">We roster from this, so keep it honest 🙏</p>
       </div>
     </>
   )

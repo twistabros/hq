@@ -69,13 +69,13 @@ export function ShiftPage() {
           <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-ok text-lg text-white">✓</span>
           <span>
             <span className="block text-[15px] font-semibold">You're confirmed</span>
-            <span className="text-[13px] text-ok-ink">Musti's been told. <Link to={`/me/${me.link_token}`} className="underline">See all my shifts</Link></span>
+            <span className="text-[13px] text-ok-ink">We've been told. <Link to={`/me/${me.link_token}`} className="underline">See all my shifts</Link></span>
           </span>
         </PCard>
       )}
       {status === 'declined' && (
         <PCard className="border-brand bg-brand-tint">
-          <p className="text-sm">You said you can't make it. Musti will find someone else. Changed your mind?</p>
+          <p className="text-sm">You said you can't make it. We'll find someone else. Changed your mind?</p>
           <PButton variant="dark" onClick={() => act(() => staffApi.respond(token, 'confirmed'))}>Actually, I can do it</PButton>
         </PCard>
       )}
@@ -105,7 +105,7 @@ export function ShiftPage() {
               ['Car', car ?? 'TBC'],
               ['Potato', e.potato != null ? `${e.potato} boxes` : 'TBC', 'text-[#8a5a00]'],
               ['Lights', e.lights ?? 'TBC'],
-              ['Generator', e.generator ?? 'TBC · check with Musti'],
+              ['Generator', e.generator ?? 'TBC · check with us'],
             ] as [string, React.ReactNode, string?][]
           ).map(([k, val, c]) => (
             <div key={k} className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-x-2.5 border-t border-line-2 py-2.5 text-[15px] first:border-t-0 first:pt-0">
@@ -153,7 +153,7 @@ export function ShiftPage() {
 
       <PCard className="border-brand">
         <PLabel className="text-brand">Setup · send 2 photos: front + inside</PLabel>
-        <p className="text-[13.5px] leading-snug text-ink-2">Your shift doesn't start until both photos are in. Musti sees them straight away.</p>
+        <p className="text-[13.5px] leading-snug text-ink-2">Your shift doesn't start until both photos are in. We see them straight away.</p>
         <input
           ref={fileRef}
           type="file"
@@ -194,7 +194,7 @@ export function ShiftPage() {
             )
           })}
         </div>
-        <p className="text-[11px] text-muted">Tap a slot: one of the front of the trailer, one of the inside. Musti sees them straight away. Clock on/off and pack-up photos are in <Link to={`/me/${me.link_token}`} className="underline">your Today page</Link>.</p>
+        <p className="text-[11px] text-muted">Tap a slot: one of the front of the trailer, one of the inside. We see them straight away. Clock on/off and pack-up photos are in <Link to={`/me/${me.link_token}`} className="underline">your Today page</Link>.</p>
       </PCard>
 
       <PCard>
@@ -240,7 +240,7 @@ export function ShiftPage() {
         {isPast || (e.date === TODAY && crew.left_at) ? (
           <>Finished? <Link to={`/r/${token}`} className="underline">Send your hours, sales and notes</Link></>
         ) : (
-          <>After the event we'll text you a link for hours, sales and notes. Something wrong? <a href={OFFICE_SMS} className="underline">Message Musti</a></>
+          <>After the event we'll text you a link for hours, sales and notes. Something wrong? <a href={OFFICE_SMS} className="underline">Message Twista Bros</a></>
         )}
       </p>
     </StaffShell>
@@ -254,7 +254,7 @@ export function Bad({ reason }: { reason?: string | null }) {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-2 px-6 text-center text-[13px] text-muted">
       <p>This link doesn't match a shift{reason ? ` (${reason})` : ''}.</p>
-      <p>Check the latest text from Twista Bros, or message Musti.</p>
+      <p>Check the latest text from Twista Bros, or message us.</p>
     </div>
   )
 }

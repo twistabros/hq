@@ -96,7 +96,7 @@ export function AvailabilityReplyPage() {
       >
         {busy ? 'Sending…' : sent ? 'Update' : `Send · ${yes} day${yes === 1 ? '' : 's'}`}
       </PButton>
-      <p className="text-center text-xs text-muted">Takes 10 seconds. Musti rosters from this, so keep it honest 🙏</p>
+      <p className="text-center text-xs text-muted">Takes 10 seconds. We roster from this, so keep it honest 🙏</p>
     </StaffShell>
   )
 }

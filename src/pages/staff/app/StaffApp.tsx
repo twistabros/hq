@@ -97,7 +97,7 @@ export function StaffApp() {
       ))}
       <div className="mt-auto flex flex-col gap-3 pt-6">
         <a href={OFFICE_SMS} className="flex h-[52px] items-center gap-3.5 rounded-[14px] border border-[#d6d6d2] px-3.5 text-[15px] font-semibold">
-          <Ico d={I.chat} /> Message Musti
+          <Ico d={I.chat} /> Message Twista Bros
         </a>
         <div className="flex items-center gap-2.5 px-1.5">
           <span className="inline-flex size-9 items-center justify-center rounded-full bg-ink text-xs font-bold text-yellow">{initials(home.me.name)}</span>
