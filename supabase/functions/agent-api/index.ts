@@ -1,0 +1,582 @@
+// Agent API: one set of tools for bots (GrokBot and friends), served two ways.
+//
+//   GET  /agent-api/tools        tool schemas in OpenAI / xAI function-calling format
+//   POST /agent-api/call         { "name": "...", "arguments": {...} | "<json string>" } → { ok, result | error }
+//   POST /agent-api/mcp          MCP (streamable HTTP, stateless JSON-RPC): initialize, tools/list, tools/call
+//
+// Auth: `Authorization: Bearer hq_...`, `x-api-key: hq_...`, or `?key=hq_...` for connectors that only take a URL. Keys are minted on the Account page
+// and carry scopes: read, write, message. Every call is written to agent_audit.
+// Deploy with verify_jwt = false (the agent key is checked here, not by the gateway).
+import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2'
+
+const env = (k: string) => Deno.env.get(k) ?? ''
+const SERVER = { name: 'twista-hq', version: '1.0.0' }
+
+type Scope = 'read' | 'write' | 'message'
+type Key = { id: string; name: string; scopes: Scope[] }
+type Args = Record<string, any>
+type Ctx = { db: SupabaseClient; key: Key }
+type Schema = { type: 'object'; properties: Record<string, any>; required?: string[] }
+type Tool = { name: string; scope: Scope; description: string; parameters: Schema; run: (a: Args, c: Ctx) => Promise<unknown> }
+
+class ToolError extends Error {}
+const fail = (msg: string): never => { throw new ToolError(msg) }
+/** Unwrap a supabase result. Typed non-null for convenience; single-row lookups still check `?? fail()`. */
+const must = <T>(r: { data: T; error: { message: string } | null }): NonNullable<T> => {
+  if (r.error) throw new ToolError(r.error.message)
+  return r.data as NonNullable<T>
+}
+
+/* ---------- helpers ---------- */
+const DATE = { type: 'string', description: 'YYYY-MM-DD', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }
+const TIME = { type: 'string', description: 'HH:MM, 24h', pattern: '^\\d{1,2}:\\d{2}$' }
+const hhmm = (t: string | null | undefined) => (t ? t.slice(0, 5) : null)
+const melToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Melbourne' })
+const addDays = (d: string, n: number) => {
+  const x = new Date(d + 'T00:00:00Z')
+  x.setUTCDate(x.getUTCDate() + n)
+  return x.toISOString().slice(0, 10)
+}
+const mondayOf = (d: string) => addDays(d, -((new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7))
+const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m }
+const fromMin = (n: number) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`
+/** Same rule as the app: arrive minus drive minus 15, rounded down to 5. */
+const leaveTime = (arrival: string, mins: number) => fromMin(Math.max(0, Math.floor((toMin(arrival) - mins - 15) / 5) * 5))
+const first = (name: string) => name.split(' ')[0]
+const fmtDay = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-AU', { day: '2-digit', month: 'short', timeZone: 'UTC' })
+
+async function siteUrl(db: SupabaseClient) {
+  const { data } = await db.from('settings').select('value').eq('key', 'site_url').maybeSingle()
+  return (typeof data?.value === 'string' && data.value) || 'https://hq-zeta-woad.vercel.app'
+}
+
+async function getEvent(db: SupabaseClient, id: string) {
+  const ev = must(await db.from('events').select('*').eq('id', id).maybeSingle())
+  return ev ?? fail(`no event with id ${id}`)
+}
+
+async function queueMessages(c: Ctx, rows: { to_staff: string; kind: string; body: string; event_id?: string | null }[]) {
+  if (!rows.length) return []
+  return must(await c.db.from('messages').insert(rows.map((r) => ({ ...r, status: 'queued', sent_by: `agent:${c.key.name}` }))).select('id, to_staff, kind, body'))
+}
+
+const eventSummary = (e: any) => ({
+  id: e.id, title: e.title, date: e.date, start: hhmm(e.start_time), end: hhmm(e.end_time),
+  venue: e.venue, suburb: e.suburb, type: e.type, cancelled: e.cancelled, needed_crew: e.needed_crew,
+  leave_time: hhmm(e.leave_time),
+  trailer: e.trailer_custom ?? e.trailer?.name ?? null,
+  car: e.car_custom ?? e.car?.name ?? null,
+  roster_sent_at: e.roster_sent_at,
+  crew: (e.crew ?? []).sort((a: any, b: any) => a.position - b.position).map((x: any) => ({ staff_id: x.staff_id, name: x.staff?.name, status: x.status })),
+  crew_short: Math.max(0, e.needed_crew - (e.crew ?? []).filter((x: any) => x.status !== 'declined').length),
+})
+const EVENT_SELECT = '*, trailer:trailers(name), car:cars(name), crew:event_crew(staff_id, status, position, staff(name))'
+
+/* ---------- tools ---------- */
+const tools: Tool[] = [
+  // ----- read -----
+  {
+    name: 'list_events', scope: 'read',
+    description: 'List events (markets, festivals, private functions) in a date range with their crew, trailer and car. Defaults to the next 7 days from today (Melbourne). crew_short = crew still needed.',
+    parameters: { type: 'object', properties: {
+      from: { ...DATE, description: 'First date, YYYY-MM-DD. Default today.' },
+      to: { ...DATE, description: 'Last date inclusive, YYYY-MM-DD. Default from + 6 days.' },
+      include_cancelled: { type: 'boolean' },
+      search: { type: 'string', description: 'Case-insensitive match on title, venue or suburb.' },
+    } },
+    async run(a, { db }) {
+      const from = a.from ?? melToday()
+      const to = a.to ?? addDays(from, 6)
+      let q = db.from('events').select(EVENT_SELECT).gte('date', from).lte('date', to).order('date').order('start_time').limit(300)
+      if (!a.include_cancelled) q = q.eq('cancelled', false)
+      if (a.search) {
+        const s = String(a.search).replace(/[%,()]/g, ' ')
+        q = q.or(`title.ilike.%${s}%,venue.ilike.%${s}%,suburb.ilike.%${s}%`)
+      }
+      return { from, to, events: must(await q).map(eventSummary) }
+    },
+  },
+  {
+    name: 'get_event', scope: 'read',
+    description: 'Full detail for one event: run sheet, notes, crew with confirm status and post-event reports, and messages sent about it.',
+    parameters: { type: 'object', properties: { event_id: { type: 'string' } }, required: ['event_id'] },
+    async run(a, { db }) {
+      const e = must(await db.from('events').select(EVENT_SELECT.replace('position, staff(name)', 'position, checklist, photo_urls, report_start, report_end, report_sales, report_notes, report_submitted_at, left_at, clock_on_at, clock_on_distance_m, clock_off_at, clock_off_distance_m, staff(name, phone, roles)')).eq('id', a.event_id).maybeSingle()) as any
+      if (!e) fail(`no event with id ${a.event_id}`)
+      const msgs = must(await db.from('messages').select('at, to_staff, kind, body, status, sent_by').eq('event_id', a.event_id).order('at'))
+      return {
+        ...eventSummary(e),
+        address: e.address, km: e.km, drive_mins: e.mins, crowd: e.crowd, arrival: hhmm(e.arrival), closing: hhmm(e.closing),
+        potato: e.potato, lights: e.lights, generator: e.generator, priority_notes: e.priority_notes, management_notes: e.management_notes,
+        source: e.source, multi_day_of: e.multi_day_of,
+        crew: (e.crew ?? []).sort((x: any, y: any) => x.position - y.position).map((x: any) => ({
+          staff_id: x.staff_id, name: x.staff?.name, phone: x.staff?.phone, roles: x.staff?.roles, status: x.status,
+          checklist_done: x.checklist?.length ?? 0, photos: x.photo_urls?.length ?? 0, left_at: x.left_at,
+          clock_on: x.clock_on_at ? { at: x.clock_on_at, metres_from_venue: x.clock_on_distance_m } : null,
+          clock_off: x.clock_off_at ? { at: x.clock_off_at, metres_from_venue: x.clock_off_distance_m } : null,
+          report: x.report_submitted_at ? { start: hhmm(x.report_start), end: hhmm(x.report_end), sales: x.report_sales, notes: x.report_notes, submitted_at: x.report_submitted_at } : null,
+        })),
+        messages: msgs,
+      }
+    },
+  },
+  {
+    name: 'list_staff', scope: 'read',
+    description: 'Staff directory: id, name, phone, suburb, roles (drive = can drive/tow, english = good English for the register), drive time to the warehouse, usual days, notes, reliability.',
+    parameters: { type: 'object', properties: {
+      include_inactive: { type: 'boolean' },
+      role: { type: 'string', enum: ['drive', 'english'], description: 'Only staff with this role.' },
+      search: { type: 'string', description: 'Case-insensitive match on name.' },
+    } },
+    async run(a, { db }) {
+      let q = db.from('staff').select('id, name, phone, suburb, roles, km_to_warehouse, min_to_warehouse, usual_days, licence, since, notes, active, trial, reliability').order('name')
+      if (!a.include_inactive) q = q.eq('active', true)
+      if (a.role) q = q.contains('roles', [a.role])
+      if (a.search) q = q.ilike('name', `%${String(a.search).replace(/%/g, '')}%`)
+      return { staff: must(await q) }
+    },
+  },
+  {
+    name: 'get_staff_schedule', scope: 'read',
+    description: "One staff member's shifts in a date range (default next 14 days) with status, plus their availability replies for the weeks covered.",
+    parameters: { type: 'object', properties: { staff_id: { type: 'string' }, from: DATE, to: DATE }, required: ['staff_id'] },
+    async run(a, { db }) {
+      const from = a.from ?? melToday()
+      const to = a.to ?? addDays(from, 13)
+      const s = must(await db.from('staff').select('id, name, phone, roles, active').eq('id', a.staff_id).maybeSingle()) ?? fail(`no staff with id ${a.staff_id}`)
+      const shifts = must(await db.from('event_crew').select('status, report_submitted_at, events!inner(id, title, date, start_time, end_time, leave_time, venue, cancelled)').eq('staff_id', a.staff_id).gte('events.date', from).lte('events.date', to)) as any[]
+      const avail = must(await db.from('availability').select('week_start, days, replied_at').eq('staff_id', a.staff_id).gte('week_start', mondayOf(from)).lte('week_start', to))
+      return {
+        staff: s, from, to,
+        shifts: shifts.map((x) => ({ event_id: x.events.id, title: x.events.title, date: x.events.date, start: hhmm(x.events.start_time), end: hhmm(x.events.end_time), leave_time: hhmm(x.events.leave_time), venue: x.events.venue, cancelled: x.events.cancelled, status: x.status, report_submitted: !!x.report_submitted_at }))
+          .sort((x, y) => (x.date + x.start).localeCompare(y.date + y.start)),
+        availability: avail,
+      }
+    },
+  },
+  {
+    name: 'get_availability', scope: 'read',
+    description: 'Availability replies for a week (weeks start Monday): each active staff member\'s answer per day ("yes", "no", or a list of morning / afternoon / evening), who has not replied, and whether the ask has gone out.',
+    parameters: { type: 'object', properties: { week_start: { ...DATE, description: 'Any date in the week; snapped to its Monday. Default next week.' } } },
+    async run(a, { db }) {
+      const ws = mondayOf(a.week_start ?? addDays(melToday(), 7))
+      const [staff, rows, req] = await Promise.all([
+        db.from('staff').select('id, name').eq('active', true).order('name'),
+        db.from('availability').select('staff_id, days, replied_at').eq('week_start', ws),
+        db.from('availability_requests').select('requested_at').eq('week_start', ws).maybeSingle(),
+      ])
+      const byStaff = new Map(must(rows).map((r: any) => [r.staff_id, r]))
+      const st = must(staff) as any[]
+      return {
+        week_start: ws, requested_at: req.data?.requested_at ?? null,
+        replies: st.filter((s) => byStaff.has(s.id)).map((s) => ({ staff_id: s.id, name: s.name, days: byStaff.get(s.id).days, replied_at: byStaff.get(s.id).replied_at })),
+        not_replied: st.filter((s) => !byStaff.has(s.id)).map((s) => ({ staff_id: s.id, name: s.name })),
+      }
+    },
+  },
+  {
+    name: 'find_available_staff', scope: 'read',
+    description: 'Who can work on a date: active staff grouped into available (said yes, all day), partial (only some of morning / afternoon / evening, see slots), unknown (no reply), unavailable (said no), and already_rostered (on another event that day). Use before assign_staff.',
+    parameters: { type: 'object', properties: { date: DATE, role: { type: 'string', enum: ['drive', 'english'], description: 'Only staff with this role.' } }, required: ['date'] },
+    async run(a, { db }) {
+      let sq = db.from('staff').select('id, name, roles, suburb, min_to_warehouse, reliability, trial').eq('active', true).order('name')
+      if (a.role) sq = sq.contains('roles', [a.role])
+      const [staff, av, rostered] = await Promise.all([
+        sq,
+        db.from('availability').select('staff_id, days').eq('week_start', mondayOf(a.date)),
+        db.from('event_crew').select('staff_id, status, events!inner(id, title, date, cancelled)').eq('events.date', a.date).eq('events.cancelled', false).neq('status', 'declined'),
+      ])
+      const said = new Map(must(av).map((r: any) => [r.staff_id, r.days?.[a.date]]))
+      const on = new Map<string, any[]>()
+      for (const r of must(rostered) as any[]) on.set(r.staff_id, [...(on.get(r.staff_id) ?? []), { event_id: r.events.id, title: r.events.title, status: r.status }])
+      const out: Record<string, any[]> = { available: [], partial: [], unknown: [], unavailable: [], already_rostered: [] }
+      for (const s of must(staff) as any[]) {
+        if (on.has(s.id)) out.already_rostered.push({ ...s, events: on.get(s.id) })
+        else if (said.get(s.id) === 'yes') out.available.push(s)
+        else if (Array.isArray(said.get(s.id)) && said.get(s.id).length) out.partial.push({ ...s, slots: said.get(s.id) })
+        else if (said.get(s.id) === 'no') out.unavailable.push(s)
+        else out.unknown.push(s)
+      }
+      return { date: a.date, ...out }
+    },
+  },
+  {
+    name: 'list_fleet', scope: 'read',
+    description: 'Trailers (with gas/oil/tyre/rego checks and status), cars (rego, service, odometer) and equipment (generators, lights: where they are, returned or not).',
+    parameters: { type: 'object', properties: {} },
+    async run(_a, { db }) {
+      const [t, c, q] = await Promise.all([
+        db.from('trailers').select('*').order('sort'),
+        db.from('cars').select('*').order('sort'),
+        db.from('equipment').select('*').order('name'),
+      ])
+      return { trailers: must(t), cars: must(c), equipment: must(q) }
+    },
+  },
+  {
+    name: 'get_reports', scope: 'read',
+    description: 'Post-event reports (hours worked, sales, notes) from confirmed crew for events in a date range (default the last 7 days). missing_only lists who still owes a report.',
+    parameters: { type: 'object', properties: { from: DATE, to: DATE, missing_only: { type: 'boolean' } } },
+    async run(a, { db }) {
+      const to = a.to ?? melToday()
+      const from = a.from ?? addDays(to, -6)
+      let q = db.from('event_crew').select('staff_id, report_start, report_end, report_sales, report_notes, report_submitted_at, staff(name), events!inner(id, title, date, cancelled)')
+        .eq('status', 'confirmed').gte('events.date', from).lte('events.date', to).eq('events.cancelled', false)
+      if (a.missing_only) q = q.is('report_submitted_at', null)
+      const rows = must(await q) as any[]
+      return {
+        from, to,
+        reports: rows.map((r) => ({
+          event_id: r.events.id, title: r.events.title, date: r.events.date, staff_id: r.staff_id, name: r.staff?.name,
+          submitted: !!r.report_submitted_at, start: hhmm(r.report_start), end: hhmm(r.report_end), sales: r.report_sales, notes: r.report_notes,
+        })).sort((x, y) => x.date.localeCompare(y.date)),
+      }
+    },
+  },
+  {
+    name: 'list_messages', scope: 'read',
+    description: 'Message log (rosters, reminders, nudges, availability asks), newest first. Filter by event, staff member, kind or since.',
+    parameters: { type: 'object', properties: {
+      event_id: { type: 'string' }, staff_id: { type: 'string' },
+      kind: { type: 'string', enum: ['roster', 'availability', 'reminder', 'nudge', 'report', 'other'] },
+      since: { type: 'string', description: 'ISO date or timestamp.' },
+      limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Default 50.' },
+    } },
+    async run(a, { db }) {
+      let q = db.from('messages').select('id, at, to_staff, kind, body, event_id, status, sent_by').order('at', { ascending: false }).limit(a.limit ?? 50)
+      if (a.event_id) q = q.eq('event_id', a.event_id)
+      if (a.staff_id) q = q.eq('to_staff', a.staff_id)
+      if (a.kind) q = q.eq('kind', a.kind)
+      if (a.since) q = q.gte('at', a.since)
+      return { messages: must(await q) }
+    },
+  },
+  {
+    name: 'get_maintenance_log', scope: 'read',
+    description: 'Fleet maintenance log, newest first.',
+    parameters: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 200 } } },
+    async run(a, { db }) {
+      return { entries: must(await db.from('maintenance_log').select('*').order('at', { ascending: false }).limit(a.limit ?? 50)) }
+    },
+  },
+
+  // ----- write -----
+  {
+    name: 'create_event', scope: 'write',
+    description: 'Add an event by hand (not from Google Calendar).',
+    parameters: { type: 'object', properties: {
+      title: { type: 'string' }, date: DATE, start_time: TIME, end_time: TIME,
+      venue: { type: 'string' }, address: { type: 'string' }, suburb: { type: 'string' },
+      type: { type: 'string', description: 'e.g. Market, Festival, Private, Corporate. Default Market.' },
+      crowd: { type: 'integer' }, arrival: { ...TIME, description: 'Arrival on site, HH:MM.' },
+      needed_crew: { type: 'integer', minimum: 0, maximum: 20 },
+      priority_notes: { type: 'string' }, management_notes: { type: 'string' },
+    }, required: ['title', 'date', 'start_time', 'end_time'] },
+    async run(a, { db }) {
+      const row = must(await db.from('events').insert({ ...a, source: 'manual' }).select(EVENT_SELECT).single())
+      return { created: eventSummary(row) }
+    },
+  },
+  {
+    name: 'update_event', scope: 'write',
+    description: 'Change an event or its run sheet: times, venue, needed crew, leave time, trailer/car (ids from list_fleet), potato, lights, generator, notes, or cancel it. Only the fields you pass change.',
+    parameters: { type: 'object', properties: {
+      event_id: { type: 'string' },
+      title: { type: 'string' }, date: DATE, start_time: TIME, end_time: TIME,
+      venue: { type: 'string' }, address: { type: 'string' }, suburb: { type: 'string' }, type: { type: 'string' },
+      crowd: { type: 'integer' }, arrival: TIME, closing: TIME, needed_crew: { type: 'integer', minimum: 0, maximum: 20 },
+      leave_time: { ...TIME, description: 'When the crew leaves the warehouse.' },
+      trailer_id: { type: ['string', 'null'] }, car_id: { type: ['string', 'null'] },
+      potato: { type: ['integer', 'null'], description: 'Potato boxes to load.' },
+      lights: { type: ['string', 'null'] }, generator: { type: ['string', 'null'] },
+      priority_notes: { type: 'string' }, management_notes: { type: 'string' },
+      cancelled: { type: 'boolean' },
+    }, required: ['event_id'] },
+    async run(a, { db }) {
+      const { event_id, ...patch } = a
+      if (!Object.keys(patch).length) fail('nothing to change')
+      if ('trailer_id' in patch) patch.trailer_custom = null
+      if ('car_id' in patch) patch.car_custom = null
+      const row = must(await db.from('events').update(patch).eq('id', event_id).select(EVENT_SELECT).maybeSingle())
+      return { updated: row ? eventSummary(row) : fail(`no event with id ${event_id}`) }
+    },
+  },
+  {
+    name: 'assign_staff', scope: 'write',
+    description: 'Put a staff member on an event crew (status unsent: nothing is texted until send_roster). Refuses if they said no to that day or are already on another event that day, unless force is true. Sets the leave time if the event has none.',
+    parameters: { type: 'object', properties: { event_id: { type: 'string' }, staff_id: { type: 'string' }, force: { type: 'boolean' } }, required: ['event_id', 'staff_id'] },
+    async run(a, { db }) {
+      const ev = await getEvent(db, a.event_id)
+      if (ev.cancelled) fail('event is cancelled')
+      const s = must(await db.from('staff').select('id, name, active').eq('id', a.staff_id).maybeSingle()) ?? fail(`no staff with id ${a.staff_id}`)
+      if (!s.active) fail(`${s.name} is inactive`)
+      const crew = must(await db.from('event_crew').select('staff_id').eq('event_id', ev.id)) as any[]
+      if (crew.some((c) => c.staff_id === s.id)) return { already_assigned: true, event_id: ev.id, staff_id: s.id }
+      const warnings: string[] = []
+      const av = must(await db.from('availability').select('days').eq('week_start', mondayOf(ev.date)).eq('staff_id', s.id).maybeSingle()) as any
+      if (av?.days?.[ev.date] === 'no') warnings.push(`${s.name} said they are not available on ${ev.date}`)
+      const other = must(await db.from('event_crew').select('events!inner(title, date, cancelled)').eq('staff_id', s.id).eq('events.date', ev.date).eq('events.cancelled', false).neq('status', 'declined')) as any[]
+      for (const o of other) warnings.push(`${s.name} is already on ${o.events.title} that day`)
+      if (warnings.length && !a.force) fail(`not assigned: ${warnings.join('; ')}. Pass force: true to assign anyway.`)
+      must(await db.from('event_crew').insert({ event_id: ev.id, staff_id: s.id, position: crew.length }))
+      let leave = hhmm(ev.leave_time)
+      if (!leave) {
+        leave = leaveTime(hhmm(ev.arrival) ?? hhmm(ev.start_time)!, ev.mins ?? 0)
+        must(await db.from('events').update({ leave_time: leave }).eq('id', ev.id))
+      }
+      return { assigned: { event_id: ev.id, staff_id: s.id, name: s.name, status: 'unsent' }, leave_time: leave, warnings, crew_count: crew.length + 1, needed_crew: ev.needed_crew }
+    },
+  },
+  {
+    name: 'unassign_staff', scope: 'write',
+    description: 'Take a staff member off an event crew.',
+    parameters: { type: 'object', properties: { event_id: { type: 'string' }, staff_id: { type: 'string' } }, required: ['event_id', 'staff_id'] },
+    async run(a, { db }) {
+      const gone = must(await db.from('event_crew').delete().match({ event_id: a.event_id, staff_id: a.staff_id }).select('staff_id'))
+      if (!gone.length) fail('that staff member is not on this event')
+      return { removed: { event_id: a.event_id, staff_id: a.staff_id } }
+    },
+  },
+  {
+    name: 'set_crew_status', scope: 'write',
+    description: "Record a crew member's answer for them, e.g. when they reply by text or phone: confirmed or declined.",
+    parameters: { type: 'object', properties: { event_id: { type: 'string' }, staff_id: { type: 'string' }, status: { type: 'string', enum: ['confirmed', 'declined', 'sent', 'unsent'] } }, required: ['event_id', 'staff_id', 'status'] },
+    async run(a, { db }) {
+      const r = must(await db.from('event_crew').update({ status: a.status }).match({ event_id: a.event_id, staff_id: a.staff_id }).select('event_id, staff_id, status'))
+      return r.length ? { updated: r[0] } : fail('that staff member is not on this event')
+    },
+  },
+  {
+    name: 'add_maintenance_log', scope: 'write',
+    description: 'Record fleet maintenance (gas check, oil change, tyres, service...).',
+    parameters: { type: 'object', properties: {
+      what: { type: 'string', description: 'What was done.' }, target: { type: 'string', description: 'Trailer, car or equipment name.' },
+      by: { type: 'string' }, cost: { type: 'number' }, note: { type: 'string' }, at: { ...DATE, description: 'Default today.' },
+    }, required: ['what', 'target'] },
+    async run(a, { db }) {
+      return { added: must(await db.from('maintenance_log').insert({ ...a, at: a.at ?? melToday(), by: a.by ?? '' }).select('*').single()) }
+    },
+  },
+
+  // ----- message -----
+  {
+    name: 'send_roster', scope: 'message',
+    description: "Text the roster for an event: each crew member gets a link to their shift page to confirm. Defaults to crew who haven't been sent it yet.",
+    parameters: { type: 'object', properties: { event_id: { type: 'string' }, staff_ids: { type: 'array', items: { type: 'string' }, description: 'Only these crew members (re-sends if already sent).' } }, required: ['event_id'] },
+    async run(a, c) {
+      const ev = await getEvent(c.db, a.event_id)
+      if (ev.cancelled) fail('event is cancelled')
+      const crew = must(await c.db.from('event_crew').select('staff_id, status, token').eq('event_id', ev.id)) as any[]
+      const pick = a.staff_ids ? crew.filter((x) => a.staff_ids.includes(x.staff_id)) : crew.filter((x) => x.status === 'unsent')
+      if (a.staff_ids) for (const id of a.staff_ids) if (!crew.some((x) => x.staff_id === id)) fail(`${id} is not on this event`)
+      if (!pick.length) return { sent: [], note: 'nobody to send to: everyone already has the roster' }
+      const site = await siteUrl(c.db)
+      const sent = await queueMessages(c, pick.map((x) => ({
+        to_staff: x.staff_id, kind: 'roster', event_id: ev.id,
+        body: `You're on a shift 🍟 ${ev.title} · LEAVE warehouse ${hhmm(ev.leave_time) ?? '—'} · details + confirm: ${site}/s/${x.token}`,
+      })))
+      must(await c.db.from('event_crew').update({ status: 'sent' }).eq('event_id', ev.id).in('staff_id', pick.map((x) => x.staff_id)).eq('status', 'unsent'))
+      if (!ev.roster_sent_at) must(await c.db.from('events').update({ roster_sent_at: new Date().toISOString() }).eq('id', ev.id))
+      return { sent }
+    },
+  },
+  {
+    name: 'nudge_crew', scope: 'message',
+    description: 'Text a crew member who has not confirmed an event, asking them to confirm.',
+    parameters: { type: 'object', properties: { event_id: { type: 'string' }, staff_id: { type: 'string' } }, required: ['event_id', 'staff_id'] },
+    async run(a, c) {
+      const ev = await getEvent(c.db, a.event_id)
+      const x = must(await c.db.from('event_crew').select('token, status').match({ event_id: a.event_id, staff_id: a.staff_id }).maybeSingle()) as any
+      if (!x) fail('that staff member is not on this event')
+      const site = await siteUrl(c.db)
+      return { sent: await queueMessages(c, [{ to_staff: a.staff_id, kind: 'nudge', event_id: ev.id, body: `Reminder: can you confirm ${ev.title}? Tap: ${site}/s/${x.token}` }]) }
+    },
+  },
+  {
+    name: 'request_report', scope: 'message',
+    description: 'Text a confirmed crew member the link to submit their hours, sales and notes for an event.',
+    parameters: { type: 'object', properties: { event_id: { type: 'string' }, staff_id: { type: 'string' } }, required: ['event_id', 'staff_id'] },
+    async run(a, c) {
+      const ev = await getEvent(c.db, a.event_id)
+      const x = must(await c.db.from('event_crew').select('token').match({ event_id: a.event_id, staff_id: a.staff_id }).maybeSingle()) as any
+      if (!x) fail('that staff member is not on this event')
+      const site = await siteUrl(c.db)
+      return { sent: await queueMessages(c, [{ to_staff: a.staff_id, kind: 'report', event_id: ev.id, body: `How did ${ev.title} go? Send your hours, sales and notes (30 sec): ${site}/r/${x.token}` }]) }
+    },
+  },
+  {
+    name: 'request_availability', scope: 'message',
+    description: 'Text active staff asking which days they can work in a week (weeks start Monday). only_non_repliers nudges just those who have not answered yet.',
+    parameters: { type: 'object', properties: { week_start: { ...DATE, description: 'Any date in the week; snapped to its Monday.' }, only_non_repliers: { type: 'boolean' } }, required: ['week_start'] },
+    async run(a, c) {
+      const ws = mondayOf(a.week_start)
+      const site = await siteUrl(c.db)
+      const staff = must(await c.db.from('staff').select('id, name, link_token').eq('active', true)) as any[]
+      const replied = new Set((must(await c.db.from('availability').select('staff_id').eq('week_start', ws)) as any[]).map((r) => r.staff_id))
+      const range = `${fmtDay(ws)} – ${fmtDay(addDays(ws, 6))}`
+      const to = a.only_non_repliers ? staff.filter((s) => !replied.has(s.id)) : staff
+      must(await c.db.from('availability_requests').upsert({ week_start: ws }, { onConflict: 'week_start', ignoreDuplicates: true }))
+      const sent = await queueMessages(c, to.map((s) => ({
+        to_staff: s.id, kind: a.only_non_repliers ? 'nudge' : 'availability',
+        body: a.only_non_repliers
+          ? `Quick one ${first(s.name)} — which days can you work the week of ${fmtDay(ws)}? ${site}/a/${ws}/${s.link_token}`
+          : `Hey ${first(s.name)} 👋 Twista Bros here. Which days can you work next week (${range})? Tap to answer, takes 10 sec: ${site}/a/${ws}/${s.link_token}`,
+      })))
+      return { week_start: ws, sent_count: sent.length, to: sent.map((m: any) => m.to_staff) }
+    },
+  },
+  {
+    name: 'send_message', scope: 'message',
+    description: 'Send a free-text SMS to specific staff, or to all active staff. Keep it short. Use the dedicated tools for rosters, nudges, reports and availability.',
+    parameters: { type: 'object', properties: {
+      body: { type: 'string', maxLength: 600 },
+      staff_ids: { type: 'array', items: { type: 'string' } },
+      to_all: { type: 'boolean', description: 'Send to every active staff member. Must be true explicitly.' },
+      event_id: { type: 'string', description: 'Link the message to an event in the log.' },
+    }, required: ['body'] },
+    async run(a, c) {
+      let ids: string[] = a.staff_ids ?? []
+      if (a.to_all) ids = (must(await c.db.from('staff').select('id').eq('active', true)) as any[]).map((s) => s.id)
+      if (!ids.length) fail('give staff_ids, or to_all: true')
+      const known = new Set((must(await c.db.from('staff').select('id').in('id', ids)) as any[]).map((s) => s.id))
+      const unknown = ids.filter((i) => !known.has(i))
+      if (unknown.length) fail(`unknown staff ids: ${unknown.join(', ')}`)
+      return { sent: await queueMessages(c, ids.map((id) => ({ to_staff: id, kind: 'other', body: a.body, event_id: a.event_id ?? null }))) }
+    },
+  },
+]
+
+/* ---------- argument checking (enough JSON Schema for the schemas above) ---------- */
+function check(schema: Schema, a: unknown): Args {
+  if (a == null) a = {}
+  if (typeof a === 'string') { try { a = JSON.parse(a || '{}') } catch { fail('arguments is not valid JSON') } }
+  if (typeof a !== 'object' || Array.isArray(a)) fail('arguments must be an object')
+  const args = a as Args
+  for (const r of schema.required ?? []) if (args[r] == null || args[r] === '') fail(`missing required argument: ${r}`)
+  for (const [k, v] of Object.entries(args)) {
+    const p = schema.properties[k]
+    if (!p) fail(`unknown argument: ${k}`)
+    if (v === null) { if (!([] as string[]).concat(p.type).includes('null')) delete args[k]; continue }
+    const types = ([] as string[]).concat(p.type).filter((t) => t !== 'null')
+    const ok = types.some((t) =>
+      t === 'integer' ? Number.isInteger(v) : t === 'array' ? Array.isArray(v) && v.every((x) => typeof x === p.items.type) : typeof v === t)
+    if (!ok) fail(`${k} must be ${types.join(' or ')}`)
+    if (p.enum && !p.enum.includes(v)) fail(`${k} must be one of ${p.enum.join(', ')}`)
+    if (p.pattern && !new RegExp(p.pattern).test(v as string)) fail(`${k} must look like ${p.pattern === DATE.pattern ? 'YYYY-MM-DD' : p.pattern === TIME.pattern ? 'HH:MM' : p.pattern}`)
+    if (p.minimum != null && (v as number) < p.minimum) fail(`${k} must be ≥ ${p.minimum}`)
+    if (p.maximum != null && (v as number) > p.maximum) fail(`${k} must be ≤ ${p.maximum}`)
+    if (p.maxLength != null && (v as string).length > p.maxLength) fail(`${k} is too long (max ${p.maxLength})`)
+  }
+  return args
+}
+
+/* ---------- auth, dispatch, audit ---------- */
+async function sha256(s: string) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+async function authenticate(req: Request, db: SupabaseClient): Promise<Key | null> {
+  const h = req.headers.get('authorization') ?? ''
+  // Header first; `?key=` is for connector UIs (e.g. Grok's custom MCP connector) that only take a URL.
+  const raw = (h.toLowerCase().startsWith('bearer ') ? h.slice(7) : req.headers.get('x-api-key') ?? new URL(req.url).searchParams.get('key') ?? '').trim()
+  if (!raw.startsWith('hq_')) return null
+  const { data } = await db.from('agent_keys').select('id, name, scopes').eq('key_hash', await sha256(raw)).eq('active', true).maybeSingle()
+  if (!data) return null
+  void db.from('agent_keys').update({ last_used_at: new Date().toISOString() }).eq('id', data.id).then(() => {})
+  return data as Key
+}
+
+const visible = (k: Key) => tools.filter((t) => k.scopes.includes(t.scope))
+
+async function callTool(c: Ctx, name: string, rawArgs: unknown): Promise<{ ok: true; result: unknown } | { ok: false; error: string; status: number }> {
+  const tool = tools.find((t) => t.name === name)
+  let out: { ok: true; result: unknown } | { ok: false; error: string; status: number }
+  let args: Args = {}
+  if (!tool) out = { ok: false, error: `unknown tool: ${name}`, status: 404 }
+  else if (!c.key.scopes.includes(tool.scope)) out = { ok: false, error: `this key lacks the "${tool.scope}" scope needed for ${name}`, status: 403 }
+  else {
+    try {
+      args = check(tool.parameters, rawArgs)
+      out = { ok: true, result: await tool.run(args, c) }
+    } catch (e) {
+      out = e instanceof ToolError ? { ok: false, error: e.message, status: 400 } : { ok: false, error: 'internal error', status: 500 }
+      if (!(e instanceof ToolError)) console.error(name, e)
+    }
+  }
+  await c.db.from('agent_audit').insert({ key_id: c.key.id, key_name: c.key.name, tool: String(name).slice(0, 100), args, ok: out.ok, error: out.ok ? null : out.error })
+  return out
+}
+
+const json = (body: unknown, status = 200, extra: HeadersInit = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...CORS, ...extra } })
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-api-key, content-type, mcp-protocol-version, mcp-session-id', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' }
+
+/* ---------- MCP (JSON-RPC 2.0 over streamable HTTP, stateless) ---------- */
+const MCP_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
+async function mcp(c: Ctx, msg: any): Promise<unknown | null> {
+  const id = msg?.id ?? null
+  const ok = (result: unknown) => ({ jsonrpc: '2.0', id, result })
+  const err = (code: number, message: string) => ({ jsonrpc: '2.0', id, error: { code, message } })
+  if (!msg || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return err(-32600, 'invalid request')
+  if (msg.id === undefined) return null // notification
+  switch (msg.method) {
+    case 'initialize': {
+      const v = msg.params?.protocolVersion
+      return ok({
+        protocolVersion: MCP_VERSIONS.includes(v) ? v : MCP_VERSIONS[0],
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: SERVER,
+        instructions: 'Twista Bros HQ: rostering for a hot-chip food-truck business in Melbourne. Dates are YYYY-MM-DD, times HH:MM, Melbourne local. Look things up (list_events, find_available_staff) before changing them. Messaging tools text real staff.',
+      })
+    }
+    case 'ping': return ok({})
+    case 'tools/list':
+      return ok({ tools: visible(c.key).map((t) => ({ name: t.name, description: t.description, inputSchema: t.parameters, annotations: { readOnlyHint: t.scope === 'read', destructiveHint: t.scope !== 'read', openWorldHint: t.scope === 'message' } })) })
+    case 'tools/call': {
+      const r = await callTool(c, msg.params?.name, msg.params?.arguments)
+      if (!r.ok && (r.status === 404 || r.status === 403)) return err(-32602, r.error)
+      return ok(r.ok
+        ? { content: [{ type: 'text', text: JSON.stringify(r.result) }], structuredContent: r.result, isError: false }
+        : { content: [{ type: 'text', text: r.error }], isError: true })
+    }
+    default: return err(-32601, `method not found: ${msg.method}`)
+  }
+}
+
+/* ---------- HTTP ---------- */
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response(null, { headers: CORS })
+  const path = new URL(req.url).pathname.replace(/^.*?\/agent-api/, '').replace(/\/+$/, '') || '/'
+  const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } })
+  const key = await authenticate(req, db)
+  if (!key) return json({ ok: false, error: 'missing or invalid API key (Authorization: Bearer hq_...)' }, 401, { 'WWW-Authenticate': 'Bearer' })
+  const c: Ctx = { db, key }
+
+  if (path === '/' && req.method === 'GET')
+    return json({ server: SERVER, agent: key.name, scopes: key.scopes, today: melToday(), endpoints: { tools: 'GET /tools', call: 'POST /call', mcp: 'POST /mcp' } })
+
+  if (path === '/tools' && req.method === 'GET')
+    return json({ tools: visible(key).map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } })) })
+
+  if (path === '/call' && req.method === 'POST') {
+    const body = await req.json().catch(() => null)
+    if (!body?.name) return json({ ok: false, error: 'body must be { "name": "...", "arguments": {...} }' }, 400)
+    const r = await callTool(c, body.name, body.arguments)
+    return r.ok ? json({ ok: true, result: r.result }) : json({ ok: false, error: r.error }, r.status)
+  }
+
+  if (path === '/mcp') {
+    if (req.method !== 'POST') return json({ error: 'this server does not open SSE streams; POST JSON-RPC instead' }, 405, { Allow: 'POST' })
+    const body = await req.json().catch(() => undefined)
+    if (body === undefined) return json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'parse error' } }, 400)
+    if (Array.isArray(body)) {
+      const out = (await Promise.all(body.map((m) => mcp(c, m)))).filter((x) => x !== null)
+      return out.length ? json(out) : new Response(null, { status: 202, headers: CORS })
+    }
+    const out = await mcp(c, body)
+    return out === null ? new Response(null, { status: 202, headers: CORS }) : json(out)
+  }
+
+  return json({ ok: false, error: `no route ${req.method} ${path}` }, 404)
+})

@@ -40,3 +40,7 @@ The demo clock is fixed at Tue 8 Dec 2026 (`src/lib/date.ts`). Seed data lives i
 ## Stack
 
 Vite · React 19 · TypeScript · Tailwind v4 · React Router · Zustand (persisted to localStorage)
+
+## Agent API
+
+Bots (GrokBot etc.) get scoped API keys and call HQ through the `agent-api` edge function, as plain JSON (`/tools`, `/call`) or MCP (`/mcp`). See [docs/agent-api.md](docs/agent-api.md).
