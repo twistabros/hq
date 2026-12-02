@@ -36,7 +36,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
   const sendRoster = useStore((s) => s.sendRoster)
 
   const slot = event.runSheet.team.length + 1
-  const needsTow = !event.runSheet.team.some((id) => staff.find((s) => s.id === id)?.roles.includes('tows'))
+  const needsTow = !event.runSheet.team.some((id) => staff.find((s) => s.id === id)?.roles.includes('drive'))
 
   const ranked = useMemo(() => {
     const thisWeek = weekDays(weekStart(event.date))
@@ -93,7 +93,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
             <h2 className="truncate text-[15px] font-semibold tracking-tight">{event.title}</h2>
             <p className="mt-1 text-[12.5px] text-ink-2">
               Crew slot <b className="font-semibold">{Math.min(slot, event.neededCrew)} of {event.neededCrew}</b>
-              {needsTow && ' · needs a tow driver'}
+              {needsTow && ' · needs a driver'}
             </p>
           </div>
           <Button variant="ghost" onClick={onClose} aria-label="Close">
@@ -152,8 +152,8 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
                         {r.reason ||
                           [
                             r.avail === 'yes' ? 'Available' : r.avail === 'unknown' ? 'No reply yet' : '',
-                            r.s.roles.includes('tows') ? 'can tow' : '',
-                            r.s.roles.includes('lead') ? 'lead' : '',
+                            r.s.roles.includes('drive') ? 'drives' : '',
+                            r.s.roles.includes('english') ? 'English' : '',
                             r.s.suburb,
                           ]
                             .filter(Boolean)

@@ -120,7 +120,7 @@ export function AvailabilityPage() {
                     <span className="min-w-0">
                       <Link to={`/staff?id=${s.id}`} className="block truncate text-[13px] font-medium hover:text-brand">{s.name}</Link>
                       <span className="block truncate text-[11px] text-muted">
-                        {[s.roles.includes('lead') && 'Lead', s.roles.includes('tows') && 'tows', s.suburb].filter(Boolean).join(' · ')}
+                        {[s.roles.includes('drive') && 'drives', s.suburb].filter(Boolean).join(' · ')}
                       </span>
                     </span>
                   </div>

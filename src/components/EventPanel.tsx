@@ -120,7 +120,7 @@ export function EventPanel({
                     <span key={id} className="group inline-flex items-center gap-1.5 rounded-md border border-[#dcdcd9] py-[2px] pr-1.5 pl-[2px] text-xs font-medium">
                       <Avatar name={s.name} size={22} tone={cs === 'confirmed' ? undefined : cs === 'declined' ? 'declined' : 'unconfirmed'} />
                       {s.name.split(' ')[0]}
-                      {s.roles.includes('lead') && <span className="text-[10px] text-muted">lead</span>}
+                      {s.roles.includes('drive') && <span className="text-[10px] text-muted">drives</span>}
                       <button type="button" aria-label={`Remove ${s.name}`} onClick={() => unassignStaff(event.id, id)} className="ml-0.5 hidden text-faint hover:text-brand group-hover:inline">
                         ×
                       </button>
