@@ -4,7 +4,7 @@
 //   POST /agent-api/call         { "name": "...", "arguments": {...} | "<json string>" } → { ok, result | error }
 //   POST /agent-api/mcp          MCP (streamable HTTP, stateless JSON-RPC): initialize, tools/list, tools/call
 //
-// Auth: `Authorization: Bearer hq_...` (or `x-api-key: hq_...`). Keys are minted on the Account page
+// Auth: `Authorization: Bearer hq_...`, `x-api-key: hq_...`, or `?key=hq_...` for connectors that only take a URL. Keys are minted on the Account page
 // and carry scopes: read, write, message. Every call is written to agent_audit.
 // Deploy with verify_jwt = false (the agent key is checked here, not by the gateway).
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2'
@@ -478,7 +478,8 @@ async function sha256(s: string) {
 
 async function authenticate(req: Request, db: SupabaseClient): Promise<Key | null> {
   const h = req.headers.get('authorization') ?? ''
-  const raw = (h.toLowerCase().startsWith('bearer ') ? h.slice(7) : req.headers.get('x-api-key') ?? '').trim()
+  // Header first; `?key=` is for connector UIs (e.g. Grok's custom MCP connector) that only take a URL.
+  const raw = (h.toLowerCase().startsWith('bearer ') ? h.slice(7) : req.headers.get('x-api-key') ?? new URL(req.url).searchParams.get('key') ?? '').trim()
   if (!raw.startsWith('hq_')) return null
   const { data } = await db.from('agent_keys').select('id, name, scopes').eq('key_hash', await sha256(raw)).eq('active', true).maybeSingle()
   if (!data) return null

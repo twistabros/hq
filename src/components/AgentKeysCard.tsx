@@ -45,7 +45,13 @@ export function AgentKeysCard() {
               <Button size="sm" onClick={() => void navigator.clipboard.writeText(fresh.key)}>Copy</Button>
               <Button size="sm" onClick={() => setFresh(null)}>Done</Button>
             </div>
-            <p className="text-[11.5px] text-muted">Give it to the bot as <code>Authorization: Bearer &lt;key&gt;</code>. Store it as a secret, never in code.</p>
+            <p className="mt-1 font-medium">Grok connector URL</p>
+            <p className="text-[11.5px] text-muted">In Grok: Connectors → New connector → Custom, and paste this as the server URL. It contains the key, so treat it like a password.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <code className="rounded bg-surface px-2 py-1 text-[12px] break-all select-all">{`${API_URL}/mcp?key=${fresh.key}`}</code>
+              <Button size="sm" onClick={() => void navigator.clipboard.writeText(`${API_URL}/mcp?key=${fresh.key}`)}>Copy URL</Button>
+            </div>
+            <p className="text-[11.5px] text-muted">Other bots can send the key as <code>Authorization: Bearer &lt;key&gt;</code> instead. Never put it in code.</p>
           </div>
         )}
 

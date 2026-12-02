@@ -5,7 +5,7 @@ One set of HQ tools, served two ways from the `agent-api` Supabase Edge Function
 | | |
 |---|---|
 | Base URL | `https://mkejtwqlgfuwthxedjoj.supabase.co/functions/v1/agent-api` |
-| Auth | `Authorization: Bearer hq_…` (or `x-api-key: hq_…`) |
+| Auth | `Authorization: Bearer hq_…`, `x-api-key: hq_…`, or `?key=hq_…` (for connector UIs that only take a URL) |
 | `GET /tools` | Tool schemas in OpenAI / xAI function-calling format, filtered to the key's scopes |
 | `POST /call` | `{"name": "list_events", "arguments": {…}}` → `{"ok": true, "result": …}` or `{"ok": false, "error": "…"}`. `arguments` may be an object or the JSON string the model returned. |
 | `POST /mcp` | MCP over streamable HTTP (stateless JSON-RPC): `initialize`, `tools/list`, `tools/call`, `ping` |
@@ -26,9 +26,17 @@ Messages from agents are written to `messages` with `status = 'queued'` and `sen
 
 Guard rails: `assign_staff` refuses double-booking or a day the person said no to unless `force: true`. `send_message` to everyone needs `to_all: true`. Staff link tokens are never returned by read tools; messaging tools build the links server-side.
 
-## GrokBot
+## Grok (subscription app)
 
-GrokBot uses xAI function calling. `GET /tools` output goes straight into the `tools` field of `https://api.x.ai/v1/chat/completions`, and each tool call is forwarded to `POST /call`. See `examples/grokbot/hq-agent.ts` for the whole loop (about 60 lines, no dependencies).
+1. HQ → **Account → Agent API keys**: create a key named `Grok` with the scopes you want. Copy the **Grok connector URL** it shows (`…/agent-api/mcp?key=hq_…`).
+2. grok.com → **Connectors → New connector → Custom**: paste the URL as the MCP server URL. No other sign-in is needed: the key in the URL is the sign-in.
+3. Ask Grok things like "which events this week are short on crew?".
+
+The URL contains the key, so treat it like a password. If it leaks, revoke it on the Account page and make a new one.
+
+## Your own bot on the xAI API
+
+For a bot you run yourself with xAI function calling: `GET /tools` output goes straight into the `tools` field of `https://api.x.ai/v1/chat/completions`, and each tool call is forwarded to `POST /call`. See `examples/grokbot/hq-agent.ts` for the whole loop (about 60 lines, no dependencies).
 
 ```bash
 curl -s $URL/tools -H "Authorization: Bearer $HQ_AGENT_KEY"
