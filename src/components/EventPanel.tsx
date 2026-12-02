@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { CrewStatus, Event } from '../data/types'
 import { carClashes, carLabel, driveToVenue, eventStatus, findGenerator, isCustom, trailerClashes, trailerLabel, useStore } from '../store/useStore'
@@ -42,6 +43,19 @@ export function EventPanel({
   const sendRoster = useStore((s) => s.sendRoster)
   const nudgeCrew = useStore((s) => s.nudgeCrew)
   const unassignStaff = useStore((s) => s.unassignStaff)
+  const reorderTeam = useStore((s) => s.reorderTeam)
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [dropAt, setDropAt] = useState<number | null>(null)
+
+  const dropTeam = (at: number) => {
+    if (!dragId) return
+    const team = event.runSheet.team.filter((x) => x !== dragId)
+    const from = event.runSheet.team.indexOf(dragId)
+    team.splice(at > from ? at - 1 : at, 0, dragId)
+    if (team.join() !== event.runSheet.team.join()) reorderTeam(event.id, team)
+    setDragId(null)
+    setDropAt(null)
+  }
 
   const st = eventStatus(event, TODAY)
   const meta = statusMeta[st]
@@ -107,23 +121,66 @@ export function EventPanel({
             <div className={row}>
               <span className={lbl}>Team</span>
               <span className="flex flex-wrap items-center gap-1.5">
-                {event.runSheet.team.map((id) => {
+                {event.runSheet.team.map((id, i) => {
                   const s = staff.find((x) => x.id === id)
                   if (!s) return null
                   const cs = event.crewStatus[id]
                   return (
-                    <span key={id} className="group inline-flex items-center gap-1.5 rounded-md border border-[#dcdcd9] py-[2px] pr-1.5 pl-[2px] text-xs font-medium">
+                    <span
+                      key={id}
+                      draggable
+                      title="Drag to reorder"
+                      onDragStart={(e) => {
+                        e.dataTransfer.effectAllowed = 'move'
+                        e.dataTransfer.setData('text/plain', id)
+                        setDragId(id)
+                      }}
+                      onDragEnd={() => {
+                        setDragId(null)
+                        setDropAt(null)
+                      }}
+                      onDragOver={(e) => {
+                        if (!dragId) return
+                        e.preventDefault()
+                        const r = e.currentTarget.getBoundingClientRect()
+                        setDropAt(e.clientX < r.left + r.width / 2 ? i : i + 1)
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault()
+                        if (dropAt != null) dropTeam(dropAt)
+                      }}
+                      className={cx(
+                        'group relative inline-flex cursor-grab items-center gap-1.5 rounded-md border border-[#dcdcd9] py-[2px] pr-1.5 pl-[2px] text-xs font-medium select-none active:cursor-grabbing',
+                        dragId === id && 'opacity-40',
+                        dragId && dropAt === i && "before:absolute before:top-0 before:bottom-0 before:-left-[5px] before:w-[2px] before:rounded before:bg-brand before:content-['']",
+                        dragId && dropAt === i + 1 && i === event.runSheet.team.length - 1 && "after:absolute after:top-0 after:-right-[5px] after:bottom-0 after:w-[2px] after:rounded after:bg-brand after:content-['']",
+                      )}
+                    >
                       <Avatar name={s.name} size={22} tone={cs === 'confirmed' ? undefined : cs === 'declined' ? 'declined' : 'unconfirmed'} />
                       {s.name.split(' ')[0]}
                       {s.roles.includes('lead') && <span className="text-[10px] text-muted">lead</span>}
-                      <button type="button" aria-label={`Remove ${s.name}`} onClick={() => unassignStaff(event.id, id)} className="ml-0.5 hidden text-faint hover:text-brand group-hover:inline">
+                      <button type="button" aria-label={`Remove ${s.name}`} onClick={() => unassignStaff(event.id, id)} onMouseDown={(e) => e.stopPropagation()} draggable={false} className="ml-0.5 grid h-5 w-5 place-items-center rounded text-[14px] leading-none text-muted hover:bg-brand-tint hover:text-brand">
                         ×
                       </button>
                     </span>
                   )
                 })}
                 {Array.from({ length: Math.max(0, event.neededCrew - event.runSheet.team.length) }).map((_, i) => (
-                  <EmptySlot key={i} size={26} onClick={() => onAssign('staff')} />
+                  <span
+                    key={i}
+                    onDragOver={(e) => {
+                      if (!dragId) return
+                      e.preventDefault()
+                      setDropAt(event.runSheet.team.length)
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault()
+                      dropTeam(event.runSheet.team.length)
+                    }}
+                    className="inline-flex"
+                  >
+                    <EmptySlot size={26} onClick={() => onAssign('staff')} />
+                  </span>
                 ))}
                 <button type="button" onClick={() => setEventField(event.id, { neededCrew: event.neededCrew + 1 })} className="text-[11px] text-muted hover:text-ink">
                   + slot
