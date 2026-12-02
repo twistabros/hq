@@ -51,6 +51,11 @@ interface Actions {
   addCar: (name: string, tows: Car['tows']) => void
   updateCar: (id: string, patch: Partial<Car>) => void
   addEquipment: (name: string, kind: Equipment['kind'], detail: string) => void
+  updateEquipment: (id: string, patch: Partial<Equipment>) => void
+  deleteStaff: (id: string) => void
+  deleteTrailer: (id: string) => void
+  deleteCar: (id: string) => void
+  deleteEquipment: (id: string) => void
   syncNow: () => Promise<void>
   recalcDriveTimes: (staffId?: string) => Promise<string>
 
@@ -349,6 +354,37 @@ export const useStore = create<Store>()((set, get) => ({
     const where = kind === 'generator' ? 'Warehouse · bay A' : 'Warehouse · shelf 2'
     set((s) => ({ equipment: [...s.equipment, { id, name, kind, detail, where, returned: true, service: 'ok' }] }))
     void db.from('equipment').insert({ id, name, kind, detail, where_now: where }).then(fail('add equipment'))
+  },
+
+  updateEquipment: (id, patch) => {
+    set((s) => ({ equipment: s.equipment.map((e) => (e.id === id ? { ...e, ...patch } : e)) }))
+    const r: Row = {}
+    if ('name' in patch) r.name = patch.name
+    if ('kind' in patch) r.kind = patch.kind
+    if ('detail' in patch) r.detail = patch.detail
+    if ('where' in patch) r.where_now = patch.where
+    if ('returned' in patch) r.returned = patch.returned
+    if ('fuel' in patch) r.fuel = patch.fuel ?? null
+    if ('service' in patch) r.service = patch.service
+    if ('note' in patch) r.note = patch.note ?? null
+    void db.from('equipment').update(r).eq('id', id).then(fail('equipment'))
+  },
+
+  deleteStaff: (id) => {
+    set((s) => ({ staff: s.staff.filter((x) => x.id !== id), events: s.events.map((e) => (e.runSheet.team.includes(id) ? { ...e, runSheet: { ...e.runSheet, team: e.runSheet.team.filter((x) => x !== id) } } : e)) }))
+    void db.from('staff').delete().eq('id', id).then(fail('delete staff'))
+  },
+  deleteTrailer: (id) => {
+    set((s) => ({ trailers: s.trailers.filter((x) => x.id !== id) }))
+    void db.from('trailers').delete().eq('id', id).then(fail('delete trailer'))
+  },
+  deleteCar: (id) => {
+    set((s) => ({ cars: s.cars.filter((x) => x.id !== id) }))
+    void db.from('cars').delete().eq('id', id).then(fail('delete car'))
+  },
+  deleteEquipment: (id) => {
+    set((s) => ({ equipment: s.equipment.filter((x) => x.id !== id) }))
+    void db.from('equipment').delete().eq('id', id).then(fail('delete equipment'))
   },
 
   syncNow: async () => {

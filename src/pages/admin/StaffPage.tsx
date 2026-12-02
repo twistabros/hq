@@ -16,6 +16,7 @@ export function StaffPage() {
   const requestAvailability = useStore((s) => s.requestAvailability)
   const updateStaff = useStore((s) => s.updateStaff)
   const addStaff = useStore((s) => s.addStaff)
+  const deleteStaff = useStore((s) => s.deleteStaff)
   const [showInactive, setShowInactive] = useState(false)
   const [editing, setEditing] = useState(false)
 
@@ -148,7 +149,23 @@ export function StaffPage() {
             </div>
 
             {editing ? (
-              <EditForm s={selected} onChange={(p) => updateStaff(selected.id, p)} />
+              <>
+                <EditForm s={selected} onChange={(p) => updateStaff(selected.id, p)} />
+                <div className="mt-auto border-t border-line-2 px-4 py-3">
+                  <Button
+                    variant="ghost"
+                    className="text-bad-ink"
+                    onClick={() => {
+                      if (confirm(`Delete ${selected.name}? They come off every roster and their history goes too. To keep history, untick Active instead.`)) {
+                        deleteStaff(selected.id)
+                        select(null)
+                      }
+                    }}
+                  >
+                    Delete {selected.name.split(' ')[0]}
+                  </Button>
+                </div>
+              </>
             ) : (
               <>
                 <div className="flex gap-2 px-4 pt-3.5">
