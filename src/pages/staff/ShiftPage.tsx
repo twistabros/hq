@@ -204,19 +204,16 @@ export function ShiftPage() {
         <div className="flex gap-2.5 rounded-lg bg-surface-3 px-2.5 py-2 text-[13.5px] leading-snug"><span>🚫</span><span>Do not put rubbish inside potato boxes.</span></div>
       </PCard>
 
-      {(e.management_notes || e.map_url) && (
+      {e.map_url && (
         <PCard>
-          <PLabel>Management notes · from the organiser</PLabel>
-          {e.map_url && (
-            <a href={e.map_url.startsWith('http') ? e.map_url : '#'} target="_blank" rel="noreferrer" className="flex items-center gap-2.5 rounded-[10px] border border-line bg-surface-2 p-2.5 text-left">
+          <PLabel>Site map</PLabel>
+          <a href={e.map_url.startsWith('http') ? e.map_url : '#'} target="_blank" rel="noreferrer" className="flex items-center gap-2.5 rounded-[10px] border border-line bg-surface-2 p-2.5 text-left">
               <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg bg-surface-3"><MapIcon width={20} height={20} /></span>
               <span>
                 <span className="block text-sm font-medium">Site map</span>
                 <span className="text-xs text-muted">Tap to open · shows your allocated spot</span>
               </span>
-            </a>
-          )}
-          <p className="text-sm leading-relaxed whitespace-pre-line text-ink-2">{e.management_notes}</p>
+          </a>
         </PCard>
       )}
 
