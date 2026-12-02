@@ -121,7 +121,7 @@ begin
       ) e on true
       join lateral (
         select ec.* from event_crew ec join staff s on s.id = ec.staff_id where ec.event_id = e.id
-        order by (s.roles @> array['lead']) desc, ec.position limit 1
+        order by (s.roles @> array['drive']) desc, ec.position limit 1
       ) ec on true
       where q.kind = 'generator' and not q.returned
         and not exists (select 1 from messages m where m.event_id = e.id and m.to_staff = ec.staff_id and m.kind = 'other' and m.body like '%' || q.name || '%')
