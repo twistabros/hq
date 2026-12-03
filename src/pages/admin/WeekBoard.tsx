@@ -32,7 +32,8 @@ export function WeekBoard() {
 
   const ws = weekStart(params.get('week') ?? TODAY)
   const selectedId = params.get('event')
-  const view: 'week' | 'month' | 'days' = params.get('view') === 'month' ? 'month' : params.get('view') === 'days' ? 'days' : 'week'
+  // 2-day view (today + tomorrow) is the default on load; week/month are opt-in via ?view=
+  const view: 'week' | 'month' | 'days' = params.get('view') === 'month' ? 'month' : params.get('view') === 'week' ? 'week' : 'days'
   const dayStart = params.get('day') ?? TODAY
   const twoDays = [dayStart, addDays(dayStart, 1)]
   const days = view === 'days' ? twoDays : weekDays(ws)
@@ -45,9 +46,8 @@ export function WeekBoard() {
   const monthLabel = `${MONTHS_FULL[anchor.getMonth()]} ${anchor.getFullYear()}`
   const setView = (v: 'week' | 'month' | 'days') => {
     const next = new URLSearchParams(params)
-    if (v === 'week') next.delete('view')
+    if (v === 'days') { next.delete('view'); next.delete('day') }
     else next.set('view', v)
-    if (v === 'days' && !next.get('day')) next.set('day', TODAY)
     setParams(next, { replace: true })
   }
   const setDay = (d: string) => {
