@@ -92,7 +92,8 @@ export function WeekBoard() {
   const scopeDays = view === 'month' ? monthDays.filter((d) => d.slice(0, 7) === monthFirst.slice(0, 7)) : days
   const weekEvents = useMemo(() => events.filter((e) => scopeDays.includes(e.date)).sort((a, b) => a.start.localeCompare(b.start)), [events, scopeDays])
   // chronological order for swiping between events on the phone
-  const touch = useRef<{ x: number; y: number } | null>(null)
+  const touch = useRef<{ x: number; y: number; at: number } | null>(null)
+  const lastStep = useRef(0)
   const step = (dir: 1 | -1) => {
     if (!selectedId) return
     const i = ordered.findIndex((e) => e.id === selectedId)
@@ -135,7 +136,7 @@ export function WeekBoard() {
             </h1>
             <div className="inline-flex overflow-hidden rounded-md border border-[#dcdcd9]">
               <button type="button" aria-label={view === 'month' ? 'Previous month' : 'Previous week'} onClick={() => (view === 'month' ? shiftMonth(-1) : view === 'days' ? setDay(addDays(dayStart, -2)) : setWeek(addDays(ws, -7)))} className="px-2 py-1.5 hover:bg-surface-3"><ChevronLeft /></button>
-              <button type="button" onClick={() => (view === 'days' ? setDay(TODAY) : setWeek(weekStart(TODAY)))} className="border-x border-[#dcdcd9] px-2.5 text-[12.5px] font-medium hover:bg-surface-3">Today</button>
+              <button type="button" onClick={() => (view === 'days' ? setDay(TODAY) : setWeek(weekStart(TODAY)))} className="border-x border-[#dcdcd9] px-2.5 text-[12.5px] font-medium hover:bg-surface-3">{view === 'days' && dayStart !== TODAY ? 'Back to today' : view !== 'days' && ws !== weekStart(TODAY) ? 'Back to today' : 'Today'}</button>
               <button type="button" aria-label={view === 'month' ? 'Next month' : 'Next week'} onClick={() => (view === 'month' ? shiftMonth(1) : view === 'days' ? setDay(addDays(dayStart, 2)) : setWeek(addDays(ws, 7)))} className="px-2 py-1.5 hover:bg-surface-3"><ChevronRight /></button>
             </div>
             <div className="inline-flex overflow-hidden rounded-md border border-[#dcdcd9] text-[12.5px] font-medium">
@@ -313,12 +314,13 @@ export function WeekBoard() {
       {selected && (
         <div
           className="fixed inset-0 z-40 flex flex-col bg-surface md:static md:z-auto md:h-full md:w-[420px] md:shrink-0"
+          style={{ touchAction: 'pan-y' }}
           onTouchStart={(e) => {
-            // A drag that starts inside a text box, button or the team chips is editing, not a page swipe.
+            // Typing in a box is never a page swipe; anywhere else on the page is fair game.
             const el = e.target as HTMLElement
-            if (el.closest('input, textarea, select, button, a, [draggable="true"]')) { touch.current = null; return }
+            if (el.closest('input, textarea, select')) { touch.current = null; return }
             const t = e.touches[0]
-            touch.current = { x: t.clientX, y: t.clientY }
+            touch.current = { x: t.clientX, y: t.clientY, at: Date.now() }
           }}
           onTouchEnd={(e) => {
             const s0 = touch.current
@@ -327,7 +329,11 @@ export function WeekBoard() {
             const t = e.changedTouches[0]
             const dx = t.clientX - s0.x
             const dy = t.clientY - s0.y
-            if (Math.abs(dx) < 80 || Math.abs(dy) > Math.abs(dx) * 0.5) return
+            // A real sideways swipe: clearly horizontal, far enough, and not a slow drag.
+            if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6 || Date.now() - s0.at > 800) return
+            // Only one move per swipe, even if the browser fires the end event twice.
+            if (Date.now() - lastStep.current < 500) return
+            lastStep.current = Date.now()
             // Events run in time order for the days on screen: swipe right → next event, swipe left → previous.
             step(dx > 0 ? 1 : -1)
           }}
