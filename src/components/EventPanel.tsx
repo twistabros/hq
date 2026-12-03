@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Staff } from '../data/types'
 import { Link } from 'react-router-dom'
 import { EventForm } from './EventForm'
@@ -49,6 +49,27 @@ export function EventPanel({
   const reorderTeam = useStore((s) => s.reorderTeam)
 
   const [editing, setEditing] = useState(false)
+  // Send roster waits 5 s so an accidental click can be cancelled before anything goes to staff.
+  const [countdown, setCountdown] = useState<number | null>(null)
+  const timerRef = useRef<number | null>(null)
+  const cancelSend = () => {
+    if (timerRef.current != null) window.clearInterval(timerRef.current)
+    timerRef.current = null
+    setCountdown(null)
+  }
+  const startSend = () => {
+    if (countdown != null) return
+    let left = 5
+    setCountdown(left)
+    timerRef.current = window.setInterval(() => {
+      left -= 1
+      if (left <= 0) {
+        cancelSend()
+        sendRoster(event.id)
+      } else setCountdown(left)
+    }, 1000)
+  }
+  useEffect(() => cancelSend, [event.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const st = eventStatus(event, TODAY)
   const meta = statusMeta[st]
   const carName = carLabel(cars, event.runSheet.carId)
@@ -326,12 +347,21 @@ export function EventPanel({
         <div className="border-t border-line-2 px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">Send roster</p>
-            <Button variant="primary" disabled={unsent.length === 0} onClick={() => sendRoster(event.id)}>
-              Send roster{unsent.length > 0 && <span className="opacity-70"> · {unsent.length}</span>}
-            </Button>
+            {countdown == null ? (
+              <Button variant="primary" disabled={unsent.length === 0} onClick={startSend}>
+                Send roster{unsent.length > 0 && <span className="opacity-70"> · {unsent.length}</span>}
+              </Button>
+            ) : (
+              <span className="flex items-center gap-2">
+                <span className="text-[12.5px] font-medium text-warn-ink">Sending in {countdown}…</span>
+                <Button onClick={cancelSend}>Cancel</Button>
+              </span>
+            )}
           </div>
           <p className="mt-1 text-[11px] text-muted">
-            {unsent.length > 0 ? `${unsent.length} on the team haven't been sent this roster yet.` : event.runSheet.team.length === 0 ? 'Assign staff first.' : 'Everyone on the team has been sent this roster.'}
+            {countdown != null
+              ? `Going to ${unsent.length} staff in ${countdown} second${countdown === 1 ? '' : 's'} — press Cancel if that was a mistake.`
+              : unsent.length > 0 ? `${unsent.length} on the team haven't been sent this roster yet.` : event.runSheet.team.length === 0 ? 'Assign staff first.' : 'Everyone on the team has been sent this roster.'}
           </p>
         </div>
         <div className="border-t border-line-2 px-4 py-3">
