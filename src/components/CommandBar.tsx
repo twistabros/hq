@@ -31,7 +31,7 @@ export function CommandBar({ onClose }: { onClose: () => void }) {
       onClose()
     }
     const pages: Item[] = [
-      { id: 'p1', label: 'Week board', group: 'Go to', icon: CalendarIcon, run: go('/') },
+      { id: 'p1', label: 'Roster', group: 'Go to', icon: CalendarIcon, run: go('/') },
       { id: 'p2', label: 'Events', group: 'Go to', icon: ListIcon, run: go('/events') },
       { id: 'p3', label: 'Availability', group: 'Go to', icon: CheckIcon, run: go('/availability') },
       { id: 'p4', label: 'Reports', group: 'Go to', icon: InboxIcon, run: go('/reports') },

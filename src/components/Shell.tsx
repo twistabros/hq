@@ -13,7 +13,7 @@ const sections: { title: string; items: NavItem[] }[] = [
   {
     title: 'Operations',
     items: [
-      { to: '/', label: 'Week board', icon: CalendarIcon, end: true },
+      { to: '/', label: 'Roster', icon: CalendarIcon, end: true },
       { to: '/events', label: 'Events', icon: ListIcon },
       { to: '/availability', label: 'Availability', icon: CheckIcon },
       { to: '/reports', label: 'Reports', icon: InboxIcon, badge: true },

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { eventStatus, trailerClashes, trailerLabel, trailerSlots, useStore } from '../../store/useStore'
 import { TODAY, addDays, dayLong, dayShort, iso, parse, stamp, toLocal, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES, MONTHS_FULL } from '../../lib/date'
-import { Avatar, Button, Dot, EmptySlot, Kbd, cx } from '../../components/ui'
+import { Avatar, Button, Dot, Kbd, cx } from '../../components/ui'
 import { ChevronLeft, ChevronRight } from '../../components/icons'
 import { EventPanel, statusMeta } from '../../components/EventPanel'
 import { AssignPanel } from '../../components/AssignPanel'
@@ -14,7 +14,7 @@ const borderByStatus: Record<ReturnType<typeof eventStatus>, string> = {
   needs: 'border-l-brand',
   declined: 'border-l-brand',
   unconfirmed: 'border-l-gold',
-  confirmed: 'border-l-ok',
+  confirmed: 'border-l-ok bg-ok-tint border-[#b9e6c8] hover:border-[#8fd3a8]', // whole card goes light green once everyone has confirmed
   done: 'border-l-[#c9c9c5] opacity-80',
 }
 
@@ -269,10 +269,6 @@ export function WeekBoard() {
                         staffNames={Object.fromEntries(staff.map((s) => [s.id, s.name]))}
                         staffPhotos={Object.fromEntries(staff.map((s) => [s.id, s.photoUrl ?? null]))}
                         onClick={() => select(e.id === selectedId ? null : e.id)}
-                        onSlot={() => {
-                          select(e.id)
-                          setPanel({ mode: 'assign', tab: 'staff' })
-                        }}
                       />
                     ))}
                   </div>
@@ -334,7 +330,6 @@ function EventCard({
   staffNames,
   staffPhotos,
   onClick,
-  onSlot,
 }: {
   event: Event
   selected: boolean
@@ -343,7 +338,6 @@ function EventCard({
   staffNames: Record<string, string>
   staffPhotos?: Record<string, string | null>
   onClick: () => void
-  onSlot: () => void
 }) {
   const st = eventStatus(e, TODAY)
   const empty = Math.max(0, e.neededCrew - e.runSheet.team.length)
@@ -375,7 +369,7 @@ function EventCard({
           {e.runSheet.team.map((id) => (
             <Avatar key={id} name={staffNames[id] ?? id} src={staffPhotos?.[id]} size={22} stacked tone={e.crewStatus[id] === 'confirmed' ? undefined : e.crewStatus[id] === 'declined' ? 'declined' : 'unconfirmed'} />
           ))}
-          {st !== 'done' && Array.from({ length: empty }).map((_, i) => <EmptySlot key={i} size={22} stacked onClick={onSlot} />)}
+          {st !== 'done' && empty > 0 && <span className="ml-1 text-[10.5px] font-semibold text-bad-ink">needs {empty}</span>}
         </span>
       </span>
     </div>
