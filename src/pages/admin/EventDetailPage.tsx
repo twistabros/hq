@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { eventStatus, useStore } from '../../store/useStore'
 import { STANDING_RULES } from '../../data/types'
-import { TODAY, dayFull, dayLong, fmtDuration, stamp, weekStart } from '../../lib/date'
+import { TODAY, dayFull, dayLong, stamp, weekStart } from '../../lib/date'
 import { Button, Card, CardHeader, Chip, Kbd, Tag, cx } from '../../components/ui'
 import { EventPanel, statusMeta } from '../../components/EventPanel'
 import { AssignPanel } from '../../components/AssignPanel'
@@ -66,7 +66,7 @@ export function EventDetailPage() {
           </div>
           <h1 className="text-[22px] font-semibold tracking-tight">{event.title}</h1>
           <p className="mt-1.5 text-[13.5px] text-ink-2">
-            Trade {event.start} – {event.end} · {event.venue}, {event.address} · {event.km} km from warehouse · ~{fmtDuration(event.mins)}
+            Trade {event.start} – {event.end} · {event.venue}, {event.address}
           </p>
         </div>
         <p className="text-xs text-muted">From Google Calendar · synced 2 min ago</p>

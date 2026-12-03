@@ -5,7 +5,7 @@ import { EventForm } from './EventForm'
 import { DraftInput, DraftTextarea } from './DraftInput'
 import type { CrewStatus, Event } from '../data/types'
 import { carClashes, carLabel, driveToVenue, eventStatus, findGenerator, isCustom, setTrailerSlot, trailerClashes, trailerLabel, trailerSlots, useStore } from '../store/useStore'
-import { NOW, TODAY, dayFull, fmtDuration, stamp, toMin } from '../lib/date'
+import { NOW, TODAY, dayFull, stamp, toMin } from '../lib/date'
 import { Avatar, Button, Chip, EmptySlot, Kbd, Tag, cx, inputCls, type Tone } from './ui'
 import { ExternalIcon, PinIcon, XIcon } from './icons'
 
@@ -141,7 +141,7 @@ export function EventPanel({
                   className={cx(inputCls, 'h-7 w-[118px] font-semibold')}
                 />
                 <span className="text-[11px] text-muted">
-                  Exit warehouse · {fmtDuration(event.mins)} drive · arrive {event.arrival} · 5 min late = 1 h unpaid
+                  Exit warehouse · 5 min late = 1 h unpaid
                 </span>
               </span>
             </div>
@@ -174,7 +174,7 @@ export function EventPanel({
                   )
                 })}
                 <button type="button" onClick={() => onAssign('trailer', trailerSlots(event).length)} className="text-[11px] text-muted hover:text-ink">
-                  + slot
+                  + more
                 </button>
               </span>
             </div>
@@ -248,7 +248,6 @@ export function EventPanel({
             <div className="min-w-0 text-[12.5px]">
               <p className="font-medium">{event.venue}</p>
               <p className="text-muted">{event.address}</p>
-              <p className="text-muted">{event.km} km from warehouse · ~{fmtDuration(event.mins)} · arrive {event.arrival} · closes {event.closing}</p>
             </div>
           </div>
         </div>
@@ -429,7 +428,7 @@ function TeamSlots({ event, staff, onRemove, onReorder, onFill, onAddSlot }: { e
         )
       })}
       <button type="button" onClick={onAddSlot} className="text-[11px] text-muted hover:text-ink">
-        + slot
+        + more
       </button>
     </span>
   )

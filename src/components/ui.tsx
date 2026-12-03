@@ -116,7 +116,7 @@ export function Avatar({
   )
 }
 
-export function EmptySlot({ size = 26, onClick, className, stacked, label = 'Open slot' }: { size?: number; onClick?: () => void; className?: string; stacked?: boolean; label?: string }) {
+export function EmptySlot({ size = 26, onClick, className, stacked, label = 'Add more' }: { size?: number; onClick?: () => void; className?: string; stacked?: boolean; label?: string }) {
   return (
     <button
       type="button"
