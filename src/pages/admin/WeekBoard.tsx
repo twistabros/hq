@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { eventStatus, trailerClashes, trailerLabel, trailerSlots, useStore } from '../../store/useStore'
 import { TODAY, addDays, dayLong, dayShort, iso, parse, stamp, toLocal, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES, MONTHS_FULL } from '../../lib/date'
-import { Avatar, Button, Dot, Kbd, cx } from '../../components/ui'
+import { Avatar, Button, Dot, EmptySlot, Kbd, cx } from '../../components/ui'
 import { ChevronLeft, ChevronRight } from '../../components/icons'
 import { EventPanel, statusMeta } from '../../components/EventPanel'
 import { AssignPanel } from '../../components/AssignPanel'
@@ -270,6 +270,10 @@ export function WeekBoard() {
                         staffNames={Object.fromEntries(staff.map((s) => [s.id, s.name]))}
                         staffPhotos={Object.fromEntries(staff.map((s) => [s.id, s.photoUrl ?? null]))}
                         onClick={() => select(e.id === selectedId ? null : e.id)}
+                        onSlot={() => {
+                          select(e.id)
+                          setPanel({ mode: 'assign', tab: 'staff' })
+                        }}
                       />
                     ))}
                   </div>
@@ -331,6 +335,7 @@ function EventCard({
   staffNames,
   staffPhotos,
   onClick,
+  onSlot,
 }: {
   event: Event
   selected: boolean
@@ -339,6 +344,7 @@ function EventCard({
   staffNames: Record<string, string>
   staffPhotos?: Record<string, string | null>
   onClick: () => void
+  onSlot: () => void
 }) {
   const st = eventStatus(e, TODAY)
   const empty = Math.max(0, e.neededCrew - e.runSheet.team.length)
@@ -370,7 +376,7 @@ function EventCard({
           {e.runSheet.team.map((id) => (
             <Avatar key={id} name={staffNames[id] ?? id} src={staffPhotos?.[id]} size={22} stacked tone={e.crewStatus[id] === 'confirmed' ? undefined : e.crewStatus[id] === 'declined' ? 'declined' : 'unconfirmed'} />
           ))}
-          {st !== 'done' && empty > 0 && <span className="ml-1 text-[10.5px] font-semibold text-warn-ink">needs {empty}</span>}
+          {st !== 'done' && Array.from({ length: empty }).map((_, i) => <EmptySlot key={i} size={22} stacked onClick={onSlot} />)}
         </span>
       </span>
     </div>
