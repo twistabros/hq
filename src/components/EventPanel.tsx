@@ -7,7 +7,6 @@ import type { CrewStatus, Event } from '../data/types'
 import { carClashes, carLabel, driveToVenue, eventStatus, findGenerator, isCustom, setTrailerSlot, trailerClashes, trailerLabel, trailerSlots, useStore } from '../store/useStore'
 import { NOW, TODAY, dayFull, stamp, toMin } from '../lib/date'
 import { Avatar, Button, Chip, EmptySlot, Kbd, Tag, cx, inputCls, type Tone } from './ui'
-import { SITE } from '../lib/supabase'
 import { ExternalIcon, PinIcon, XIcon } from './icons'
 
 export const statusMeta: Record<ReturnType<typeof eventStatus>, { label: string; tone: Tone }> = {
@@ -55,7 +54,8 @@ export function EventPanel({
   const [justSent, setJustSent] = useState(false) // green 'sent' state for 6 s after a send
   const [copied, setCopied] = useState<string | null>(null)
   const copyLink = (staffId: string) => {
-    const url = `${SITE}/s/${event.crewTokens?.[staffId] ?? ''}`
+    // Use the address this site is actually open on, so the link opens even if the custom domain isn't live yet.
+    const url = `${window.location.origin}/s/${event.crewTokens?.[staffId] ?? ''}`
     const done = () => { setCopied(staffId); window.setTimeout(() => setCopied((c) => (c === staffId ? null : c)), 2000) }
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(done, () => window.prompt('Copy this link', url))
     else window.prompt('Copy this link', url)
