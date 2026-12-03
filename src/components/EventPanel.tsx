@@ -7,6 +7,7 @@ import type { CrewStatus, Event } from '../data/types'
 import { carClashes, carLabel, driveToVenue, eventStatus, findGenerator, isCustom, setTrailerSlot, trailerClashes, trailerLabel, trailerSlots, useStore } from '../store/useStore'
 import { NOW, TODAY, dayFull, stamp, toMin } from '../lib/date'
 import { Avatar, Button, Chip, EmptySlot, Kbd, Tag, cx, inputCls, type Tone } from './ui'
+import { SITE } from '../lib/supabase'
 import { ExternalIcon, PinIcon, XIcon } from './icons'
 
 export const statusMeta: Record<ReturnType<typeof eventStatus>, { label: string; tone: Tone }> = {
@@ -52,6 +53,13 @@ export function EventPanel({
   // Send roster waits 6 s so an accidental click can be cancelled before anything goes to staff.
   const [countdown, setCountdown] = useState<number | null>(null)
   const [justSent, setJustSent] = useState(false) // green 'sent' state for 6 s after a send
+  const [copied, setCopied] = useState<string | null>(null)
+  const copyLink = (staffId: string) => {
+    const url = `${SITE}/s/${event.crewTokens?.[staffId] ?? ''}`
+    const done = () => { setCopied(staffId); window.setTimeout(() => setCopied((c) => (c === staffId ? null : c)), 2000) }
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(done, () => window.prompt('Copy this link', url))
+    else window.prompt('Copy this link', url)
+  }
   const timerRef = useRef<number | null>(null)
   const cancelSend = () => {
     if (timerRef.current != null) window.clearInterval(timerRef.current)
@@ -117,7 +125,7 @@ export function EventPanel({
           <div className="mt-3 flex flex-wrap gap-2">
             <Button onClick={() => onAssign('staff')}>Assign staff</Button>
             <Button onClick={() => setEditing(true)}>Edit</Button>
-            <Link to={`/events/${event.id}`} className="inline-flex h-[30px] items-center gap-1.5 rounded-md border border-[#dcdcd9] px-2.5 text-[12.5px] font-medium text-ink-2 hover:border-[#b8b8b4]">
+            <Link to={`/events/${event.id}`} className="hidden h-[30px] items-center md:inline-flex gap-1.5 rounded-md border border-[#dcdcd9] px-2.5 text-[12.5px] font-medium text-ink-2 hover:border-[#b8b8b4]">
               Full page <ExternalIcon width={13} height={13} />
             </Link>
           </div>
@@ -318,6 +326,9 @@ export function EventPanel({
                     </span>
                     <span className="flex items-center gap-1.5">
                       <Chip tone={crewMeta[cs].tone}>{crewMeta[cs].label}</Chip>
+                      {event.crewTokens?.[id] && (
+                        <Button size="sm" title="Copy this person's roster link" onClick={() => copyLink(id)}>{copied === id ? 'Copied ✓' : 'Link'}</Button>
+                      )}
                       {cs === 'sent' && (
                         <Button size="sm" onClick={() => nudgeCrew(event.id, id)}>Nudge</Button>
                       )}

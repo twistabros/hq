@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { eventStatus, trailerClashes, trailerLabel, trailerSlots, useStore } from '../../store/useStore'
 import { TODAY, addDays, dayLong, dayShort, iso, parse, stamp, toLocal, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES, MONTHS_FULL } from '../../lib/date'
-import { Avatar, Button, Dot, EmptySlot, Kbd, cx } from '../../components/ui'
+import { Avatar, Button, Dot, Kbd, cx } from '../../components/ui'
 import { ChevronLeft, ChevronRight } from '../../components/icons'
 import { EventPanel, statusMeta } from '../../components/EventPanel'
 import { AssignPanel } from '../../components/AssignPanel'
@@ -296,10 +296,6 @@ export function WeekBoard() {
                         staffNames={Object.fromEntries(staff.map((s) => [s.id, s.name]))}
                         staffPhotos={Object.fromEntries(staff.map((s) => [s.id, s.photoUrl ?? null]))}
                         onClick={() => select(e.id === selectedId ? null : e.id)}
-                        onSlot={() => {
-                          select(e.id)
-                          setPanel({ mode: 'assign', tab: 'staff' })
-                        }}
                       />
                     ))}
                   </div>
@@ -317,7 +313,13 @@ export function WeekBoard() {
       {selected && (
         <div
           className="fixed inset-0 z-40 flex flex-col bg-surface md:static md:z-auto md:h-full md:w-[420px] md:shrink-0"
-          onTouchStart={(e) => { const t = e.touches[0]; touch.current = { x: t.clientX, y: t.clientY } }}
+          onTouchStart={(e) => {
+            // A drag that starts inside a text box, button or the team chips is editing, not a page swipe.
+            const el = e.target as HTMLElement
+            if (el.closest('input, textarea, select, button, a, [draggable="true"]')) { touch.current = null; return }
+            const t = e.touches[0]
+            touch.current = { x: t.clientX, y: t.clientY }
+          }}
           onTouchEnd={(e) => {
             const s0 = touch.current
             touch.current = null
@@ -325,8 +327,8 @@ export function WeekBoard() {
             const t = e.changedTouches[0]
             const dx = t.clientX - s0.x
             const dy = t.clientY - s0.y
-            if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return
-            // swipe right → next event, swipe left → previous
+            if (Math.abs(dx) < 80 || Math.abs(dy) > Math.abs(dx) * 0.5) return
+            // Events run in time order for the days on screen: swipe right → next event, swipe left → previous.
             step(dx > 0 ? 1 : -1)
           }}
         >
@@ -361,7 +363,6 @@ function EventCard({
   staffNames,
   staffPhotos,
   onClick,
-  onSlot,
 }: {
   event: Event
   selected: boolean
@@ -370,7 +371,6 @@ function EventCard({
   staffNames: Record<string, string>
   staffPhotos?: Record<string, string | null>
   onClick: () => void
-  onSlot: () => void
 }) {
   const st = eventStatus(e, TODAY)
   const empty = Math.max(0, e.neededCrew - e.runSheet.team.length)
@@ -402,7 +402,7 @@ function EventCard({
           {e.runSheet.team.map((id) => (
             <Avatar key={id} name={staffNames[id] ?? id} src={staffPhotos?.[id]} size={22} stacked tone={e.crewStatus[id] === 'confirmed' ? undefined : e.crewStatus[id] === 'declined' ? 'declined' : 'unconfirmed'} />
           ))}
-          {st !== 'done' && Array.from({ length: empty }).map((_, i) => <EmptySlot key={i} size={22} stacked onClick={onSlot} />)}
+          {st !== 'done' && empty > 0 && <span className="ml-1 text-[10.5px] font-semibold text-warn-ink">needs {empty}</span>}
         </span>
       </span>
     </div>
