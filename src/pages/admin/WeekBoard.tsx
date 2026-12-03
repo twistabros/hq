@@ -10,9 +10,10 @@ import { EventForm } from '../../components/EventForm'
 import type { Event } from '../../data/types'
 
 const borderByStatus: Record<ReturnType<typeof eventStatus>, string> = {
-  unrostered: 'border-l-brand bg-brand-tint border-dashed border-l-solid',
-  needs: 'border-l-brand',
-  declined: 'border-l-brand',
+  // No red edge on cards — it was too loud. Unfinished events stay plain; the small "needs N" tag says what's missing.
+  unrostered: 'border-l-[#c9c9c5] border-dashed border-l-solid',
+  needs: 'border-l-[#c9c9c5]',
+  declined: 'border-l-[#c9c9c5]',
   unconfirmed: 'border-l-gold',
   confirmed: 'border-l-ok bg-ok-tint border-[#b9e6c8] hover:border-[#8fd3a8]', // whole card goes light green once everyone has confirmed
   done: 'border-l-[#c9c9c5] opacity-80',
@@ -168,7 +169,7 @@ export function WeekBoard() {
           <div className="flex flex-wrap gap-3.5 text-xs text-muted">
             <span className="inline-flex items-center gap-1.5"><Dot tone="ok" />Confirmed</span>
             <span className="inline-flex items-center gap-1.5"><Dot tone="warn" />Awaiting reply</span>
-            <span className="inline-flex items-center gap-1.5"><Dot tone="bad" />Needs staff</span>
+            <span className="inline-flex items-center gap-1.5"><Dot tone="neutral" />Needs staff</span>
           </div>
         </div>
 
@@ -221,7 +222,7 @@ export function WeekBoard() {
                             title={`${e.start} ${e.title} · ${statusMeta[st].label}`}
                             className={cx('flex min-w-0 items-center gap-1.5 rounded px-1.5 py-[3px] text-left text-[11.5px] leading-tight hover:bg-surface-3', e.id === selectedId && 'bg-surface-3 ring-1 ring-ink')}
                           >
-                            <Dot tone={statusMeta[st].tone} />
+                            <Dot tone={statusMeta[st].tone === 'bad' ? 'neutral' : statusMeta[st].tone} />
                             <span className="hidden shrink-0 tabular-nums text-muted @[150px]:inline">{e.start}</span>
                             <span className="truncate font-medium">{e.title}</span>
                           </button>
@@ -369,7 +370,7 @@ function EventCard({
           {e.runSheet.team.map((id) => (
             <Avatar key={id} name={staffNames[id] ?? id} src={staffPhotos?.[id]} size={22} stacked tone={e.crewStatus[id] === 'confirmed' ? undefined : e.crewStatus[id] === 'declined' ? 'declined' : 'unconfirmed'} />
           ))}
-          {st !== 'done' && empty > 0 && <span className="ml-1 text-[10.5px] font-semibold text-bad-ink">needs {empty}</span>}
+          {st !== 'done' && empty > 0 && <span className="ml-1 text-[10.5px] font-semibold text-warn-ink">needs {empty}</span>}
         </span>
       </span>
     </div>
