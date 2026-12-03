@@ -51,6 +51,7 @@ export function EventPanel({
   const [editing, setEditing] = useState(false)
   // Send roster waits 6 s so an accidental click can be cancelled before anything goes to staff.
   const [countdown, setCountdown] = useState<number | null>(null)
+  const [justSent, setJustSent] = useState(false) // green 'sent' state for 6 s after a send
   const timerRef = useRef<number | null>(null)
   const cancelSend = () => {
     if (timerRef.current != null) window.clearInterval(timerRef.current)
@@ -67,6 +68,8 @@ export function EventPanel({
         cancelSend()
         // Unsent people first; if everyone has already had it, resend to the whole team.
         sendRoster(event.id, unsent.length > 0 ? undefined : event.runSheet.team)
+        setJustSent(true)
+        window.setTimeout(() => setJustSent(false), 6000)
       } else setCountdown(left)
     }, 1000)
   }
@@ -232,7 +235,7 @@ export function EventPanel({
                 type="text"
                 value={event.runSheet.lights ?? ''}
                 onCommit={(v) => setRunSheet(event.id, { lights: v === '' ? null : v })}
-                className={cx(inputCls, 'h-7 w-[220px]')}
+                className={cx(inputCls, 'h-7 w-[104px]')}
               />
             </div>
             <div className={row}>
@@ -242,7 +245,7 @@ export function EventPanel({
                   type="text"
                   value={event.runSheet.generatorId ?? ''}
                   onCommit={(v) => setRunSheet(event.id, { generatorId: v === '' ? null : v })}
-                  className={cx(inputCls, 'h-7 w-[220px]')}
+                  className={cx(inputCls, 'h-7 w-[104px]')}
                 />
                 {gen && !gen.returned && <span className="text-[11px] text-bad-ink">not back in warehouse · {gen.where}</span>}
               </span>
@@ -346,24 +349,34 @@ export function EventPanel({
 
         {/* send roster */}
         <div className="border-t border-line-2 px-4 py-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">Send roster</p>
-            {countdown == null ? (
-              <Button variant="primary" disabled={event.runSheet.team.length === 0} onClick={startSend}>
-                {unsent.length > 0 ? <>Send roster<span className="opacity-70"> · {unsent.length}</span></> : 'Resend roster'}
-              </Button>
-            ) : (
-              <span className="flex items-center gap-2">
-                <span className="text-[12.5px] font-medium text-warn-ink">Sending in {countdown}…</span>
-                <Button onClick={cancelSend}>Cancel</Button>
-              </span>
-            )}
-          </div>
-          <p className="mt-1 text-[11px] text-muted">
-            {countdown != null
-              ? `Going to ${unsent.length > 0 ? unsent.length : event.runSheet.team.length} staff in ${countdown} second${countdown === 1 ? '' : 's'} — press Cancel if that was a mistake.`
-              : unsent.length > 0 ? `${unsent.length} on the team haven't been sent this roster yet.` : event.runSheet.team.length === 0 ? 'Assign staff first.' : 'Everyone has had this roster — Resend sends it to the whole team again.'}
-          </p>
+          {(() => {
+            const team = event.runSheet.team.length
+            const going = unsent.length > 0 ? unsent.length : team
+            const allSent = team > 0 && unsent.length === 0
+            const base = 'flex w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-3 text-left text-[13.5px] font-semibold transition-colors'
+            if (countdown != null)
+              return (
+                <div className={cx(base, 'border-[#f5d58a] bg-[#fff4d6] text-[#5a3d00]')}>
+                  <span>Sending in {countdown}… <span className="font-normal">to {going} staff</span></span>
+                  <button type="button" onClick={cancelSend} className="rounded-md border border-[#5a3d00]/30 bg-white px-3 py-1.5 text-[12.5px] font-semibold hover:bg-[#fff8e6]">Cancel</button>
+                </div>
+              )
+            if (justSent || allSent)
+              return (
+                <div className={cx(base, 'border-[#9fdcb5] bg-ok-tint text-ok-ink')}>
+                  <span>✓ Roster sent{justSent ? '' : ' to everyone'}{event.rosterSentAt && !justSent ? <span className="font-normal"> · first sent {stamp(event.rosterSentAt)}</span> : null}</span>
+                  {!justSent && (
+                    <button type="button" onClick={startSend} className="rounded-md border border-ok-ink/30 bg-white px-3 py-1.5 text-[12.5px] font-semibold hover:bg-[#f1fbf4]">Resend</button>
+                  )}
+                </div>
+              )
+            return (
+              <button type="button" disabled={team === 0} onClick={startSend} className={cx(base, 'border-[#9cc3ff] bg-[#e3efff] text-[#143d7a] hover:bg-[#d4e6ff] disabled:cursor-not-allowed disabled:opacity-50')}>
+                <span>Send roster{team > 0 && <span className="font-normal"> · {going} staff</span>}</span>
+                <span className="text-[11.5px] font-normal">{team === 0 ? 'Assign staff first' : '6 s to cancel after you press'}</span>
+              </button>
+            )
+          })()}
         </div>
         <div className="border-t border-line-2 px-4 py-3">
           <p className="flex items-center justify-between pb-1.5 text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">
