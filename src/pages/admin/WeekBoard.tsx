@@ -23,7 +23,6 @@ export function WeekBoard() {
   const events = useStore((s) => s.events)
   const staff = useStore((s) => s.staff)
   const trailers = useStore((s) => s.trailers)
-  const sendRoster = useStore((s) => s.sendRoster)
   const sync = useStore((s) => s.settings.gcal_sync as { status?: string; last_at?: string; error?: string } | undefined)
   const syncing = useStore((s) => s.syncing)
   const syncNow = useStore((s) => s.syncNow)
@@ -123,9 +122,6 @@ export function WeekBoard() {
     return c
   }, [weekEvents])
 
-  const sendAll = () => {
-    for (const e of weekEvents) if (e.runSheet.team.some((id) => e.crewStatus[id] === 'unsent')) sendRoster(e.id)
-  }
 
   return (
     <div className="flex min-h-screen md:h-full md:min-h-0">
