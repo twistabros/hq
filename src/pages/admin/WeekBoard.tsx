@@ -160,6 +160,7 @@ export function WeekBoard() {
           </div>
         </header>
 
+        {view !== 'days' && (
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3.5 md:px-6">
           <p className="text-[13px] text-ink-2">
             <b className="font-semibold">{counts.total} events</b> · <span className="font-semibold text-[#1f7a3e]">{counts.confirmed}</span> rostered ·{' '}
@@ -172,6 +173,7 @@ export function WeekBoard() {
             <span className="inline-flex items-center gap-1.5"><Dot tone="neutral" />Needs staff</span>
           </div>
         </div>
+        )}
 
         <section
           className="min-h-0 flex-1 overflow-auto px-4 pt-3 pb-6 md:px-6"
@@ -246,10 +248,34 @@ export function WeekBoard() {
                 const dt = parse(d)
                 const today = d === TODAY
                 return (
-                  <div key={d} className={cx('flex items-baseline gap-1.5 border-l border-line-2 px-3 py-2.5 text-xs font-semibold tracking-[.04em] uppercase first:border-l-0', today ? 'text-ink' : 'text-muted')}>
-                    <b className={cx('text-[15px] font-semibold', today && 'rounded bg-ink px-1.5 text-white')}>{dt.getDate()}</b>
-                    {DAY_NAMES[dt.getDay()]}
-                    <span className="ml-auto font-normal tracking-normal normal-case text-muted">{byDay[d].length || ''}</span>
+                  <div key={d} className={cx('flex flex-col gap-1 border-l border-line-2 px-3 py-2.5 first:border-l-0', today ? 'text-ink' : 'text-muted')}>
+                    <div className="flex items-baseline gap-1.5 text-xs font-semibold tracking-[.04em] uppercase">
+                      <b className={cx('text-[15px] font-semibold', today && 'rounded bg-ink px-1.5 text-white')}>{dt.getDate()}</b>
+                      {DAY_NAMES[dt.getDay()]}
+                      {view !== 'days' && <span className="ml-auto font-normal tracking-normal normal-case text-muted">{byDay[d].length || ''}</span>}
+                    </div>
+                    {view === 'days' && (() => {
+                      // One quiet line per day: how many events, and how many of them are sorted.
+                      const evs = byDay[d]
+                      const sts = evs.map((e) => eventStatus(e, TODAY))
+                      const ok = sts.filter((x) => x === 'confirmed' || x === 'done').length
+                      const waiting = sts.filter((x) => x === 'unconfirmed').length
+                      const need = evs.length - ok - waiting
+                      return (
+                        <p className="text-[12px] font-normal tracking-normal normal-case text-ink-2">
+                          {evs.length === 0 ? (
+                            <span className="text-faint">No events</span>
+                          ) : (
+                            <>
+                              <b className="font-semibold">{evs.length} {evs.length === 1 ? 'event' : 'events'}</b>
+                              {ok > 0 && <> · <span className="font-semibold text-ok-ink">{ok}</span> rostered</>}
+                              {waiting > 0 && <> · <span className="font-semibold text-warn-ink">{waiting}</span> awaiting reply</>}
+                              {need > 0 && <> · <span className="font-semibold">{need}</span> {need === 1 ? 'needs' : 'need'} staff</>}
+                            </>
+                          )}
+                        </p>
+                      )
+                    })()}
                   </div>
                 )
               })}

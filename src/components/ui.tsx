@@ -125,7 +125,7 @@ export function EmptySlot({ size = 26, onClick, className, stacked, label = 'Add
       onClick={onClick}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.5) }}
       className={cx(
-        'inline-flex shrink-0 items-center justify-center rounded-full border-[1.5px] border-dashed border-[#b8b8b4] bg-surface text-muted leading-none hover:border-brand hover:text-brand',
+        'inline-flex shrink-0 items-center justify-center rounded-full border-[1.5px] border-dashed border-[#b8b8b4] bg-surface text-muted leading-none hover:border-ink hover:text-ink',
         stacked && '-ml-1.5 first:ml-0',
         className,
       )}
