@@ -65,7 +65,8 @@ export function EventPanel({
       left -= 1
       if (left <= 0) {
         cancelSend()
-        sendRoster(event.id)
+        // Unsent people first; if everyone has already had it, resend to the whole team.
+        sendRoster(event.id, unsent.length > 0 ? undefined : event.runSheet.team)
       } else setCountdown(left)
     }, 1000)
   }
@@ -348,8 +349,8 @@ export function EventPanel({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">Send roster</p>
             {countdown == null ? (
-              <Button variant="primary" disabled={unsent.length === 0} onClick={startSend}>
-                Send roster{unsent.length > 0 && <span className="opacity-70"> · {unsent.length}</span>}
+              <Button variant="primary" disabled={event.runSheet.team.length === 0} onClick={startSend}>
+                {unsent.length > 0 ? <>Send roster<span className="opacity-70"> · {unsent.length}</span></> : 'Resend roster'}
               </Button>
             ) : (
               <span className="flex items-center gap-2">
@@ -360,8 +361,8 @@ export function EventPanel({
           </div>
           <p className="mt-1 text-[11px] text-muted">
             {countdown != null
-              ? `Going to ${unsent.length} staff in ${countdown} second${countdown === 1 ? '' : 's'} — press Cancel if that was a mistake.`
-              : unsent.length > 0 ? `${unsent.length} on the team haven't been sent this roster yet.` : event.runSheet.team.length === 0 ? 'Assign staff first.' : 'Everyone on the team has been sent this roster.'}
+              ? `Going to ${unsent.length > 0 ? unsent.length : event.runSheet.team.length} staff in ${countdown} second${countdown === 1 ? '' : 's'} — press Cancel if that was a mistake.`
+              : unsent.length > 0 ? `${unsent.length} on the team haven't been sent this roster yet.` : event.runSheet.team.length === 0 ? 'Assign staff first.' : 'Everyone has had this roster — Resend sends it to the whole team again.'}
           </p>
         </div>
         <div className="border-t border-line-2 px-4 py-3">
