@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { eventStatus, trailerClashes, trailerLabel, trailerSlots, useStore } from '../../store/useStore'
-import { TODAY, addDays, dayShort, iso, parse, stamp, toLocal, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES, MONTHS_FULL } from '../../lib/date'
+import { TODAY, addDays, dayLong, dayShort, iso, parse, stamp, toLocal, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES, MONTHS_FULL } from '../../lib/date'
 import { Avatar, Button, Dot, EmptySlot, Kbd, cx } from '../../components/ui'
 import { ChevronLeft, ChevronRight } from '../../components/icons'
 import { EventPanel, statusMeta } from '../../components/EventPanel'
@@ -32,8 +32,10 @@ export function WeekBoard() {
 
   const ws = weekStart(params.get('week') ?? TODAY)
   const selectedId = params.get('event')
-  const view: 'week' | 'month' = params.get('view') === 'month' ? 'month' : 'week'
-  const days = weekDays(ws)
+  const view: 'week' | 'month' | 'days' = params.get('view') === 'month' ? 'month' : params.get('view') === 'days' ? 'days' : 'week'
+  const dayStart = params.get('day') ?? TODAY
+  const twoDays = [dayStart, addDays(dayStart, 1)]
+  const days = view === 'days' ? twoDays : weekDays(ws)
 
   // month view: the month that contains the current week's Thursday, laid out Mon → Sun
   const anchor = parse(addDays(ws, 3))
@@ -41,12 +43,20 @@ export function WeekBoard() {
   const monthStart = weekStart(monthFirst)
   const monthDays = Array.from({ length: 42 }, (_, i) => addDays(monthStart, i)).filter((d, i) => i < 35 || d.slice(0, 7) === monthFirst.slice(0, 7) || addDays(monthStart, 35).slice(0, 7) === monthFirst.slice(0, 7))
   const monthLabel = `${MONTHS_FULL[anchor.getMonth()]} ${anchor.getFullYear()}`
-  const setView = (v: 'week' | 'month') => {
+  const setView = (v: 'week' | 'month' | 'days') => {
     const next = new URLSearchParams(params)
-    if (v === 'month') next.set('view', 'month')
-    else next.delete('view')
+    if (v === 'week') next.delete('view')
+    else next.set('view', v)
+    if (v === 'days' && !next.get('day')) next.set('day', TODAY)
     setParams(next, { replace: true })
   }
+  const setDay = (d: string) => {
+    const next = new URLSearchParams(params)
+    next.set('day', d)
+    next.set('week', weekStart(d))
+    setParams(next, { replace: true })
+  }
+  const boardTouch = useRef<{ x: number; y: number } | null>(null)
   const shiftMonth = (n: number) => {
     const d = new Date(anchor.getFullYear(), anchor.getMonth() + n, 1)
     setWeek(weekStart(iso(d)))
@@ -124,15 +134,16 @@ export function WeekBoard() {
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 md:px-6">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-[16px] font-semibold tracking-tight">
-              {view === 'month' ? monthLabel : `Week ${weekNumber(ws)} · ${weekLabel(ws)}`}
+              {view === 'month' ? monthLabel : view === 'days' ? `${dayLong(twoDays[0])} – ${dayLong(twoDays[1])}` : `Week ${weekNumber(ws)} · ${weekLabel(ws)}`}
             </h1>
             <div className="inline-flex overflow-hidden rounded-md border border-[#dcdcd9]">
-              <button type="button" aria-label={view === 'month' ? 'Previous month' : 'Previous week'} onClick={() => (view === 'month' ? shiftMonth(-1) : setWeek(addDays(ws, -7)))} className="px-2 py-1.5 hover:bg-surface-3"><ChevronLeft /></button>
-              <button type="button" onClick={() => setWeek(weekStart(TODAY))} className="border-x border-[#dcdcd9] px-2.5 text-[12.5px] font-medium hover:bg-surface-3">Today</button>
-              <button type="button" aria-label={view === 'month' ? 'Next month' : 'Next week'} onClick={() => (view === 'month' ? shiftMonth(1) : setWeek(addDays(ws, 7)))} className="px-2 py-1.5 hover:bg-surface-3"><ChevronRight /></button>
+              <button type="button" aria-label={view === 'month' ? 'Previous month' : 'Previous week'} onClick={() => (view === 'month' ? shiftMonth(-1) : view === 'days' ? setDay(addDays(dayStart, -2)) : setWeek(addDays(ws, -7)))} className="px-2 py-1.5 hover:bg-surface-3"><ChevronLeft /></button>
+              <button type="button" onClick={() => (view === 'days' ? setDay(TODAY) : setWeek(weekStart(TODAY)))} className="border-x border-[#dcdcd9] px-2.5 text-[12.5px] font-medium hover:bg-surface-3">Today</button>
+              <button type="button" aria-label={view === 'month' ? 'Next month' : 'Next week'} onClick={() => (view === 'month' ? shiftMonth(1) : view === 'days' ? setDay(addDays(dayStart, 2)) : setWeek(addDays(ws, 7)))} className="px-2 py-1.5 hover:bg-surface-3"><ChevronRight /></button>
             </div>
             <div className="inline-flex overflow-hidden rounded-md border border-[#dcdcd9] text-[12.5px] font-medium">
-              <button type="button" onClick={() => setView('week')} className={cx('px-2.5 py-1.5', view === 'week' ? 'bg-ink text-white' : 'hover:bg-surface-3')}>Week</button>
+              <button type="button" onClick={() => setView('days')} className={cx('px-2.5 py-1.5', view === 'days' ? 'bg-ink text-white' : 'hover:bg-surface-3')}>2 days</button>
+              <button type="button" onClick={() => setView('week')} className={cx('border-l border-[#dcdcd9] px-2.5 py-1.5', view === 'week' ? 'bg-ink text-white' : 'hover:bg-surface-3')}>Week</button>
               <button type="button" onClick={() => setView('month')} className={cx('border-l border-[#dcdcd9] px-2.5 py-1.5', view === 'month' ? 'bg-ink text-white' : 'hover:bg-surface-3')}>Month</button>
             </div>
             <button
@@ -168,7 +179,21 @@ export function WeekBoard() {
           </div>
         </div>
 
-        <section className="min-h-0 flex-1 overflow-auto px-4 pt-3 pb-6 md:px-6">
+        <section
+          className="min-h-0 flex-1 overflow-auto px-4 pt-3 pb-6 md:px-6"
+          onTouchStart={(e) => { if (view === 'days') { const t = e.touches[0]; boardTouch.current = { x: t.clientX, y: t.clientY } } }}
+          onTouchEnd={(e) => {
+            const s0 = boardTouch.current
+            boardTouch.current = null
+            if (!s0 || view !== 'days' || selected) return
+            const t = e.changedTouches[0]
+            const dx = t.clientX - s0.x
+            const dy = t.clientY - s0.y
+            if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return
+            // swipe left → forward two days, swipe right → back two days
+            setDay(addDays(dayStart, dx < 0 ? 2 : -2))
+          }}
+        >
           {view === 'month' && (
             <div className="min-w-[840px] overflow-hidden rounded-[10px] border border-line bg-surface">
               <div className="grid grid-cols-7 border-b border-line-2 bg-surface-2">
@@ -220,9 +245,9 @@ export function WeekBoard() {
               </div>
             </div>
           )}
-          {view === 'week' && (
-          <div className="min-w-[980px] overflow-hidden rounded-[10px] border border-line bg-surface">
-            <div className="grid grid-cols-7 border-b border-line-2 bg-surface-2">
+          {view !== 'month' && (
+          <div className={cx('overflow-hidden rounded-[10px] border border-line bg-surface', view === 'week' && 'min-w-[980px]')}>
+            <div className={cx('grid border-b border-line-2 bg-surface-2', view === 'days' ? 'grid-cols-2' : 'grid-cols-7')}>
               {days.map((d) => {
                 const dt = parse(d)
                 const today = d === TODAY
@@ -235,7 +260,7 @@ export function WeekBoard() {
                 )
               })}
             </div>
-            <div className="grid min-h-[560px] grid-cols-7">
+            <div className={cx('grid min-h-[560px]', view === 'days' ? 'grid-cols-2' : 'grid-cols-7')}>
               {days.map((d) => {
                 const weekend = parse(d).getDay() === 0 || parse(d).getDay() === 6
                 return (
@@ -264,7 +289,7 @@ export function WeekBoard() {
           </div>
           )}
           <p className="mt-3 text-xs text-muted">
-            {view === 'month' ? 'Click a date to open that week. ' : ''}Click an event to open it. <Kbd>⌘K</Kbd> to jump anywhere · <Kbd>esc</Kbd> closes the panel.
+            {view === 'month' ? 'Click a date to open that week. ' : view === 'days' ? 'Swipe left or right for the next or previous two days. ' : ''}Click an event to open it. <Kbd>⌘K</Kbd> to jump anywhere · <Kbd>esc</Kbd> closes the panel.
           </p>
         </section>
       </div>
