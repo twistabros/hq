@@ -90,9 +90,6 @@ export function EventPanel({
             </Button>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button variant="primary" disabled={unsent.length === 0} onClick={() => sendRoster(event.id)}>
-              Send roster{unsent.length > 0 && <span className="opacity-70">· {unsent.length}</span>}
-            </Button>
             <Button onClick={() => onAssign('staff')}>Assign staff</Button>
             <Button onClick={() => setEditing(true)}>Edit</Button>
             <Link to={`/events/${event.id}`} className="inline-flex h-[30px] items-center gap-1.5 rounded-md border border-[#dcdcd9] px-2.5 text-[12.5px] font-medium text-ink-2 hover:border-[#b8b8b4]">
@@ -231,6 +228,17 @@ export function EventPanel({
           </div>
         </div>
 
+        {/* notes */}
+        <div className="mt-3 border-t border-line-2 px-4 py-3">
+          <p className="pb-1.5 text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">Priority notes <span className="font-normal tracking-normal normal-case">· this event only</span></p>
+          <DraftTextarea
+            value={event.priorityNotes}
+            onCommit={(v) => setEventField(event.id, { priorityNotes: v })}
+            placeholder="Anything the team must know for this event…"
+            rows={2}
+            className="w-full resize-y rounded-md border border-[#dcdcd9] bg-[#f3fbe3] px-2.5 py-2 text-[13px] leading-relaxed outline-none focus:border-ink"
+          />
+        </div>
         {/* where */}
         <div className="mt-3 border-t border-line-2 px-4 py-3">
           <div className="flex items-start gap-2.5">
@@ -314,16 +322,17 @@ export function EventPanel({
           </div>
         )}
 
-        {/* notes */}
+        {/* send roster */}
         <div className="border-t border-line-2 px-4 py-3">
-          <p className="pb-1.5 text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">Priority notes <span className="font-normal tracking-normal normal-case">· this event only</span></p>
-          <DraftTextarea
-            value={event.priorityNotes}
-            onCommit={(v) => setEventField(event.id, { priorityNotes: v })}
-            placeholder="Anything the team must know for this event…"
-            rows={2}
-            className="w-full resize-y rounded-md border border-[#dcdcd9] bg-[#f3fbe3] px-2.5 py-2 text-[13px] leading-relaxed outline-none focus:border-ink"
-          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">Send roster</p>
+            <Button variant="primary" disabled={unsent.length === 0} onClick={() => sendRoster(event.id)}>
+              Send roster{unsent.length > 0 && <span className="opacity-70"> · {unsent.length}</span>}
+            </Button>
+          </div>
+          <p className="mt-1 text-[11px] text-muted">
+            {unsent.length > 0 ? `${unsent.length} on the team haven't been sent this roster yet.` : event.runSheet.team.length === 0 ? 'Assign staff first.' : 'Everyone on the team has been sent this roster.'}
+          </p>
         </div>
         <div className="border-t border-line-2 px-4 py-3">
           <p className="flex items-center justify-between pb-1.5 text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">

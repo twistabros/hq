@@ -160,9 +160,6 @@ export function WeekBoard() {
           </div>
           <div className="flex items-center gap-2">
             <Button onClick={() => setAdding(true)}>+ Event</Button>
-            <Button variant="primary" disabled={counts.unsent === 0} onClick={sendAll}>
-              Send rosters {counts.unsent > 0 && <span className="opacity-70">· {counts.unsent}</span>}
-            </Button>
           </div>
         </header>
 
