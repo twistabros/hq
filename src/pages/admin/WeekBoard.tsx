@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { eventStatus, trailerClashes, trailerLabel, trailerSlots, useStore } from '../../store/useStore'
-import { TODAY, addDays, dayShort, iso, parse, stamp, toLocal, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES, MONTHS_FULL } from '../../lib/date'
+import { TODAY, addDays, dayShort, iso, parse, stamp, toLocal, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES, MONTHS, MONTHS_FULL } from '../../lib/date'
 import { Avatar, Button, Dot, EmptySlot, Kbd, cx } from '../../components/ui'
 import { ChevronLeft, ChevronRight } from '../../components/icons'
 import { EventPanel, statusMeta } from '../../components/EventPanel'
@@ -18,6 +18,8 @@ const borderByStatus: Record<ReturnType<typeof eventStatus>, string> = {
   done: 'border-l-[#c9c9c5] opacity-80',
 }
 
+type View = 'week' | 'month' | '2days'
+
 export function WeekBoard() {
   const [params, setParams] = useSearchParams()
   const events = useStore((s) => s.events)
@@ -32,8 +34,20 @@ export function WeekBoard() {
 
   const ws = weekStart(params.get('week') ?? TODAY)
   const selectedId = params.get('event')
-  const view: 'week' | 'month' = params.get('view') === 'month' ? 'month' : 'week'
+  const viewParam = params.get('view')
+  const view: View = viewParam === 'month' ? 'month' : viewParam === '2days' ? '2days' : 'week'
   const days = weekDays(ws)
+
+  // 2-day view (phone-friendly): the day in ?day= on the left, the next day on the right
+  const dayParam = params.get('day')
+  const day2 = dayParam && /^\d{4}-\d{2}-\d{2}$/.test(dayParam) ? dayParam : TODAY
+  const pairDays = useMemo(() => [day2, addDays(day2, 1)], [day2])
+  const pairLabel = (() => {
+    const a = parse(pairDays[0])
+    const b = parse(pairDays[1])
+    if (a.getMonth() === b.getMonth()) return `${DAY_NAMES[a.getDay()]} ${a.getDate()} – ${DAY_NAMES[b.getDay()]} ${b.getDate()} ${MONTHS[b.getMonth()]}`
+    return `${DAY_NAMES[a.getDay()]} ${a.getDate()} ${MONTHS[a.getMonth()]} – ${DAY_NAMES[b.getDay()]} ${b.getDate()} ${MONTHS[b.getMonth()]}`
+  })()
 
   // month view: the month that contains the current week's Thursday, laid out Mon → Sun
   const anchor = parse(addDays(ws, 3))
@@ -41,10 +55,18 @@ export function WeekBoard() {
   const monthStart = weekStart(monthFirst)
   const monthDays = Array.from({ length: 42 }, (_, i) => addDays(monthStart, i)).filter((d, i) => i < 35 || d.slice(0, 7) === monthFirst.slice(0, 7) || addDays(monthStart, 35).slice(0, 7) === monthFirst.slice(0, 7))
   const monthLabel = `${MONTHS_FULL[anchor.getMonth()]} ${anchor.getFullYear()}`
-  const setView = (v: 'week' | 'month') => {
+  const setView = (v: View) => {
     const next = new URLSearchParams(params)
-    if (v === 'month') next.set('view', 'month')
-    else next.delete('view')
+    if (v === 'week') next.delete('view')
+    else next.set('view', v)
+    if (v === '2days') {
+      // land on today if it's in the week being looked at, else the week's Monday
+      if (view !== '2days') next.set('day', days.includes(TODAY) ? TODAY : ws)
+    } else {
+      // keep the week in step with where the 2-day view was
+      if (view === '2days') next.set('week', weekStart(day2))
+      next.delete('day')
+    }
     setParams(next, { replace: true })
   }
   const shiftMonth = (n: number) => {
@@ -57,6 +79,15 @@ export function WeekBoard() {
     next.set('week', d)
     setParams(next, { replace: true })
   }
+  const setDay = (d: string) => {
+    const next = new URLSearchParams(params)
+    next.set('day', d)
+    next.set('week', weekStart(d))
+    setParams(next, { replace: true })
+  }
+  // ‹ › and swipes move 2 days at a time in the 2-day view
+  const shiftPair = (n: 1 | -1) => setDay(addDays(day2, n * 2))
+  const boardTouch = useRef<{ x: number; y: number } | null>(null)
   const select = (id: string | null) => {
     const next = new URLSearchParams(params)
     if (id) next.set('event', id)
@@ -79,7 +110,8 @@ export function WeekBoard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [panel.mode, params])
 
-  const scopeDays = view === 'month' ? monthDays.filter((d) => d.slice(0, 7) === monthFirst.slice(0, 7)) : days
+  const gridDays = view === '2days' ? pairDays : days
+  const scopeDays = view === 'month' ? monthDays.filter((d) => d.slice(0, 7) === monthFirst.slice(0, 7)) : gridDays
   const weekEvents = useMemo(() => events.filter((e) => scopeDays.includes(e.date)).sort((a, b) => a.start.localeCompare(b.start)), [events, scopeDays])
   // chronological order for swiping between events on the phone
   const touch = useRef<{ x: number; y: number } | null>(null)
@@ -95,9 +127,9 @@ export function WeekBoard() {
     for (const k in m) m[k].sort((a, b) => a.start.localeCompare(b.start))
     return m
   }, [events])
-  const byDay = useMemo(() => Object.fromEntries(days.map((d) => [d, weekEvents.filter((e) => e.date === d)])), [days, weekEvents])
-  const ordered = useMemo(() => (view === 'month' ? monthDays.flatMap((d) => byDate[d] ?? []) : days.flatMap((d) => byDay[d] ?? [])), [view, monthDays, byDate, days, byDay])
-  const clashByDay = useMemo(() => Object.fromEntries(days.map((d) => [d, trailerClashes(events, d)])), [days, events])
+  const byDay = useMemo(() => Object.fromEntries(gridDays.map((d) => [d, weekEvents.filter((e) => e.date === d)])), [gridDays, weekEvents])
+  const ordered = useMemo(() => (view === 'month' ? monthDays.flatMap((d) => byDate[d] ?? []) : gridDays.flatMap((d) => byDay[d] ?? [])), [view, monthDays, byDate, gridDays, byDay])
+  const clashByDay = useMemo(() => Object.fromEntries(gridDays.map((d) => [d, trailerClashes(events, d)])), [gridDays, events])
 
   const counts = useMemo(() => {
     const c = { total: weekEvents.length, confirmed: 0, needs: 0, unconfirmed: 0, shifts: 0, people: new Set<string>(), unsent: 0 }
@@ -124,15 +156,26 @@ export function WeekBoard() {
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 md:px-6">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-[16px] font-semibold tracking-tight">
-              {view === 'month' ? monthLabel : `Week ${weekNumber(ws)} · ${weekLabel(ws)}`}
+              {view === 'month' ? monthLabel : view === '2days' ? pairLabel : `Week ${weekNumber(ws)} · ${weekLabel(ws)}`}
             </h1>
             <div className="inline-flex overflow-hidden rounded-md border border-[#dcdcd9]">
-              <button type="button" aria-label={view === 'month' ? 'Previous month' : 'Previous week'} onClick={() => (view === 'month' ? shiftMonth(-1) : setWeek(addDays(ws, -7)))} className="px-2 py-1.5 hover:bg-surface-3"><ChevronLeft /></button>
-              <button type="button" onClick={() => setWeek(weekStart(TODAY))} className="border-x border-[#dcdcd9] px-2.5 text-[12.5px] font-medium hover:bg-surface-3">Today</button>
-              <button type="button" aria-label={view === 'month' ? 'Next month' : 'Next week'} onClick={() => (view === 'month' ? shiftMonth(1) : setWeek(addDays(ws, 7)))} className="px-2 py-1.5 hover:bg-surface-3"><ChevronRight /></button>
+              <button
+                type="button"
+                aria-label={view === 'month' ? 'Previous month' : view === '2days' ? 'Back 2 days' : 'Previous week'}
+                onClick={() => (view === 'month' ? shiftMonth(-1) : view === '2days' ? shiftPair(-1) : setWeek(addDays(ws, -7)))}
+                className="px-2 py-1.5 hover:bg-surface-3"
+              ><ChevronLeft /></button>
+              <button type="button" onClick={() => (view === '2days' ? setDay(TODAY) : setWeek(weekStart(TODAY)))} className="border-x border-[#dcdcd9] px-2.5 text-[12.5px] font-medium hover:bg-surface-3">Today</button>
+              <button
+                type="button"
+                aria-label={view === 'month' ? 'Next month' : view === '2days' ? 'Forward 2 days' : 'Next week'}
+                onClick={() => (view === 'month' ? shiftMonth(1) : view === '2days' ? shiftPair(1) : setWeek(addDays(ws, 7)))}
+                className="px-2 py-1.5 hover:bg-surface-3"
+              ><ChevronRight /></button>
             </div>
             <div className="inline-flex overflow-hidden rounded-md border border-[#dcdcd9] text-[12.5px] font-medium">
-              <button type="button" onClick={() => setView('week')} className={cx('px-2.5 py-1.5', view === 'week' ? 'bg-ink text-white' : 'hover:bg-surface-3')}>Week</button>
+              <button type="button" onClick={() => setView('2days')} className={cx('px-2.5 py-1.5', view === '2days' ? 'bg-ink text-white' : 'hover:bg-surface-3')}>2 days</button>
+              <button type="button" onClick={() => setView('week')} className={cx('border-l border-[#dcdcd9] px-2.5 py-1.5', view === 'week' ? 'bg-ink text-white' : 'hover:bg-surface-3')}>Week</button>
               <button type="button" onClick={() => setView('month')} className={cx('border-l border-[#dcdcd9] px-2.5 py-1.5', view === 'month' ? 'bg-ink text-white' : 'hover:bg-surface-3')}>Month</button>
             </div>
             <button
@@ -220,6 +263,66 @@ export function WeekBoard() {
               </div>
             </div>
           )}
+          {view === '2days' && (
+            <div
+              className="overflow-hidden rounded-[10px] border border-line bg-surface"
+              onTouchStart={(e) => { const t = e.touches[0]; boardTouch.current = { x: t.clientX, y: t.clientY } }}
+              onTouchEnd={(e) => {
+                const s0 = boardTouch.current
+                boardTouch.current = null
+                if (!s0) return
+                const t = e.changedTouches[0]
+                const dx = t.clientX - s0.x
+                const dy = t.clientY - s0.y
+                if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return
+                // swipe left → forward 2 days, swipe right → back 2 days
+                shiftPair(dx < 0 ? 1 : -1)
+              }}
+            >
+              <div className="grid grid-cols-2 border-b border-line-2 bg-surface-2">
+                {pairDays.map((d) => {
+                  const dt = parse(d)
+                  const tag = d === TODAY ? 'Today' : d === addDays(TODAY, 1) ? 'Tomorrow' : d === addDays(TODAY, -1) ? 'Yesterday' : null
+                  return (
+                    <div key={d} className={cx('flex flex-col gap-0.5 border-l border-line-2 px-3 py-2.5 first:border-l-0', d === TODAY ? 'text-ink' : 'text-muted')}>
+                      <span className="flex items-baseline gap-1.5 text-xs font-semibold tracking-[.04em] uppercase">
+                        <b className={cx('text-[17px] font-semibold tracking-normal', d === TODAY && 'rounded bg-ink px-1.5 text-white')}>{dt.getDate()}</b>
+                        {DAY_NAMES[dt.getDay()]} {MONTHS[dt.getMonth()]}
+                        <span className="ml-auto font-normal tracking-normal normal-case text-muted">{byDay[d].length || ''}</span>
+                      </span>
+                      {tag && <span className={cx('self-start rounded-full px-2 py-px text-[10.5px] font-semibold', d === TODAY ? 'bg-brand text-white' : 'bg-surface-3 text-ink-2')}>{tag}</span>}
+                    </div>
+                  )
+                })}
+              </div>
+              <div className="grid min-h-[480px] grid-cols-2">
+                {pairDays.map((d) => {
+                  const weekend = parse(d).getDay() === 0 || parse(d).getDay() === 6
+                  return (
+                    <div key={d} className={cx('@container flex min-w-0 flex-col gap-2 border-l border-line-2 p-2 first:border-l-0', weekend && 'bg-[#fcfcfa]')}>
+                      {byDay[d].length === 0 && <p className="mt-6 text-center text-[11.5px] text-faint">No events</p>}
+                      {byDay[d].map((e) => (
+                        <EventCard
+                          key={e.id}
+                          event={e}
+                          selected={e.id === selectedId}
+                          clash={trailerSlots(e).some((id) => !!id && clashByDay[d].has(id))}
+                          trailerName={trailerSlots(e).map((x) => trailerLabel(trailers, x)).filter(Boolean).join(' + ') || undefined}
+                          staffNames={Object.fromEntries(staff.map((s) => [s.id, s.name]))}
+                          staffPhotos={Object.fromEntries(staff.map((s) => [s.id, s.photoUrl ?? null]))}
+                          onClick={() => select(e.id === selectedId ? null : e.id)}
+                          onSlot={() => {
+                            select(e.id)
+                            setPanel({ mode: 'assign', tab: 'staff' })
+                          }}
+                        />
+                      ))}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
           {view === 'week' && (
           <div className="min-w-[980px] overflow-hidden rounded-[10px] border border-line bg-surface">
             <div className="grid grid-cols-7 border-b border-line-2 bg-surface-2">
@@ -264,7 +367,7 @@ export function WeekBoard() {
           </div>
           )}
           <p className="mt-3 text-xs text-muted">
-            {view === 'month' ? 'Click a date to open that week. ' : ''}Click an event to open it. <Kbd>⌘K</Kbd> to jump anywhere · <Kbd>esc</Kbd> closes the panel.
+            {view === 'month' ? 'Click a date to open that week. ' : view === '2days' ? 'Swipe or use ‹ › to move 2 days. ' : ''}Click an event to open it. <Kbd>⌘K</Kbd> to jump anywhere · <Kbd>esc</Kbd> closes the panel.
           </p>
         </section>
       </div>
