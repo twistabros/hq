@@ -172,6 +172,7 @@ function mapEvent(r: Row, crew: Row[]): Event {
       team: mine.map((c) => c.staff_id),
       leave: t5(r.leave_time),
       trailerId: r.trailer_custom ? CUSTOM + r.trailer_custom : r.trailer_id ?? null,
+      trailerExtra: (r.trailer_extra ?? []) as string[],
       carId: r.car_custom ? CUSTOM + r.car_custom : r.car_id ?? null,
       potato: r.potato ?? null,
       price: r.price ?? null,
@@ -222,6 +223,7 @@ const runSheetRow = (patch: Partial<RunSheet>): Row => {
     r.trailer_id = patch.trailerId && !isCustom(patch.trailerId) ? patch.trailerId : null
     r.trailer_custom = patch.trailerId && isCustom(patch.trailerId) ? patch.trailerId.slice(CUSTOM.length) : null
   }
+  if ('trailerExtra' in patch) r.trailer_extra = patch.trailerExtra ?? []
   if ('carId' in patch) {
     r.car_id = patch.carId && !isCustom(patch.carId) ? patch.carId : null
     r.car_custom = patch.carId && isCustom(patch.carId) ? patch.carId.slice(CUSTOM.length) : null
@@ -714,9 +716,22 @@ export function eventStatus(e: Event, today: string): EventStatus {
   return 'confirmed'
 }
 
+/** Every trailer slot on an event, slot 1 first. Entries are fleet ids, `custom:<name>`, or null for an empty slot. */
+export function trailerSlots(e: Event): (string | null)[] {
+  return [e.runSheet.trailerId, ...(e.runSheet.trailerExtra ?? [])]
+}
+/** Write one trailer slot. Slot 0 is trailer_id/custom; higher slots live in trailer_extra. Nulls at the end are trimmed. */
+export function setTrailerSlot(e: Event, slot: number, value: string | null): Partial<RunSheet> {
+  const slots = trailerSlots(e)
+  while (slots.length <= slot) slots.push(null)
+  slots[slot] = value
+  return { trailerId: slots[0], trailerExtra: slots.slice(1).map((x) => x ?? '') .filter((x, i, arr) => x !== '' || arr.slice(i).some((y) => y !== '')) }
+}
 export function trailerClashes(events: Event[], date: string): Set<string> {
   const seen = new Map<string, number>()
-  for (const e of events) if (e.date === date && e.runSheet.trailerId && !isCustom(e.runSheet.trailerId)) seen.set(e.runSheet.trailerId, (seen.get(e.runSheet.trailerId) ?? 0) + 1)
+  for (const e of events)
+    if (e.date === date)
+      for (const id of trailerSlots(e)) if (id && !isCustom(id)) seen.set(id, (seen.get(id) ?? 0) + 1)
   return new Set([...seen.entries()].filter(([, n]) => n > 1).map(([id]) => id))
 }
 

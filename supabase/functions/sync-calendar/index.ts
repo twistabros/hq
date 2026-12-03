@@ -433,10 +433,10 @@ Deno.serve(async (req) => {
         management_notes: stripHtml(it.description ?? ''),
         cancelled: hints.cancelled,
       }
-      if (hints.trailerIds.length) row.trailer_id = hints.trailerIds[0]
-      if (hints.trailerIds.length > 1 || hints.vans > 1) {
+      if (hints.trailerIds.length) { row.trailer_id = hints.trailerIds[0]; row.trailer_extra = hints.trailerIds.slice(1) }
+      if (hints.vans > 1) {
         const names = hints.trailerIds.map((id) => trailers.find((x) => x.id === id)?.name).filter(Boolean).join(' + ')
-        row.priority_notes = `Calendar says ${hints.vans} van${hints.vans > 1 ? 's' : ''}${names ? ': ' + names : ''}. Only the first trailer is on this run sheet; add a second event for the other van.`
+        if (hints.vans > hints.trailerIds.length) row.priority_notes = `Calendar says ${hints.vans} vans${names ? ' (' + names + ')' : ''}. Add the other trailer${hints.vans - hints.trailerIds.length > 1 ? 's' : ''} as extra slots on the run sheet.`
         row.needed_crew = Math.max(2, hints.vans * 2)
       }
       if (!prev) {
@@ -462,7 +462,7 @@ Deno.serve(async (req) => {
         if (changed) {
           // never touch the run sheet; refresh what the calendar owns (auto-plan only fills empty fields)
           const patch: Record<string, unknown> = { title: row.title, date: row.date, start_time: row.start_time, end_time: row.end_time, venue: row.venue, address: row.address, suburb: row.suburb, cancelled: hints.cancelled }
-          if (!prev.trailer_id && !prev.trailer_custom && hints.trailerIds.length) patch.trailer_id = hints.trailerIds[0]
+          if (!prev.trailer_id && !prev.trailer_custom && hints.trailerIds.length) { patch.trailer_id = hints.trailerIds[0]; patch.trailer_extra = hints.trailerIds.slice(1) }
           if (!prev.priority_notes && row.priority_notes) patch.priority_notes = row.priority_notes
           if (row.needed_crew && (prev.needed_crew ?? 2) === 2) patch.needed_crew = row.needed_crew
           if (prev.address !== row.address && warehouseAddr && loc.address) {

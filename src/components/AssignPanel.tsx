@@ -12,6 +12,8 @@ import {
   carLabel,
   isCustom,
   trailerLabel,
+  trailerSlots,
+  setTrailerSlot,
   useStore,
 } from '../store/useStore'
 import { dayLong, fmtDuration, fmtTime, weekStart, weekDays } from '../lib/date'
@@ -21,8 +23,10 @@ import { XIcon } from './icons'
 
 type Tab = 'staff' | 'trailer' | 'car'
 
-export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: Event; onClose: () => void; initialTab?: Tab }) {
+export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot = 0 }: { event: Event; onClose: () => void; initialTab?: Tab; trailerSlot?: number }) {
   const [tab, setTab] = useState<Tab>(initialTab)
+  const slotValue = trailerSlots(event)[trailerSlot] ?? null
+  const setSlot = (v: string | null) => setRunSheet(event.id, setTrailerSlot(event, trailerSlot, v))
   const [q, setQ] = useState('')
   const rosterOnAssign = useStore((s) => (s.settings.automations as { rosterOnAssign?: boolean } | undefined)?.rosterOnAssign ?? true)
   const [notify, setNotify] = useState(rosterOnAssign)
@@ -81,7 +85,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
 
   const tClash = trailerClashes(events, event.date)
   const cClash = carClashes(events, event.date)
-  const trailerUse = (id: string) => events.find((e) => e.id !== event.id && e.date === event.date && e.runSheet.trailerId === id)
+  const trailerUse = (id: string) => events.find((e) => e.id !== event.id && e.date === event.date && trailerSlots(e).includes(id))
   const carUse = (id: string) => events.find((e) => e.id !== event.id && e.date === event.date && e.runSheet.carId === id)
 
   const pick = (staffId: string) => {
@@ -97,7 +101,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="text-[11.5px] text-muted">
-              {dayLong(event.date)} · {event.start} – {event.end} · {trailerLabel(trailers, event.runSheet.trailerId) ?? 'no trailer'}
+              {dayLong(event.date)} · {event.start} – {event.end} · {trailerSlots(event).map((x) => trailerLabel(trailers, x)).filter(Boolean).join(' + ') || 'no trailer'}
             </p>
             <h2 className="truncate text-[15px] font-semibold tracking-tight">{event.title}</h2>
             <p className="mt-1 text-[12.5px] text-ink-2">
@@ -199,11 +203,11 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
       {tab === 'trailer' && (
         <div className="flex-1 overflow-auto px-2 py-2">
           <div className="mb-2 rounded-lg border border-dashed border-[#b8b8b4] px-3 py-2.5">
-            <p className="mb-1.5 text-[11px] font-semibold tracking-[.05em] text-muted uppercase">Custom trailer · this event only</p>
-            {isCustom(event.runSheet.trailerId) ? (
+            <p className="mb-1.5 text-[11px] font-semibold tracking-[.05em] text-muted uppercase">Trailer slot {trailerSlot + 1} · custom name, this event only</p>
+            {isCustom(slotValue) ? (
               <div className="flex items-center justify-between gap-2 text-[13px]">
-                <span className="font-medium">{trailerLabel(trailers, event.runSheet.trailerId)}</span>
-                <Button size="sm" onClick={() => setRunSheet(event.id, { trailerId: null })}>Remove</Button>
+                <span className="font-medium">{trailerLabel(trailers, slotValue)}</span>
+                <Button size="sm" onClick={() => setSlot(null)}>Remove</Button>
               </div>
             ) : (
               <form
@@ -212,7 +216,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
                   e.preventDefault()
                   const t = customText.trim()
                   if (!t) return
-                  setRunSheet(event.id, { trailerId: CUSTOM + t })
+                  setSlot(CUSTOM + t)
                   setCustomText('')
                 }}
               >
@@ -223,14 +227,15 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
           </div>
           {trailers.map((t) => {
             const use = trailerUse(t.id)
-            const current = event.runSheet.trailerId === t.id
+            const current = slotValue === t.id
+            const elsewhere = !current && trailerSlots(event).includes(t.id)
             const blocked = t.status === 'service'
             return (
               <button
                 key={t.id}
                 type="button"
                 disabled={blocked}
-                onClick={() => setRunSheet(event.id, { trailerId: current ? null : t.id })}
+                onClick={() => setSlot(current ? null : t.id)}
                 className={cx(
                   'grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border px-3 py-2.5 text-left',
                   current ? 'border-ink bg-surface-2' : 'border-transparent hover:border-line hover:bg-surface-2',
@@ -241,7 +246,8 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
                   <span className="flex items-center gap-2 text-[13px] font-medium">
                     {t.name}
                     {t.otherBrand && <Tag>Other brand</Tag>}
-                    {current && <Tag tone="dark">Chosen</Tag>}
+                    {current && <Tag tone="dark">Slot {trailerSlot + 1}</Tag>}
+                    {elsewhere && <Tag>On another slot</Tag>}
                   </span>
                   <span className={cx('block truncate text-[11.5px]', use || blocked ? 'text-bad-ink' : 'text-muted')}>
                     {blocked ? t.note ?? 'In service' : use ? `Also on ${use.title} · ${use.start}` : t.status === 'gas-due' ? 'Gas check due' : 'Free this day'}

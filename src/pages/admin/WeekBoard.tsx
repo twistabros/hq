@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { eventStatus, trailerClashes, trailerLabel, useStore } from '../../store/useStore'
+import { eventStatus, trailerClashes, trailerLabel, trailerSlots, useStore } from '../../store/useStore'
 import { TODAY, addDays, dayShort, iso, parse, stamp, toLocal, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES, MONTHS_FULL } from '../../lib/date'
 import { Avatar, Button, Dot, EmptySlot, Kbd, cx } from '../../components/ui'
 import { ChevronLeft, ChevronRight } from '../../components/icons'
@@ -28,7 +28,7 @@ export function WeekBoard() {
   const syncing = useStore((s) => s.syncing)
   const syncNow = useStore((s) => s.syncNow)
   const [adding, setAdding] = useState(false)
-  const [panel, setPanel] = useState<{ mode: 'event' } | { mode: 'assign'; tab: 'staff' | 'trailer' | 'car' }>({ mode: 'event' })
+  const [panel, setPanel] = useState<{ mode: 'event' } | { mode: 'assign'; tab: 'staff' | 'trailer' | 'car'; trailerSlot?: number }>({ mode: 'event' })
 
   const ws = weekStart(params.get('week') ?? TODAY)
   const selectedId = params.get('event')
@@ -82,7 +82,6 @@ export function WeekBoard() {
   const scopeDays = view === 'month' ? monthDays.filter((d) => d.slice(0, 7) === monthFirst.slice(0, 7)) : days
   const weekEvents = useMemo(() => events.filter((e) => scopeDays.includes(e.date)).sort((a, b) => a.start.localeCompare(b.start)), [events, scopeDays])
   // chronological order for swiping between events on the phone
-  const ordered = useMemo(() => [...weekEvents].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)), [weekEvents])
   const touch = useRef<{ x: number; y: number } | null>(null)
   const step = (dir: 1 | -1) => {
     if (!selectedId) return
@@ -97,6 +96,7 @@ export function WeekBoard() {
     return m
   }, [events])
   const byDay = useMemo(() => Object.fromEntries(days.map((d) => [d, weekEvents.filter((e) => e.date === d)])), [days, weekEvents])
+  const ordered = useMemo(() => (view === 'month' ? monthDays.flatMap((d) => byDate[d] ?? []) : days.flatMap((d) => byDay[d] ?? [])), [view, monthDays, byDate, days, byDay])
   const clashByDay = useMemo(() => Object.fromEntries(days.map((d) => [d, trailerClashes(events, d)])), [days, events])
 
   const counts = useMemo(() => {
@@ -246,8 +246,8 @@ export function WeekBoard() {
                         key={e.id}
                         event={e}
                         selected={e.id === selectedId}
-                        clash={!!e.runSheet.trailerId && clashByDay[d].has(e.runSheet.trailerId)}
-                        trailerName={trailerLabel(trailers, e.runSheet.trailerId)}
+                        clash={trailerSlots(e).some((id) => !!id && clashByDay[d].has(id))}
+                        trailerName={trailerSlots(e).map((x) => trailerLabel(trailers, x)).filter(Boolean).join(' + ') || undefined}
                         staffNames={Object.fromEntries(staff.map((s) => [s.id, s.name]))}
                         staffPhotos={Object.fromEntries(staff.map((s) => [s.id, s.photoUrl ?? null]))}
                         onClick={() => select(e.id === selectedId ? null : e.id)}
@@ -297,9 +297,9 @@ export function WeekBoard() {
           })()}
           <div className="min-h-0 flex-1 overflow-hidden">
             {panel.mode === 'assign' ? (
-              <AssignPanel key={selected.id + panel.tab} event={selected} initialTab={panel.tab} onClose={() => setPanel({ mode: 'event' })} />
+              <AssignPanel key={selected.id + panel.tab + (panel.trailerSlot ?? 0)} event={selected} initialTab={panel.tab} trailerSlot={panel.trailerSlot ?? 0} onClose={() => setPanel({ mode: 'event' })} />
             ) : (
-              <EventPanel key={selected.id} event={selected} onClose={() => select(null)} onAssign={(tab = 'staff') => setPanel({ mode: 'assign', tab })} />
+              <EventPanel key={selected.id} event={selected} onClose={() => select(null)} onAssign={(tab = 'staff', trailerSlot) => setPanel({ mode: 'assign', tab, trailerSlot })} />
             )}
           </div>
         </div>

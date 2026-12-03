@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { EventForm } from './EventForm'
 import { DraftInput, DraftTextarea } from './DraftInput'
 import type { CrewStatus, Event } from '../data/types'
-import { carClashes, carLabel, driveToVenue, eventStatus, findGenerator, isCustom, trailerClashes, trailerLabel, useStore } from '../store/useStore'
+import { carClashes, carLabel, driveToVenue, eventStatus, findGenerator, isCustom, setTrailerSlot, trailerClashes, trailerLabel, trailerSlots, useStore } from '../store/useStore'
 import { NOW, TODAY, dayFull, fmtDuration, stamp, toMin } from '../lib/date'
 import { Avatar, Button, Chip, EmptySlot, Kbd, Tag, cx, inputCls, type Tone } from './ui'
 import { ExternalIcon, PinIcon, XIcon } from './icons'
@@ -33,7 +33,7 @@ export function EventPanel({
 }: {
   event: Event
   onClose?: () => void
-  onAssign: (tab?: 'staff' | 'trailer' | 'car') => void
+  onAssign: (tab?: 'staff' | 'trailer' | 'car', trailerSlot?: number) => void
   wide?: boolean
 }) {
   const staff = useStore((s) => s.staff)
@@ -51,8 +51,6 @@ export function EventPanel({
   const [editing, setEditing] = useState(false)
   const st = eventStatus(event, TODAY)
   const meta = statusMeta[st]
-  const trailer = trailers.find((t) => t.id === event.runSheet.trailerId)
-  const trailerName = trailerLabel(trailers, event.runSheet.trailerId)
   const carName = carLabel(cars, event.runSheet.carId)
   const gen = findGenerator(equipment, event.runSheet.generatorId)
   const tClash = trailerClashes(events, event.date)
@@ -150,12 +148,34 @@ export function EventPanel({
             <div className={row}>
               <span className={lbl}>Trailer</span>
               <span className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={() => onAssign('trailer')} className={cx('rounded-md border px-2 py-1 text-xs font-medium', trailerName ? (trailer && tClash.has(trailer.id) ? 'border-brand bg-brand-tint text-bad-ink' : 'border-[#dcdcd9]') : 'border-dashed border-[#b8b8b4] text-muted')}>
-                  {trailerName ?? '+ pick a trailer'}
-                  {trailer && tClash.has(trailer.id) && ' · clash'}
+                {trailerSlots(event).map((val, i) => {
+                  const t = val && !isCustom(val) ? trailers.find((x) => x.id === val) : undefined
+                  const name = trailerLabel(trailers, val)
+                  const clash = !!t && tClash.has(t.id)
+                  return (
+                    <span key={i} className="inline-flex items-center gap-1">
+                      <span className="w-3 text-center text-[10px] text-faint tabular-nums">{i + 1}</span>
+                      <button
+                        type="button"
+                        onClick={() => onAssign('trailer', i)}
+                        title={t && t.status !== 'ready' ? (t.status === 'gas-due' ? 'gas check due' : 'in service') : isCustom(val) ? 'custom · this event only' : undefined}
+                        className={cx('rounded-md border px-2 py-1 text-xs font-medium', name ? (clash ? 'border-brand bg-brand-tint text-bad-ink' : 'border-[#dcdcd9]') : 'border-dashed border-[#b8b8b4] text-muted')}
+                      >
+                        {name ?? '+ pick a trailer'}
+                        {clash && ' · clash'}
+                        {t && t.status !== 'ready' && <span className="ml-1 text-warn-ink">⚠</span>}
+                      </button>
+                      {i > 0 && (
+                        <button type="button" aria-label={`Remove trailer slot ${i + 1}`} onClick={() => setRunSheet(event.id, setTrailerSlot(event, i, null))} className="inline-flex size-5 items-center justify-center rounded text-[13px] leading-none text-muted hover:bg-bad-tint hover:text-bad-ink">
+                          ×
+                        </button>
+                      )}
+                    </span>
+                  )
+                })}
+                <button type="button" onClick={() => onAssign('trailer', trailerSlots(event).length)} className="text-[11px] text-muted hover:text-ink">
+                  + slot
                 </button>
-                {isCustom(event.runSheet.trailerId) && <span className="text-[11px] text-muted">custom · this event only</span>}
-                {trailer && trailer.status !== 'ready' && <span className="text-[11px] text-warn-ink">{trailer.status === 'gas-due' ? 'gas check due' : 'in service'}</span>}
               </span>
             </div>
             <div className={row}>

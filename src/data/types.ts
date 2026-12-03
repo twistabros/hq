@@ -90,6 +90,8 @@ export interface RunSheet {
   team: string[]
   leave: string | null
   trailerId: string | null
+  /** trailer slots 2+: fleet ids or `custom:<name>`, in slot order */
+  trailerExtra: string[]
   carId: string | null
   potato: number | null
   /** selling price at this event, free text */

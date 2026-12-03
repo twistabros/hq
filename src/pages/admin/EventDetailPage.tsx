@@ -14,7 +14,7 @@ export function EventDetailPage() {
   const staff = useStore((s) => s.staff)
   const messages = useStore((s) => s.messages)
   const sendRoster = useStore((s) => s.sendRoster)
-  const [assign, setAssign] = useState<null | 'staff' | 'trailer' | 'car'>(null)
+  const [assign, setAssign] = useState<null | { tab: 'staff' | 'trailer' | 'car'; slot?: number }>(null)
   const [editing, setEditing] = useState(false)
 
   const event = events.find((e) => e.id === id)
@@ -75,9 +75,9 @@ export function EventDetailPage() {
       <div className="flex flex-wrap items-start gap-4 px-4 py-4 md:px-6">
         <div className="min-w-0 flex-[999_1_520px] overflow-hidden rounded-[10px] border border-line">
           {assign ? (
-            <AssignPanel key={assign} event={event} initialTab={assign} onClose={() => setAssign(null)} />
+            <AssignPanel key={assign.tab + (assign.slot ?? 0)} event={event} initialTab={assign.tab} trailerSlot={assign.slot ?? 0} onClose={() => setAssign(null)} />
           ) : (
-            <EventPanel wide event={event} onAssign={(t = 'staff') => setAssign(t)} />
+            <EventPanel wide event={event} onAssign={(t = 'staff', slot) => setAssign({ tab: t, slot })} />
           )}
         </div>
 

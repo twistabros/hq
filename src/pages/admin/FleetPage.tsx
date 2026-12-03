@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, NavLink, useParams } from 'react-router-dom'
-import { findGenerator, trailerLabel, useStore } from '../../store/useStore'
+import { findGenerator, trailerLabel, trailerSlots, useStore } from '../../store/useStore'
 import { TODAY, addDays, dayMonth, dayShort, weekDays, weekStart } from '../../lib/date'
 import { Button, Card, CardHeader, Chip, Field, Kpi, SectionLabel, Tag, cx, inputCls } from '../../components/ui'
 import { CarIcon, GeneratorIcon, LightIcon, TrailerIcon } from '../../components/icons'
@@ -103,7 +103,7 @@ function WeekTab() {
   const days = weekDays(weekStart(TODAY))
   const name = (id: string) => staff.find((s) => s.id === id)?.name.split(' ')[0] ?? id
 
-  const trailerDays = (id: string) => days.map((d) => events.filter((e) => e.date === d && e.runSheet.trailerId === id))
+  const trailerDays = (id: string) => days.map((d) => events.filter((e) => e.date === d && trailerSlots(e).includes(id)))
   const carDays = (id: string) => days.map((d) => events.filter((e) => e.date === d && e.runSheet.carId === id))
   const nextOut = (xs: ReturnType<typeof trailerDays>) => xs.flat().find((e) => e.date >= TODAY)
   const clashes = trailers.filter((t) => trailerDays(t.id).some((x) => x.length > 1))

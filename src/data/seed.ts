@@ -138,6 +138,7 @@ function mk(s: EventSeed): Event {
       team,
       leave: team.length ? leaveFor(s.arrival, s.mins) : null,
       trailerId: s.trailer ?? null,
+      trailerExtra: [],
       carId: s.car ?? null,
       potato: s.potato ?? null,
       price: null,
