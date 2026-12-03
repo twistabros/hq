@@ -125,6 +125,17 @@ export function EventPanel({
       )}
 
       <div className="flex-1 overflow-auto">
+        {/* where */}
+        <div className="border-b border-line-2 px-4 py-3">
+          <div className="flex items-start gap-2.5">
+            <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-surface-3"><PinIcon width={15} height={15} /></span>
+            <div className="min-w-0 text-[12.5px]">
+              <p className="font-medium">{event.venue}</p>
+              <p className="text-muted">{event.address}</p>
+            </div>
+          </div>
+        </div>
+
         {/* run sheet */}
         <div className="px-4 pt-3">
           <p className="flex items-center justify-between pb-1 text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">
@@ -264,17 +275,6 @@ export function EventPanel({
             className="w-full resize-y rounded-md border border-[#dcdcd9] bg-[#f3fbe3] px-2.5 py-2 text-[13px] leading-relaxed outline-none focus:border-ink"
           />
         </div>
-        {/* where */}
-        <div className="mt-3 border-t border-line-2 px-4 py-3">
-          <div className="flex items-start gap-2.5">
-            <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-surface-3"><PinIcon width={15} height={15} /></span>
-            <div className="min-w-0 text-[12.5px]">
-              <p className="font-medium">{event.venue}</p>
-              <p className="text-muted">{event.address}</p>
-            </div>
-          </div>
-        </div>
-
         {/* crew status */}
         {event.runSheet.team.length > 0 && (
           <div className="border-t border-line-2 px-4 py-3">
