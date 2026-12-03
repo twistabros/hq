@@ -49,7 +49,7 @@ export function EventPanel({
   const reorderTeam = useStore((s) => s.reorderTeam)
 
   const [editing, setEditing] = useState(false)
-  // Send roster waits 5 s so an accidental click can be cancelled before anything goes to staff.
+  // Send roster waits 6 s so an accidental click can be cancelled before anything goes to staff.
   const [countdown, setCountdown] = useState<number | null>(null)
   const timerRef = useRef<number | null>(null)
   const cancelSend = () => {
@@ -59,7 +59,7 @@ export function EventPanel({
   }
   const startSend = () => {
     if (countdown != null) return
-    let left = 5
+    let left = 6
     setCountdown(left)
     timerRef.current = window.setInterval(() => {
       left -= 1
