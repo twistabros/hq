@@ -206,7 +206,7 @@ export function EventPanel({
                   )
                 })}
                 <button type="button" onClick={() => onAssign('trailer', trailerSlots(event).length)} className="text-[11px] text-muted hover:text-ink">
-                  + more
+                  + add
                 </button>
               </span>
             </div>
@@ -519,7 +519,7 @@ function TeamSlots({ event, staff, onRemove, onReorder, onFill, onAddSlot, onRem
         )
       })}
       <button type="button" onClick={onAddSlot} className="text-[11px] text-muted hover:text-ink">
-        + more
+        + add
       </button>
       {canRemoveSlot && (
         <button type="button" onClick={onRemoveSlot} className="text-[11px] text-muted hover:text-ink">
