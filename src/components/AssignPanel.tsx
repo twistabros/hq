@@ -141,18 +141,18 @@ export function AssignPanel({ event, onClose, initialTab = 'staff' }: { event: E
                 <div key={r.s.id}>
                   {showHeader && (
                     <p className="flex justify-between px-3 pt-3.5 pb-1 text-[11px] font-semibold tracking-[.05em] text-muted uppercase">
-                      <span>{r.bucket === 'best' ? 'Best picks' : r.bucket === 'far' ? 'Available, further away' : r.bucket === 'part' ? 'Free for part of it' : 'Not an option'}</span>
+                      <span>{r.bucket === 'best' ? 'Best picks' : r.bucket === 'far' ? 'Available, further away' : r.bucket === 'part' ? 'Free for part of it' : 'Said unavailable or already on · still assignable'}</span>
                       {r.bucket === 'best' && <span className="font-normal tracking-normal normal-case">available · free · nearest</span>}
                       {r.bucket === 'part' && <span className="font-normal tracking-normal normal-case">{fmtTime(event.runSheet.leave ?? event.start)} – {fmtTime(event.end)}</span>}
                     </p>
                   )}
                   <button
                     type="button"
-                    disabled={r.bucket === 'no'}
                     onClick={() => pick(r.s.id)}
+                    title={r.bucket === 'no' ? `${r.reason}. You can still add them.` : undefined}
                     className={cx(
-                      'grid w-full grid-cols-[32px_minmax(0,1fr)_76px_70px] items-center gap-2.5 rounded-lg border border-transparent px-3 py-2.5 text-left',
-                      r.bucket === 'no' ? 'opacity-50' : 'hover:border-line hover:bg-surface-2',
+                      'grid w-full grid-cols-[32px_minmax(0,1fr)_76px_70px] items-center gap-2.5 rounded-lg border border-transparent px-3 py-2.5 text-left hover:border-line hover:bg-surface-2',
+                      r.bucket === 'no' && 'opacity-70',
                     )}
                   >
                     <Avatar name={r.s.name} src={r.s.photoUrl} size={32} />
