@@ -213,23 +213,23 @@ export function EventPanel({
               </span>
             </div>
             {/* Trailer and Car share one line, with a clear gap between them */}
-            <div className="flex items-start gap-x-4 border-t border-line-2 py-2">
-              <div className="flex min-w-0 flex-1 items-center gap-2">
-              <span className={cx(lbl, 'w-[88px] shrink-0')}>Trailer</span>
+            {/* Each side keeps to its own column, so a second trailer or car wraps underneath its own side and never runs into the other. */}
+            <div className={cx('grid items-start gap-x-3 border-t border-line-2 py-2', permanent ? 'grid-cols-1' : 'grid-cols-[minmax(0,3fr)_minmax(0,2fr)]')}>
+              <div className="flex min-w-0 items-start gap-2">
+              <span className={cx(lbl, 'mt-1.5 w-[88px] shrink-0')}>Trailer</span>
               {fixedTrailer(event, trailers) ? (
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="rounded-md border border-[#dcdcd9] bg-surface-2 px-2 py-1 text-xs font-semibold">{trailerLabel(trailers, fixedTrailer(event, trailers))}</span>
                   <span className="text-[11px] text-muted">Permanent site</span>
                 </span>
               ) : (
-              <span className="flex flex-wrap items-center gap-2">
+              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
                 {trailerSlots(event).map((val, i) => {
                   const t = val && !isCustom(val) ? trailers.find((x) => x.id === val) : undefined
                   const name = trailerLabel(trailers, val)
                   const clash = !!t && tClash.has(t.id)
                   return (
-                    <span key={i} className="inline-flex items-center gap-1">
-                      <span className="w-3 text-center text-[10px] text-faint tabular-nums">{i + 1}</span>
+                    <span key={i} className="inline-flex max-w-full min-w-0 items-center gap-1">
                       <HoldRemove
                         enabled={!!name}
                         label={`Remove ${name ?? 'trailer'}`}
@@ -242,7 +242,7 @@ export function EventPanel({
                         type="button"
                         onClick={() => onAssign('trailer', i)}
                         title={t && t.status !== 'ready' ? (t.status === 'gas-due' ? 'gas check due' : 'in service') : isCustom(val) ? 'custom · this event only' : undefined}
-                        className={cx('rounded-md border px-2 py-1 text-xs font-medium', name ? (clash ? 'border-brand bg-brand-tint text-bad-ink' : 'border-[#dcdcd9]') : 'border-dashed border-[#b8b8b4] text-muted')}
+                        className={cx('max-w-full truncate rounded-md border px-2 py-1 text-xs font-medium', name ? (clash ? 'border-brand bg-brand-tint text-bad-ink' : 'border-[#dcdcd9]') : 'border-dashed border-[#b8b8b4] text-muted')}
                       >
                         {name ?? '+ pick a trailer'}
                         {clash && ' · clash'}
@@ -265,9 +265,9 @@ export function EventPanel({
               </div>
             {/* A permanent site (Dandenong Market) has no car, lights or generator to organise. */}
             {!permanent && (
-            <div className="flex shrink-0 items-center gap-2">
-              <span className={lbl}>Car</span>
-              <span className="flex flex-wrap items-center gap-1.5">
+            <div className="flex min-w-0 items-start gap-2">
+              <span className={cx(lbl, 'mt-1.5 shrink-0')}>Car</span>
+              <span className="flex min-w-0 flex-wrap items-center gap-1.5">
                 <HoldRemove
                   enabled={!!event.runSheet.carId}
                   label={`Remove ${carName ?? 'car'}`}
@@ -278,15 +278,15 @@ export function EventPanel({
                     if (rest.length) setExtraCars(event.id, rest.slice(1))
                   }}
                 >
-                <button type="button" onClick={() => onAssign('car', 0)} className={cx('rounded-md border px-2 py-1 text-xs font-medium', carName ? (event.runSheet.carId && cClash.has(event.runSheet.carId) ? 'border-brand bg-brand-tint text-bad-ink' : 'border-[#dcdcd9]') : 'border-dashed border-[#b8b8b4] text-muted')}>
+                <button type="button" onClick={() => onAssign('car', 0)} className={cx('max-w-full truncate rounded-md border px-2 py-1 text-xs font-medium', carName ? (event.runSheet.carId && cClash.has(event.runSheet.carId) ? 'border-brand bg-brand-tint text-bad-ink' : 'border-[#dcdcd9]') : 'border-dashed border-[#b8b8b4] text-muted')}>
                   {carName ?? '+ pick a car'}
                   {event.runSheet.carId && cClash.has(event.runSheet.carId) && ' · clash'}
                 </button>
                 </HoldRemove>
                 {/* second, third… car */}
                 {(event.extraCars ?? []).map((v, i) => (
-                  <span key={v + i} className="inline-flex items-center gap-0.5">
-                    <button type="button" onClick={() => onAssign('car', i + 1)} className="rounded-md border border-[#dcdcd9] px-2 py-1 text-xs font-medium">
+                  <span key={v + i} className="inline-flex max-w-full min-w-0 items-center gap-0.5">
+                    <button type="button" onClick={() => onAssign('car', i + 1)} className="max-w-full truncate rounded-md border border-[#dcdcd9] px-2 py-1 text-xs font-medium">
                       {carLabel(cars, v) ?? 'Car'}
                     </button>
                     <button type="button" aria-label="Remove this car" onClick={() => setExtraCars(event.id, (event.extraCars ?? []).filter((_, k) => k !== i))} className="inline-flex size-5 items-center justify-center rounded text-[13px] leading-none text-muted hover:bg-bad-tint hover:text-bad-ink">
@@ -593,7 +593,7 @@ function HoldRemove({ enabled = true, label, onRemove, children }: { enabled?: b
   }, [armed])
   return (
     <span
-      className="inline-flex items-center gap-1 select-none [-webkit-touch-callout:none]"
+      className="inline-flex max-w-full min-w-0 items-center gap-1 select-none [-webkit-touch-callout:none]"
       onPointerDown={start}
       onPointerUp={end}
       onPointerCancel={end}
