@@ -454,14 +454,14 @@ function EventCard({
         <span className={cx('max-w-full truncate rounded border px-1.5 py-[2px] text-[10.5px] font-semibold', clash ? 'border-brand bg-brand-tint text-bad-ink' : trailerName ? 'border-[#e2e2df] bg-surface-2 text-ink-2' : 'border-dashed border-[#b8b8b4] text-muted')}>
           {clash ? '⚠ ' : ''}{trailerName ?? 'no trailer'}
         </span>
-        <span className="flex max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 text-[11.5px] leading-snug">
+        <span className="flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-1 text-[11.5px] leading-snug">
           {e.runSheet.team.map((id, i) => {
             const cs = e.crewStatus[id]
             const first = (staffNames[id] ?? '').split(' ')[0] || '?'
-            // Staff with a photo on their profile show as the photo; everyone else shows as their first name.
-            if (staffPhotos[id]) return <Avatar key={id} name={staffNames[id] ?? first} src={staffPhotos[id]} size={26} tone={cs === 'confirmed' ? undefined : cs === 'declined' ? 'declined' : 'unconfirmed'} />
+            // First name for everyone; staff with a photo on their profile get it shown beside the name.
             return (
-              <span key={id} title={`${staffNames[id] ?? ''}${cs ? ` · ${cs}` : ''}`} className={cx('font-medium', cs === 'confirmed' ? 'text-ok-ink' : cs === 'declined' ? 'text-muted line-through' : 'text-ink')}>
+              <span key={id} title={`${staffNames[id] ?? ''}${cs ? ` · ${cs}` : ''}`} className={cx('inline-flex items-center gap-1 font-medium', cs === 'confirmed' ? 'text-ok-ink' : cs === 'declined' ? 'text-muted line-through' : 'text-ink')}>
+                {staffPhotos[id] && <Avatar name={staffNames[id] ?? first} src={staffPhotos[id]} size={22} />}
                 {first}{i < e.runSheet.team.length - 1 && <span className="font-normal text-faint"> ·</span>}
               </span>
             )
