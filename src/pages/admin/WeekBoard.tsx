@@ -501,7 +501,7 @@ function EventCard({
       </span>
       <span className={cx('truncate text-muted tabular-nums', big ? 'text-[14px]' : 'text-[11.5px]')}>{fmtRange(e.start, e.end)}</span>
       <span className="flex flex-col items-start gap-1.5">
-        <span className={cx('max-w-full truncate border font-semibold', big ? 'rounded-md px-2.5 py-1 text-[14.5px]' : 'rounded px-2 py-[3px] text-[12px]', clash ? 'border-brand bg-brand-tint text-bad-ink' : trailerName ? 'border-[#e2e2df] bg-surface-2 text-ink-2' : 'border-dashed border-[#b8b8b4] text-muted')}>
+        <span className={cx('max-w-full truncate border font-semibold', big ? 'rounded-md px-2.5 py-1 text-[13.5px]' : 'rounded px-2 py-[3px] text-[11.5px]', clash ? 'border-brand bg-brand-tint text-bad-ink' : trailerName ? 'border-[#e2e2df] bg-surface-2 text-ink-2' : 'border-dashed border-[#b8b8b4] text-muted')}>
           {clash ? '⚠ ' : ''}{trailerName ?? 'no trailer'}
         </span>
         <StatusLine kind={lineOf(e)} className="w-1/2 self-center" />
@@ -512,7 +512,7 @@ function EventCard({
             // First name for everyone; staff with a photo on their profile get it shown beside the name.
             return (
               <span key={id} title={`${staffNames[id] ?? ''}${cs ? ` · ${cs}` : ''}`} className={cx('inline-flex items-center gap-1 font-medium', cs === 'confirmed' ? 'text-ok-ink' : cs === 'declined' ? 'text-muted line-through' : 'text-ink')}>
-                {staffPhotos[id] && <Avatar name={staffNames[id] ?? first} src={staffPhotos[id]} size={big ? 30 : 26} />}
+                {staffPhotos[id] && <Avatar name={staffNames[id] ?? first} src={staffPhotos[id]} size={big ? 33 : 29} />}
                 {first}{i < e.runSheet.team.length - 1 && <span className="font-normal text-faint"> ·</span>}
               </span>
             )
