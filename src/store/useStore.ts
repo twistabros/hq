@@ -165,7 +165,8 @@ function mapEvent(r: Row, crew: Row[]): Event {
       : undefined
   }
   return {
-    id: r.id, title: r.title, date: d10(r.date), start: t5(r.start_time) ?? '', end: t5(r.end_time) ?? '', venue: r.venue ?? '', address: r.address ?? '', suburb: r.suburb ?? '',
+    // A title typed on the website is kept beside the calendar's own and shown in its place. Google Calendar is never changed.
+    id: r.id, title: (r.auto_plan?.customTitle as string | undefined)?.trim() || r.title, date: d10(r.date), start: t5(r.start_time) ?? '', end: t5(r.end_time) ?? '', venue: r.venue ?? '', address: r.address ?? '', suburb: r.suburb ?? '',
     km: r.km ?? 0, mins: r.mins ?? 0, type: r.type, crowd: r.crowd ?? null, arrival: t5(r.arrival) ?? (t5(r.start_time) ?? ''), closing: t5(r.closing) ?? (t5(r.end_time) ?? ''),
     neededCrew: r.needed_crew ?? 2,
     runSheet: {
@@ -315,7 +316,13 @@ export const useStore = create<Store>()((set, get) => ({
 
   updateEvent: async (id, p) => {
     const r: Row = {}
-    if ('title' in p) r.title = p.title
+    const cur = get().events.find((e) => e.id === id)
+    if ('title' in p) {
+      // Calendar events: the sync copies the calendar's title back into the title column every few minutes,
+      // so a website title lives in auto_plan.customTitle, which the sync carries forward untouched.
+      if (cur?.source === 'gcal') r.auto_plan = { ...(cur.autoPlan ?? {}), customTitle: p.title ?? '' }
+      else r.title = p.title
+    }
     if ('date' in p) r.date = p.date
     if ('start' in p) r.start_time = p.start
     if ('end' in p) r.end_time = p.end

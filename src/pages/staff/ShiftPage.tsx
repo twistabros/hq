@@ -27,7 +27,9 @@ export function ShiftPage() {
   const car = e.car_name
   const leave = t5(e.leave_time)
   const leave12 = t12(leave)
-  const permanent = /dandenong\s+market/i.test(e.title) // permanent site: staff go straight there
+  // a title renamed on the website wins over the calendar's
+  const title = ((e as unknown as { auto_plan?: { customTitle?: string } | null }).auto_plan?.customTitle ?? '').trim() || e.title
+  const permanent = /dandenong\s+market/i.test(title) // permanent site: staff go straight there
   const others = team.filter((s) => s.id !== me.id)
   const driver = team.find((s) => s.roles.includes('drive'))
   const ticked = crew.checklist ?? []
@@ -44,7 +46,7 @@ export function ShiftPage() {
       header={
         <>
           <p className="text-[13px] opacity-75">Hi {me.name.split(' ')[0]}, you're on</p>
-          <h1 className="mt-1 text-[23px] leading-tight font-bold tracking-tight">{e.title}</h1>
+          <h1 className="mt-1 text-[23px] leading-tight font-bold tracking-tight">{title}</h1>
           <p className="mt-1.5 text-[15px] font-medium">{dayFull(e.date)}</p>
           <div className="mt-3 flex flex-col gap-0.5 rounded-xl bg-yellow px-3.5 py-3 text-ink">
             <span className="text-xs font-semibold tracking-[.05em] uppercase">{permanent ? 'Arrive' : 'Leave warehouse'}</span>

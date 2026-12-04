@@ -60,8 +60,8 @@ export function EventForm({ event, onClose, onSaved }: { event?: Event; onClose:
         </div>
         <div className="grid gap-3 px-5 py-4 sm:grid-cols-2">
           <Field label="Title" className="sm:col-span-2">
-            <input className={inputCls} value={f.title} onChange={(e) => set('title', e.target.value)} disabled={fromCalendar} placeholder="e.g. Wilandra Rise PS Fun Fair" autoFocus />
-            {fromCalendar && <span className="text-[11px] text-muted">Title, date and times come from Google Calendar; change them there.</span>}
+            <input className={inputCls} value={f.title} onChange={(e) => set('title', e.target.value)} placeholder="e.g. Wilandra Rise PS Fun Fair" autoFocus />
+            {fromCalendar && <span className="text-[11px] text-muted">You can rename it here. Google Calendar keeps its own title. The date and times still come from Google Calendar.</span>}
           </Field>
           <Field label="Date"><input type="date" className={inputCls} value={f.date} onChange={(e) => set('date', e.target.value)} disabled={fromCalendar} /></Field>
           <Field label="Type">
