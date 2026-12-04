@@ -11,11 +11,12 @@ import type { Event } from '../../data/types'
 
 const borderByStatus: Record<ReturnType<typeof eventStatus>, string> = {
   // No red edge on cards — it was too loud. Unfinished events stay plain; the small "needs N" tag says what's missing.
-  unrostered: 'border-l-[#c9c9c5] border-dashed border-l-solid',
+  // The box itself is always a plain solid line; only the left edge of a not-yet-rostered event is dotted grey.
+  unrostered: 'border-l-[#9a9a96] [border-left-style:dotted]',
   needs: 'border-l-[#c9c9c5]',
   declined: 'border-l-[#c9c9c5]',
   unconfirmed: 'border-l-gold',
-  confirmed: 'border-l-ok bg-ok-tint border-[#b9e6c8] hover:border-[#8fd3a8]', // whole card goes light green once everyone has confirmed
+  confirmed: 'border-l-ok bg-ok-tint', // whole card goes light green once everyone has confirmed
   done: 'border-l-[#c9c9c5] opacity-80',
 }
 
@@ -464,7 +465,7 @@ function EventCard({
       onKeyDown={(k) => (k.key === 'Enter' || k.key === ' ') && onClick()}
       title={`${e.title} · ${statusMeta[st].label}`}
       className={cx(
-        'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-lg border border-line border-l-[3px] bg-surface px-2.5 pt-2 pb-2 text-left transition-colors hover:border-[#b8b8b4]',
+        'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-lg border border-[#222222] border-l-[3px] bg-surface px-2.5 pt-2 pb-2 text-left transition-colors',
         borderByStatus[st],
         big && 'gap-2 rounded-2xl px-4 pt-3.5 pb-3.5 shadow-[0_1px_2px_rgba(0,0,0,.05)]',
         selected && 'ring-2 ring-ink ring-offset-1',
