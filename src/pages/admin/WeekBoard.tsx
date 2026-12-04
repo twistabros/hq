@@ -465,7 +465,7 @@ function EventCard({
       onKeyDown={(k) => (k.key === 'Enter' || k.key === ' ') && onClick()}
       title={`${e.title} · ${statusMeta[st].label}`}
       className={cx(
-        'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-lg border border-[#222222] border-l-[3px] bg-surface px-2.5 pt-2 pb-2 text-left transition-colors',
+        'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-lg border border-line border-l-[3px] bg-surface px-2.5 pt-2 pb-2 text-left shadow-[0_1px_2px_rgba(0,0,0,.05)] transition-colors',
         borderByStatus[st],
         big && 'gap-2 rounded-2xl px-4 pt-3.5 pb-3.5 shadow-[0_1px_2px_rgba(0,0,0,.05)]',
         selected && 'ring-2 ring-ink ring-offset-1',
