@@ -416,15 +416,16 @@ export function EventPanel({
               <span className="text-[13px] font-medium text-bad-ink">Delete this event from the roster?</span>
               <span className="flex gap-2">
                 <Button onClick={() => setConfirmDelete(false)}>Keep</Button>
-                <Button
-                  className="border-bad bg-bad text-white hover:opacity-90"
+                <button
+                  type="button"
+                  className="inline-flex h-[30px] items-center justify-center rounded-md border border-[#d40000] bg-[#d40000] px-3 text-[12.5px] font-semibold text-white hover:bg-[#b80000]"
                   onClick={() => {
                     void deleteEvent(event.id)
                     onClose?.()
                   }}
                 >
-                  Yes, delete
-                </Button>
+                  Delete
+                </button>
               </span>
             </div>
           ) : (
