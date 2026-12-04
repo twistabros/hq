@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { reliabilityOf, useStore } from '../../store/useStore'
 import type { Role, Staff } from '../../data/types'
-import { TODAY, addDays, dayShort, stamp, toLocal, toMin, weekDays, weekStart } from '../../lib/date'
+import { TODAY, addDays, dayShort, stamp, toLocal, weekDays, weekStart } from '../../lib/date'
 import { Avatar, Button, CardHeader, Field, Tag, cx, inputCls } from '../../components/ui'
 import { AddressInput } from '../../components/AddressInput'
 import { XIcon } from '../../components/icons'
@@ -99,8 +99,14 @@ export function StaffPage() {
 
   const stats = (s: Staff) => {
     const month = events.filter((e) => e.date >= monthStart && e.date <= TODAY && e.runSheet.team.includes(s.id))
-    const hours = month.reduce((n, e) => n + (toMin(e.end) - toMin(e.runSheet.leave ?? e.start)) / 60, 0)
-    return { shifts: month.length, hours: Math.round(hours), reliability: reliabilityOf(s.id, events, TODAY) ?? s.reliability }
+    // Hours actually worked this month: from each clock-on to its clock-off in the staff app. A shift still on the clock isn't counted yet.
+    const hours = month.reduce((n, e) => {
+      const c = e.clock?.[s.id]
+      if (!c?.on || !c.off) return n
+      const ms = new Date(c.off).getTime() - new Date(c.on).getTime()
+      return ms > 0 ? n + ms / 3_600_000 : n
+    }, 0)
+    return { shifts: month.length, hours: Math.round(hours * 10) / 10, reliability: reliabilityOf(s.id, events, TODAY) ?? s.reliability }
   }
 
   const cell = (sid: string, d: string) => {
@@ -229,7 +235,7 @@ export function StaffPage() {
                   </span>
                   <span className="text-[12.5px]">
                     <b className="font-semibold">{st.shifts}</b> shifts
-                    <span className="block text-[11px] text-muted">{st.hours} h</span>
+                    <span className="block text-[11px] text-muted">{st.hours} h clocked</span>
                   </span>
                   <span>
                     {st.reliability == null ? (
@@ -290,7 +296,7 @@ export function StaffPage() {
                     return (
                       <>
                         <Stat v={st.shifts} l="shifts this month" />
-                        <Stat v={`${st.hours} h`} l="hours" />
+                        <Stat v={`${st.hours} h`} l="hours clocked" />
                         <Stat v={st.reliability == null ? '—' : `${st.reliability}%`} l="reliability" tone={st.reliability != null && st.reliability >= 95 ? 'ok' : undefined} />
                       </>
                     )
