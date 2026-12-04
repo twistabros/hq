@@ -185,7 +185,7 @@ export function EventPanel({
                   type="time"
                   value={event.runSheet.leave ?? ''}
                   onCommit={(v) => setRunSheet(event.id, { leave: v || null })}
-                  className={cx(inputCls, 'h-7 w-[118px] font-semibold')}
+                  className={cx(inputCls, 'h-7 w-[104px] text-[12.5px] font-semibold')}
                 />
                 {!permanent && (
                   <span className="text-[11px] text-muted">
@@ -257,7 +257,7 @@ export function EventPanel({
                   placeholder="Potato box"
                   aria-label="Potato boxes"
                   onCommit={(v) => setRunSheet(event.id, { potato: v === '' ? null : Number(v) })}
-                  className={cx(inputCls, 'h-7 w-[104px]')}
+                  className={cx(inputCls, 'h-7 w-[88px] text-[12.5px]')}
                 />
                 <span className="relative inline-flex items-center">
                   <span className="pointer-events-none absolute left-2 text-[13px] text-muted">$</span>
@@ -271,7 +271,7 @@ export function EventPanel({
                       const v = raw.replace(/^\$\s*/, '').trim()
                       setRunSheet(event.id, { price: v === '' ? null : '$' + v })
                     }}
-                    className={cx(inputCls, 'h-7 w-[104px] pl-5')}
+                    className={cx(inputCls, 'h-7 w-[88px] pl-5 text-[12.5px]')}
                   />
                 </span>
               </span>
