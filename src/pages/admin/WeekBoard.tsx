@@ -357,7 +357,8 @@ export function WeekBoard() {
             </div>
           )}
           {view !== 'month' && (
-          <div className={cx('overflow-hidden rounded-[10px] border border-line bg-surface', view === 'week' && 'min-w-[980px]')}>
+          <div className={cx(view === 'days' && span === 1 ? 'mx-auto w-full max-w-[560px]' : 'overflow-hidden rounded-[10px] border border-line bg-surface', view === 'week' && 'min-w-[980px]')}>
+            {/* Day view: the date summary is its own box, then each event is its own rounded box with nothing drawn around them. */}
             {view === 'days' && span === 2 && (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-line-2 bg-surface px-3 py-2.5 text-[11.5px] text-ink-2">
                 <span className="inline-flex items-center gap-1.5"><StatusLine kind="none" className="w-7" />Not confirmed yet</span>
@@ -365,7 +366,7 @@ export function WeekBoard() {
                 <span className="inline-flex items-center gap-1.5"><StatusLine kind="all" className="w-7" />All staff confirmed</span>
               </div>
             )}
-            <div className={cx('grid border-b border-line-2 bg-surface-2', view === 'days' ? (span === 1 ? 'grid-cols-1' : 'grid-cols-2') : 'grid-cols-7')}>
+            <div className={cx('grid bg-surface-2', view === 'days' && span === 1 ? 'overflow-hidden rounded-2xl border border-line' : 'border-b border-line-2', view === 'days' ? (span === 1 ? 'grid-cols-1' : 'grid-cols-2') : 'grid-cols-7')}>
               {days.map((d) => {
                 const dt = parse(d)
                 const today = d === TODAY
@@ -408,7 +409,7 @@ export function WeekBoard() {
               {days.map((d) => {
                 const weekend = parse(d).getDay() === 0 || parse(d).getDay() === 6
                 return (
-                  <div key={d} className={cx('@container flex min-w-0 flex-col border-l border-line-2 first:border-l-0', view === 'days' && span === 1 ? 'mx-auto w-full max-w-[560px] gap-5 px-3 py-4' : 'gap-2 p-2', weekend && !(view === 'days' && span === 1) && 'bg-[#fcfcfa]')}>
+                  <div key={d} className={cx('@container flex min-w-0 flex-col border-l border-line-2 first:border-l-0', view === 'days' && span === 1 ? 'w-full gap-5 pt-5 pb-4' : 'gap-2 p-2', weekend && !(view === 'days' && span === 1) && 'bg-[#fcfcfa]')}>
                     {byDay[d].length === 0 && <p className="mt-6 text-center text-[11.5px] text-faint">No events</p>}
                     {view === 'days' && span === 1
                       ? /* Day view: every event written out in full, one after another. Nothing to tap into. */
