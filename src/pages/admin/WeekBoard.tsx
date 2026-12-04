@@ -10,14 +10,13 @@ import { EventForm } from '../../components/EventForm'
 import type { Event } from '../../data/types'
 
 const borderByStatus: Record<ReturnType<typeof eventStatus>, string> = {
-  // No red edge on cards — it was too loud. Unfinished events stay plain; the small "needs N" tag says what's missing.
-  // The box itself is always a plain solid line; only the left edge of a not-yet-rostered event is dotted grey.
-  unrostered: 'border-l-[#9a9a96] [border-left-style:dotted]',
-  needs: 'border-l-[#c9c9c5]',
-  declined: 'border-l-[#c9c9c5]',
-  unconfirmed: 'border-l-gold',
-  confirmed: 'border-l-ok bg-ok-tint', // whole card goes light green once everyone has confirmed
-  done: 'border-l-[#c9c9c5] opacity-80',
+  // The status colour is a solid line along the bottom of the card. Nothing on the sides, no dots.
+  unrostered: 'border-b-[#c9c9c5]',
+  needs: 'border-b-[#c9c9c5]',
+  declined: 'border-b-[#c9c9c5]',
+  unconfirmed: 'border-b-gold',
+  confirmed: 'border-b-ok bg-ok-tint', // whole card goes light green once everyone has confirmed
+  done: 'border-b-[#c9c9c5] opacity-80',
 }
 
 export function WeekBoard() {
@@ -467,7 +466,7 @@ function EventCard({
       onKeyDown={(k) => (k.key === 'Enter' || k.key === ' ') && onClick()}
       title={`${e.title} · ${statusMeta[st].label}`}
       className={cx(
-        'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-lg border border-line border-l-[3px] bg-surface px-2.5 pt-2 pb-2 text-left shadow-[0_1px_2px_rgba(0,0,0,.05)] transition-colors',
+        'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-lg border border-line border-b-[3px] bg-surface px-2.5 pt-2 pb-2 text-left shadow-[0_1px_2px_rgba(0,0,0,.05)] transition-colors',
         borderByStatus[st],
         big && 'gap-2 rounded-2xl px-4 pt-3.5 pb-3.5 shadow-[0_1px_2px_rgba(0,0,0,.05)]',
         selected && 'ring-2 ring-ink ring-offset-1',
