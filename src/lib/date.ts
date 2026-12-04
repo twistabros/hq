@@ -152,3 +152,11 @@ export function fmtRange(start: string | null | undefined, end: string | null | 
   const same = a.slice(-2) === b.slice(-2)
   return `${same ? a.slice(0, -3) : a} – ${b}`
 }
+
+/** Australian mobile as "0412 345 678". +61 4xx numbers are shown the same way; anything else is left as typed. */
+export function fmtPhone(p: string | null | undefined): string {
+  if (!p) return ''
+  let d = p.replace(/\D/g, '')
+  if (d.length === 11 && d.startsWith('614')) d = `0${d.slice(2)}`
+  return d.length === 10 && d.startsWith('04') ? `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7)}` : p
+}

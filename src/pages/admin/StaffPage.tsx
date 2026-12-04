@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { reliabilityOf, useStore } from '../../store/useStore'
 import type { Role, Staff } from '../../data/types'
-import { TODAY, addDays, dayShort, stamp, toLocal, weekDays, weekStart } from '../../lib/date'
+import { TODAY, addDays, dayShort, fmtPhone, stamp, toLocal, weekDays, weekStart } from '../../lib/date'
 import { Avatar, Button, CardHeader, Field, Tag, cx, inputCls } from '../../components/ui'
 import { AddressInput } from '../../components/AddressInput'
 import { XIcon } from '../../components/icons'
@@ -303,7 +303,7 @@ export function StaffPage() {
                   })()}
                 </div>
                 <dl className="grid grid-cols-[100px_minmax(0,1fr)] gap-x-3 gap-y-2 px-4 py-3.5 text-[13px]">
-                  <dt className="text-muted">Phone</dt><dd className="font-medium">{selected.phone || '—'}</dd>
+                  <dt className="text-muted">Phone</dt><dd className="font-medium tabular-nums">{fmtPhone(selected.phone) || '—'}</dd>
                   <dt className="text-muted">Email</dt>
                   <dd className="min-w-0 font-medium break-words">
                     {selected.email || <button type="button" className="text-muted underline hover:text-ink" onClick={() => setEditing(true)}>Add email</button>}
@@ -415,7 +415,7 @@ function EditForm({ s, onChange, onAddressChange }: { s: Staff; onChange: (p: Pa
   return (
     <div className="flex flex-col gap-3 px-4 py-3.5">
       <Field label="Name"><input className={inputCls} value={d.name} onChange={(e) => edit({ name: e.target.value })} onBlur={flush} /></Field>
-      <Field label="Phone"><input className={inputCls} value={d.phone} onChange={(e) => edit({ phone: e.target.value })} onBlur={flush} /></Field>
+      <Field label="Phone"><input className={inputCls} inputMode="tel" value={d.phone} onChange={(e) => edit({ phone: e.target.value })} onBlur={() => { const f = fmtPhone(d.phone); if (f !== d.phone) edit({ phone: f }); flush() }} /></Field>
       <Field label="Email"><input type="email" className={inputCls} value={d.email ?? ''} placeholder="for emailing them their app link" onChange={(e) => edit({ email: e.target.value })} onBlur={flush} /></Field>
       <Field label="Home address">
         <AddressInput
