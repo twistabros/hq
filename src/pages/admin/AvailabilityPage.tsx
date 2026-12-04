@@ -106,7 +106,43 @@ export function AvailabilityPage() {
       </div>
 
       <section className="flex flex-wrap items-start gap-4 px-4 py-3.5 md:px-6">
-        <div className="min-w-0 flex-[999_1_620px] overflow-x-auto rounded-[10px] border border-line bg-surface">
+        {/* Phone: one box per staff member with the whole week inside it. No sideways scrolling. */}
+        <div className="flex w-full flex-col gap-2.5 md:hidden">
+          {active.map((s) => {
+            const r = week?.replies[s.id]
+            return (
+              <div key={s.id} className="rounded-2xl border border-line bg-surface px-3.5 py-3.5 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
+                <div className="flex items-center gap-3">
+                  <Avatar name={s.name} src={s.photoUrl} size={40} />
+                  <Link to={`/staff?id=${s.id}`} className="min-w-0 flex-1 truncate text-[15.5px] font-semibold">{s.name}</Link>
+                  {r ? (
+                    <Chip tone="ok">Replied</Chip>
+                  ) : week?.requestedAt ? (
+                    <Button size="sm" onClick={() => nudgeAvailability(ws, s.id)}>Nudge</Button>
+                  ) : (
+                    <span className="text-xs text-muted">Not asked</span>
+                  )}
+                </div>
+                <div className="mt-3 grid grid-cols-7 gap-1.5">
+                  {days.map((d) => {
+                    const k = cell(s.id, d)
+                    const [dow, date] = dayShort(d).split(' ')
+                    return (
+                      <div key={d} className="flex min-w-0 flex-col items-center gap-1">
+                        <span className={cx('text-[10px] font-semibold tracking-[.03em] uppercase', d === TODAY ? 'text-ink' : 'text-muted')}>{dow}</span>
+                        <i className={cx('flex h-9 w-full items-center justify-center rounded-lg border text-center text-[9.5px] leading-tight font-semibold not-italic text-ok-ink', cellCls[k])}>
+                          {k === 'p' && slotShort(week?.replies[s.id]?.days[d])}
+                        </i>
+                        <span className="text-[10px] text-muted">{date}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+        <div className="hidden min-w-0 flex-[999_1_620px] overflow-x-auto rounded-[10px] border border-line bg-surface md:block">
           <div className="min-w-[860px]">
             <div className="grid grid-cols-[220px_repeat(7,minmax(0,1fr))_130px] items-center bg-surface-2 text-[11px] font-semibold tracking-[.04em] text-muted uppercase">
               <span className="px-3 py-2.5">Staff</span>

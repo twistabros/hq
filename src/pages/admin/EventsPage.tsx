@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { eventStatus, trailerClashes, trailerLabel, useStore } from '../../store/useStore'
-import { TODAY, dayLong, fmtDuration, weekStart, t12 } from '../../lib/date'
+import { TODAY, dayLong, fmtRange, weekStart, t12 } from '../../lib/date'
 import { Avatar, Button, Chip, EmptySlot, TrailerPill, cx } from '../../components/ui'
 import { statusMeta } from '../../components/EventPanel'
 import { EventForm } from '../../components/EventForm'
@@ -81,7 +81,7 @@ export function EventsPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search events…" className="h-[30px] w-[200px] rounded-md border border-[#dcdcd9] px-2.5 text-[12.5px] outline-none focus:border-ink" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search events…" className="h-[30px] w-[200px] rounded-md border border-[#dcdcd9] px-2.5 text-[12.5px] outline-none max-md:h-10 max-md:min-w-0 max-md:flex-1 max-md:rounded-xl focus:border-ink" />
           <Button variant="primary" onClick={() => setAdding(true)}>
             + Event
           </Button>
@@ -100,7 +100,41 @@ export function EventsPage() {
             </button>
           </div>
         )}
-        <div className="overflow-x-auto rounded-[10px] border border-line bg-surface">
+        {/* Phone: one card per event, grouped by day with a gap between days. No sideways scrolling. */}
+        <div className="flex flex-col md:hidden">
+          {list.length === 0 && <p className="py-10 text-center text-muted">Nothing here.</p>}
+          {list.map((e, i) => {
+            const newDay = i === 0 || list[i - 1].date !== e.date
+            const st = eventStatus(e, TODAY)
+            const trailer = trailerLabel(trailers, e.runSheet.trailerId)
+            const firsts = e.runSheet.team.map((id) => (names[id] ?? '').split(' ')[0]).filter(Boolean)
+            return (
+              <div key={e.id}>
+                {newDay && (
+                  <p className={cx('flex items-center gap-2 px-1 pb-2 text-[12.5px] font-semibold tracking-[.04em] text-muted uppercase', i === 0 ? 'pt-0' : 'pt-7')}>
+                    {dayLong(e.date)}
+                    {e.date === TODAY && <span className="rounded bg-ink px-1.5 py-px text-[10px] text-white">Today</span>}
+                  </p>
+                )}
+                <Link
+                  to={`/?day=${e.date}&event=${e.id}`}
+                  className="mb-2.5 flex flex-col gap-1.5 rounded-2xl border border-line bg-surface px-4 py-3.5 shadow-[0_1px_2px_rgba(0,0,0,.05)] active:bg-surface-2"
+                >
+                  <span className="flex items-start justify-between gap-2">
+                    <span className="min-w-0 text-[15.5px] leading-snug font-semibold">{e.title}</span>
+                    <Chip tone={statusMeta[st].tone}>{statusMeta[st].label}</Chip>
+                  </span>
+                  <span className="text-[13px] text-muted">{fmtRange(e.start, e.end)}{e.suburb ? ` · ${e.suburb}` : ''}</span>
+                  <span className="text-[13px]">
+                    <span className="font-medium">{trailer ?? 'No trailer'}</span>
+                    <span className="text-muted"> · {firsts.length ? firsts.join(', ') : 'No staff yet'}</span>
+                  </span>
+                </Link>
+              </div>
+            )
+          })}
+        </div>
+        <div className="hidden overflow-x-auto rounded-[10px] border border-line bg-surface md:block">
           <div className="min-w-[900px]">
             <div className="grid h-9 grid-cols-[28px_96px_minmax(0,1fr)_150px_170px_130px] items-center gap-4 bg-surface-2 pr-5 pl-3 text-[11.5px] font-semibold tracking-[.04em] text-muted uppercase">
               <label className="flex h-9 cursor-pointer items-center justify-center" title={allPicked ? 'Clear selection' : 'Select all shown'}>
@@ -149,7 +183,7 @@ export function EventsPage() {
                         {e.title}
                       </Link>
                       <span className="block truncate text-xs text-muted">
-                        {e.suburb} · {e.km} km · ~{fmtDuration(e.mins)} · {e.type}
+                        {e.suburb}
                       </span>
                     </span>
                     <span>{trailer ? <TrailerPill name={trailer} clash={clash} /> : <span className="text-xs text-muted">—</span>}</span>

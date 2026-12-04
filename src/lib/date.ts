@@ -66,9 +66,16 @@ export function weekNumber(d: string): number {
   return 1 + Math.ceil((firstThursday - target.valueOf()) / 604800000)
 }
 
+/** 1 → "1st", 2 → "2nd", 5 → "5th", 21 → "21st" */
+export function ordinal(n: number): string {
+  const t = n % 100
+  if (t >= 11 && t <= 13) return `${n}th`
+  return `${n}${['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
+}
+
 export function dayShort(d: string): string {
   const x = parse(d)
-  return `${DAY_NAMES[x.getDay()]} ${x.getDate()}`
+  return `${DAY_NAMES[x.getDay()]} ${ordinal(x.getDate())}`
 }
 
 export function dayMonth(d: string): string {
@@ -78,7 +85,7 @@ export function dayMonth(d: string): string {
 
 export function dayLong(d: string): string {
   const x = parse(d)
-  return `${DAY_NAMES[x.getDay()]} ${x.getDate()} ${MONTHS[x.getMonth()]}`
+  return `${DAY_NAMES[x.getDay()]} ${ordinal(x.getDate())} ${MONTHS[x.getMonth()]}`
 }
 
 export function dayFull(d: string): string {

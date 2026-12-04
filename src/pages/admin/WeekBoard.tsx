@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { eventStatus, fixedTrailer, trailerClashes, trailerLabel, trailerSlots, useStore } from '../../store/useStore'
-import { NOW, TODAY, addDays, dayLong, dayShort, iso, parse, stamp, toLocal, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES, MONTHS_FULL, fmtRange, t12 } from '../../lib/date'
+import { NOW, TODAY, addDays, dayLong, dayShort, iso, parse, stamp, toLocal, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES, MONTHS, MONTHS_FULL, fmtRange, ordinal, t12 } from '../../lib/date'
 import { Avatar, Button, Dot, cx } from '../../components/ui'
 import { ChevronLeft, ChevronRight } from '../../components/icons'
 import { EventPanel, statusMeta } from '../../components/EventPanel'
@@ -345,8 +345,10 @@ export function WeekBoard() {
                 return (
                   <div key={d} className={cx('flex flex-col gap-1 border-l border-line-2 px-3 py-2.5 first:border-l-0', today ? 'text-ink' : 'text-muted')}>
                     <div className="flex items-baseline gap-1.5 text-xs font-semibold tracking-[.04em] uppercase">
-                      <b className={cx('text-[15px] font-semibold', today && 'rounded bg-ink px-1.5 text-white')}>{dt.getDate()}</b>
+                      {/* day first, then the date, then the month: SAT 5TH DEC */}
                       {DAY_NAMES[dt.getDay()]}
+                      <b className={cx('text-[15px] font-semibold', today && 'rounded bg-ink px-1.5 text-white')}>{ordinal(dt.getDate())}</b>
+                      {view === 'days' && MONTHS[dt.getMonth()]}
                       {view !== 'days' && <span className="ml-auto font-normal tracking-normal normal-case text-muted">{byDay[d].length || ''}</span>}
                     </div>
                     {view === 'days' && (() => {
