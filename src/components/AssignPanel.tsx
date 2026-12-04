@@ -130,22 +130,25 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
 
       {tab === 'staff' && (
         <>
-          <div className="px-3 pt-2.5">
+          <div className="bg-surface-2 pt-3">
+           <div className="mx-auto w-full max-w-[480px] px-5">
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Search staff…"
-              className="h-8 w-full rounded-md border border-[#dcdcd9] px-2.5 text-[13px] outline-none focus:border-ink"
+              className="h-10 w-full rounded-xl border border-[#dcdcd9] bg-surface px-3.5 text-[14px] outline-none focus:border-ink"
             />
+           </div>
           </div>
-          <div className="flex-1 overflow-auto px-2 pb-3">
+          <div className="flex-1 overflow-auto bg-surface-2 pb-4">
+           <div className="mx-auto flex w-full max-w-[480px] flex-col gap-2 px-5">
             {ranked.map((r) => {
               const showHeader = r.bucket !== lastBucket
               lastBucket = r.bucket
               return (
                 <div key={r.s.id}>
                   {showHeader && (
-                    <p className="flex justify-between px-3 pt-3.5 pb-1 text-[11px] font-semibold tracking-[.05em] text-muted uppercase">
+                    <p className="flex justify-between px-1 pt-3 pb-1.5 text-[11px] font-semibold tracking-[.05em] text-muted uppercase">
                       <span>{r.bucket === 'best' ? 'Best picks' : r.bucket === 'far' ? 'Available, further away' : r.bucket === 'part' ? 'Free for part of it' : 'Said unavailable or already on · still assignable'}</span>
                       {r.bucket === 'best' && <span className="font-normal tracking-normal normal-case">available · free · nearest</span>}
                       {r.bucket === 'part' && <span className="font-normal tracking-normal normal-case">{fmtTime(event.runSheet.leave ?? event.start)} – {fmtTime(event.end)}</span>}
@@ -156,11 +159,11 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
                     onClick={() => pick(r.s.id)}
                     title={r.bucket === 'no' ? `${r.reason}. You can still add them.` : undefined}
                     className={cx(
-                      'grid w-full grid-cols-[32px_minmax(0,1fr)_76px] items-center gap-2.5 rounded-lg border border-transparent px-3 py-2.5 text-left hover:border-line hover:bg-surface-2',
+                      'grid w-full grid-cols-[40px_minmax(0,1fr)_76px] items-center gap-3 rounded-2xl border border-line bg-surface px-3.5 py-3 text-left shadow-[0_1px_2px_rgba(0,0,0,.05)] hover:border-[#b8b8b4] active:bg-surface-2',
                       r.bucket === 'no' && 'opacity-70',
                     )}
                   >
-                    <Avatar name={r.s.name} src={r.s.photoUrl} size={32} />
+                    <Avatar name={r.s.name} src={r.s.photoUrl} size={40} />
                     <span className="min-w-0">
                       <span className="block truncate text-[13px] font-medium">{r.s.name}</span>
                       <span className="block truncate text-[11.5px] text-muted">
@@ -184,6 +187,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
               )
             })}
             {ranked.length === 0 && <p className="px-3 py-8 text-center text-muted">Everyone's already on this event.</p>}
+           </div>
           </div>
           <div className="flex items-center justify-between gap-2 border-t border-line-2 bg-surface-2 px-4 py-3">
             <label className="flex items-center gap-2 text-[12.5px] text-ink-2">
