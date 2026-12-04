@@ -137,9 +137,10 @@ export function EventPanel({
         </div>
       )}
 
-      <div className="flex-1 overflow-auto">
+      {/* On the phone each section is its own rounded card on a soft grey page, like the roster cards. */}
+      <div className="flex-1 overflow-auto max-md:bg-surface-2 max-md:pb-4">
         {/* where */}
-        <div className="border-y border-[#e6e600] bg-[#FFFF00] px-4 py-3 text-[#111111]">
+        <div className="border-y border-[#e6e600] bg-[#FFFF00] px-4 py-3 text-[#111111] max-md:mx-3 max-md:mt-3 max-md:rounded-2xl max-md:border">
           <div className="flex items-start gap-2.5">
             <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-white/70"><PinIcon width={15} height={15} /></span>
             <div className="min-w-0 text-[12.5px]">
@@ -150,7 +151,7 @@ export function EventPanel({
         </div>
 
         {/* run sheet */}
-        <div className="px-4 pt-3">
+        <div className="px-4 pt-3 max-md:pb-3 max-md:mx-3 max-md:mt-3 max-md:rounded-2xl max-md:border max-md:border-line max-md:bg-surface max-md:shadow-[0_1px_2px_rgba(0,0,0,.05)]">
           <p className="flex items-center justify-between pb-1 text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">
             <span>Run sheet</span>
             <span className={cx('font-normal tracking-normal normal-case', filled === 7 ? 'text-ok-ink' : 'text-warn-ink')}>{filled} of 7 filled</span>
@@ -286,7 +287,7 @@ export function EventPanel({
         </div>
 
         {/* notes */}
-        <div className="mt-3 border-t border-line-2 px-4 py-3">
+        <div className="mt-3 border-t border-line-2 px-4 py-3 max-md:mx-3 max-md:mt-3 max-md:rounded-2xl max-md:border max-md:border-line max-md:bg-surface max-md:shadow-[0_1px_2px_rgba(0,0,0,.05)]">
           <p className="pb-1.5 text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">Priority notes <span className="font-normal tracking-normal normal-case">· this event only</span></p>
           <DraftTextarea
             value={event.priorityNotes}
@@ -299,7 +300,7 @@ export function EventPanel({
         </div>
         {/* crew status */}
         {event.runSheet.team.length > 0 && (
-          <div className="border-t border-line-2 px-4 py-3">
+          <div className="border-t border-line-2 px-4 py-3 max-md:mx-3 max-md:mt-3 max-md:rounded-2xl max-md:border max-md:border-line max-md:bg-surface max-md:shadow-[0_1px_2px_rgba(0,0,0,.05)]">
             <p className="pb-1.5 text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">Team status</p>
             <div className="flex flex-col gap-1.5">
               {event.runSheet.team.map((id) => {
@@ -372,7 +373,7 @@ export function EventPanel({
         )}
 
         {/* send roster */}
-        <div className="border-t border-line-2 px-4 py-3">
+        <div className="border-t border-line-2 px-4 py-3 max-md:mx-3 max-md:mt-3 max-md:rounded-2xl max-md:border max-md:border-line max-md:bg-surface max-md:shadow-[0_1px_2px_rgba(0,0,0,.05)]">
           {(() => {
             const team = event.runSheet.team.length
             const going = unsent.length > 0 ? unsent.length : team
@@ -402,7 +403,7 @@ export function EventPanel({
             )
           })()}
         </div>
-        <div className="border-t border-line-2 px-4 py-3">
+        <div className="border-t border-line-2 px-4 py-3 max-md:mx-3 max-md:mt-3 max-md:rounded-2xl max-md:border max-md:border-line max-md:bg-surface max-md:shadow-[0_1px_2px_rgba(0,0,0,.05)]">
           <p className="flex items-center justify-between pb-1.5 text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">
             <span>Management notes <span className="font-normal tracking-normal normal-case">· from the organiser</span></span>
             <button type="button" onClick={() => setEventField(event.id, { mapAttached: !event.mapAttached })} className="font-normal tracking-normal normal-case hover:text-ink">
@@ -420,7 +421,7 @@ export function EventPanel({
         </div>
 
         {/* delete: takes the event off the roster only. Google Calendar is never touched, and the sync leaves a deleted event hidden. */}
-        <div className="border-t border-line-2 px-4 py-3">
+        <div className="border-t border-line-2 px-4 py-3 max-md:mx-3 max-md:mt-3 max-md:rounded-2xl max-md:border max-md:border-line max-md:bg-surface max-md:shadow-[0_1px_2px_rgba(0,0,0,.05)]">
           {confirmDelete ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#f1b5b5] bg-bad-tint px-3.5 py-3">
               <span className="text-[13px] font-medium text-bad-ink">Delete this event from the roster?</span>
