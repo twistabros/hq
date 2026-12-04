@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Staff } from '../data/types'
 import { Link } from 'react-router-dom'
 import { EventForm } from './EventForm'
@@ -230,6 +230,14 @@ export function EventPanel({
                   return (
                     <span key={i} className="inline-flex items-center gap-1">
                       <span className="w-3 text-center text-[10px] text-faint tabular-nums">{i + 1}</span>
+                      <HoldRemove
+                        enabled={!!name}
+                        label={`Remove ${name ?? 'trailer'}`}
+                        onRemove={() => {
+                          const rest = trailerSlots(event).filter((_, k) => k !== i)
+                          setRunSheet(event.id, { trailerId: rest[0] ?? null, trailerExtra: rest.slice(1).filter((x): x is string => !!x) })
+                        }}
+                      >
                       <button
                         type="button"
                         onClick={() => onAssign('trailer', i)}
@@ -240,6 +248,7 @@ export function EventPanel({
                         {clash && ' · clash'}
                         {t && t.status !== 'ready' && <span className="ml-1 text-warn-ink">⚠</span>}
                       </button>
+                      </HoldRemove>
                       {i > 0 && (
                         <button type="button" aria-label={`Remove trailer slot ${i + 1}`} onClick={() => setRunSheet(event.id, setTrailerSlot(event, i, null))} className="inline-flex size-5 items-center justify-center rounded text-[13px] leading-none text-muted hover:bg-bad-tint hover:text-bad-ink">
                           ×
@@ -259,10 +268,21 @@ export function EventPanel({
             <div className="flex shrink-0 items-center gap-2">
               <span className={lbl}>Car</span>
               <span className="flex flex-wrap items-center gap-1.5">
+                <HoldRemove
+                  enabled={!!event.runSheet.carId}
+                  label={`Remove ${carName ?? 'car'}`}
+                  onRemove={() => {
+                    // the next car, if there is one, moves up into first place
+                    const rest = event.extraCars ?? []
+                    setRunSheet(event.id, { carId: rest[0] ?? null })
+                    if (rest.length) setExtraCars(event.id, rest.slice(1))
+                  }}
+                >
                 <button type="button" onClick={() => onAssign('car', 0)} className={cx('rounded-md border px-2 py-1 text-xs font-medium', carName ? (event.runSheet.carId && cClash.has(event.runSheet.carId) ? 'border-brand bg-brand-tint text-bad-ink' : 'border-[#dcdcd9]') : 'border-dashed border-[#b8b8b4] text-muted')}>
                   {carName ?? '+ pick a car'}
                   {event.runSheet.carId && cClash.has(event.runSheet.carId) && ' · clash'}
                 </button>
+                </HoldRemove>
                 {/* second, third… car */}
                 {(event.extraCars ?? []).map((v, i) => (
                   <span key={v + i} className="inline-flex items-center gap-0.5">
@@ -554,6 +574,53 @@ export function EventPanel({
 
 
 /** Team slots: numbered, drag a name to any slot, × to remove. Works with mouse, touch (iPad) and keyboard arrows. */
+/**
+ * Press and hold a trailer or car for half a second and a red × appears beside it; tap the × to take it off.
+ * A normal tap still opens the picker. The × hides itself again after a few seconds.
+ */
+function HoldRemove({ enabled = true, label, onRemove, children }: { enabled?: boolean; label: string; onRemove: () => void; children: ReactNode }) {
+  const [armed, setArmed] = useState(false)
+  const hold = useRef<{ t: number; fired: boolean } | null>(null)
+  const start = () => {
+    if (!enabled) return
+    hold.current = { fired: false, t: window.setTimeout(() => { if (hold.current) hold.current.fired = true; setArmed(true) }, 500) }
+  }
+  const end = () => { if (hold.current) window.clearTimeout(hold.current.t) }
+  useEffect(() => {
+    if (!armed) return
+    const t = window.setTimeout(() => setArmed(false), 5000)
+    return () => window.clearTimeout(t)
+  }, [armed])
+  return (
+    <span
+      className="inline-flex items-center gap-1 select-none [-webkit-touch-callout:none]"
+      onPointerDown={start}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onPointerLeave={end}
+      onContextMenu={(e) => e.preventDefault()}
+      onClickCapture={(e) => {
+        // the tap that ends a hold must not also open the picker; a tap on the × itself always goes through
+        if (hold.current?.fired && !(e.target as HTMLElement).closest('[data-hold-x]')) { e.preventDefault(); e.stopPropagation() }
+        hold.current = null
+      }}
+    >
+      {children}
+      {armed && (
+        <button
+          type="button"
+          data-hold-x
+          aria-label={label}
+          onClick={(e) => { e.stopPropagation(); setArmed(false); onRemove() }}
+          className="inline-flex size-6 items-center justify-center rounded-full bg-[#d40000] text-[14px] leading-none font-bold text-white"
+        >
+          ×
+        </button>
+      )}
+    </span>
+  )
+}
+
 function TeamSlots({ event, staff, onRemove, onReorder, onFill }: { event: Event; staff: Staff[]; onRemove: (id: string) => void; onReorder: (order: string[]) => void; onFill: () => void }) {
   const [dragging, setDragging] = useState<string | null>(null)
   const [over, setOver] = useState<number | null>(null)
