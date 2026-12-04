@@ -410,7 +410,7 @@ export function WeekBoard() {
                     {view === 'days' && span === 1
                       ? /* Day view: every event written out in full, one after another. Nothing to tap into. */
                         byDay[d].map((e) => (
-                          <div key={e.id} className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_1px_2px_rgba(0,0,0,.05)]">
+                          <div key={e.id} className="overflow-hidden rounded-[28px] border border-line bg-surface shadow-[0_1px_3px_rgba(0,0,0,.07)]">
                             <EventPanel
                               event={e}
                               inline
