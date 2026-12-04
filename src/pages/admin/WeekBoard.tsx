@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { eventStatus, trailerClashes, trailerLabel, trailerSlots, useStore } from '../../store/useStore'
 import { TODAY, addDays, dayLong, dayShort, iso, parse, stamp, toLocal, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES, MONTHS_FULL, fmtRange, t12 } from '../../lib/date'
-import { Avatar, Button, Dot, cx } from '../../components/ui'
+import { Button, Dot, cx } from '../../components/ui'
 import { ChevronLeft, ChevronRight } from '../../components/icons'
 import { EventPanel, statusMeta } from '../../components/EventPanel'
 import { AssignPanel } from '../../components/AssignPanel'
@@ -356,7 +356,6 @@ export function WeekBoard() {
                         clash={trailerSlots(e).some((id) => !!id && clashByDay[d].has(id))}
                         trailerName={trailerSlots(e).map((x) => trailerLabel(trailers, x)).filter(Boolean).join(' + ') || undefined}
                         staffNames={Object.fromEntries(staff.map((s) => [s.id, s.name]))}
-                        staffPhotos={Object.fromEntries(staff.map((s) => [s.id, s.photoUrl ?? null]))}
                         onClick={() => select(e.id === selectedId ? null : e.id)}
                       />
                     ))}
@@ -404,7 +403,6 @@ function EventCard({
   clash,
   trailerName,
   staffNames,
-  staffPhotos,
   num,
   onClick,
 }: {
@@ -413,7 +411,6 @@ function EventCard({
   clash: boolean
   trailerName?: string
   staffNames: Record<string, string>
-  staffPhotos?: Record<string, string | null>
   num?: number
   onClick: () => void
 }) {
@@ -440,15 +437,21 @@ function EventCard({
         <span className="hidden shrink-0 @[150px]:inline">{e.type}</span>
       </span>
       <span className="line-clamp-2 text-[12.5px] leading-snug font-medium break-words">{e.title}</span>
-      <span className="flex flex-col items-start gap-1.5 @[160px]:flex-row @[160px]:items-center @[160px]:justify-between">
+      <span className="flex flex-col items-start gap-1.5">
         <span className={cx('max-w-full truncate rounded border px-1.5 py-[2px] text-[10.5px] font-semibold', clash ? 'border-brand bg-brand-tint text-bad-ink' : trailerName ? 'border-[#e2e2df] bg-surface-2 text-ink-2' : 'border-dashed border-[#b8b8b4] text-muted')}>
           {clash ? '⚠ ' : ''}{trailerName ?? 'no trailer'}
         </span>
-        <span className="flex shrink-0 items-center" onClick={(ev) => ev.stopPropagation()}>
-          {e.runSheet.team.map((id) => (
-            <Avatar key={id} name={staffNames[id] ?? id} src={staffPhotos?.[id]} size={22} stacked tone={e.crewStatus[id] === 'confirmed' ? undefined : e.crewStatus[id] === 'declined' ? 'declined' : 'unconfirmed'} />
-          ))}
-          {st !== 'done' && empty > 0 && <span className="ml-1 text-[10.5px] font-semibold text-warn-ink">needs {empty}</span>}
+        <span className="flex max-w-full flex-wrap items-baseline gap-x-1 gap-y-0.5 text-[11.5px] leading-snug">
+          {e.runSheet.team.map((id, i) => {
+            const cs = e.crewStatus[id]
+            const first = (staffNames[id] ?? '').split(' ')[0] || '?'
+            return (
+              <span key={id} title={`${staffNames[id] ?? ''}${cs ? ` · ${cs}` : ''}`} className={cx('font-medium', cs === 'confirmed' ? 'text-ok-ink' : cs === 'declined' ? 'text-muted line-through' : 'text-ink')}>
+                {first}{i < e.runSheet.team.length - 1 && <span className="font-normal text-faint"> ·</span>}
+              </span>
+            )
+          })}
+          {st !== 'done' && empty > 0 && <span className="text-[10.5px] font-semibold text-warn-ink">{e.runSheet.team.length > 0 ? '· ' : ''}needs {empty}</span>}
         </span>
       </span>
     </div>
