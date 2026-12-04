@@ -788,6 +788,18 @@ export function fixedTrailer(e: Pick<Event, 'title'>, trailers: Trailer[]): stri
   const t = trailers.find((x) => /^crown\s*5$/i.test(x.name.trim()))
   return t ? t.id : `${CUSTOM}Crown 5`
 }
+/**
+ * Dandenong Market's arrive time is the same every week: 9:30 am on Tuesday and Friday, 9:00 am on Saturday and Sunday.
+ * Returns that time for a Dandenong Market event, or null for any other event or day.
+ */
+export function fixedArrive(e: Pick<Event, 'title' | 'date'>): string | null {
+  if (!/dandenong\s+market/i.test(e.title)) return null
+  const day = new Date(`${e.date}T12:00:00`).getDay()
+  if (day === 2 || day === 5) return '09:30'
+  if (day === 6 || day === 0) return '09:00'
+  return null
+}
+
 /** Permanent sites are pinned to the top of their day. Dandenong Market is always event number 1. */
 export const isPermanentSite = (e: Pick<Event, 'title'>) => /dandenong\s+market/i.test(e.title)
 /** Order of events within a day: permanent site first, then by start time. Used everywhere events are listed or numbered. */

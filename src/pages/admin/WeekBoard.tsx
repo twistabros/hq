@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { byDayOrder, eventStatus, fixedTrailer, trailerClashes, trailerLabel, trailerSlots, useStore } from '../../store/useStore'
+import { byDayOrder, eventStatus, fixedArrive, fixedTrailer, trailerClashes, trailerLabel, trailerSlots, useStore } from '../../store/useStore'
 import { NOW, TODAY, addDays, dayLong, dayShort, iso, parse, stamp, toLocal, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES, MONTHS, MONTHS_FULL, fmtRange, ordinal, t12 } from '../../lib/date'
 import { Avatar, Button, Dot, cx } from '../../components/ui'
 import { ChevronLeft, ChevronRight } from '../../components/icons'
@@ -213,6 +213,9 @@ export function WeekBoard() {
     for (const e of ordered) {
       const want = fixedTrailer(e, trailers)
       if (want && (e.runSheet.trailerId !== want || (e.runSheet.trailerExtra ?? []).length > 0)) setRunSheet(e.id, { trailerId: want, trailerExtra: [] })
+      // ...and its arrive time: 9:30 am Tue/Fri, 9:00 am Sat/Sun.
+      const arrive = fixedArrive(e)
+      if (arrive && e.runSheet.leave !== arrive) setRunSheet(e.id, { leave: arrive })
     }
   }, [ordered, trailers, trailersLoaded, setRunSheet])
   const clashByDay = useMemo(() => Object.fromEntries(days.map((d) => [d, trailerClashes(events, d)])), [days, events])
