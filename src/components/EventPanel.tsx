@@ -166,11 +166,7 @@ export function EventPanel({
         </div>
 
         {/* run sheet */}
-        <div className={cx('px-4 pt-3', inline ? 'pb-3' : 'max-md:pb-3', card)}>
-          <p className="flex items-center justify-between pb-1 text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">
-            <span>Run sheet</span>
-            <span className={cx('font-normal tracking-normal normal-case', filled === 7 ? 'text-ok-ink' : 'text-warn-ink')}>{filled} of 7 filled</span>
-          </p>
+        <div className={cx('px-4 pt-2', inline ? 'pb-1.5' : 'max-md:pb-2', card)}>
           <div>
             <div className={row}>
               <span className={lbl}>Team</span>
@@ -282,7 +278,7 @@ export function EventPanel({
             </div>
             {/* Lights and Generator share one line to save space */}
             {!permanent && (
-            <div className="grid grid-cols-2 gap-3 border-t border-line-2 py-2">
+            <div className="grid grid-cols-2 gap-3 border-t border-line-2 pt-2 pb-1">
               <label className="flex min-w-0 items-center gap-2">
                 <span className={lbl}>Lights</span>
                 <DraftInput
@@ -304,6 +300,7 @@ export function EventPanel({
               {gen && !gen.returned && <span className="col-span-2 text-[11px] text-bad-ink">Generator not back in warehouse · {gen.where}</span>}
             </div>
             )}
+            <p className={cx('pt-0.5 text-right text-[11px]', filled === 7 ? 'text-ok-ink' : 'text-warn-ink')}>{filled} of 7 filled</p>
           </div>
         </div>
 
@@ -481,7 +478,7 @@ export function EventPanel({
         )}
 
         {/* delete: takes the event off the roster only. Google Calendar is never touched, and the sync leaves a deleted event hidden. */}
-        <div className={cx('border-t border-line-2 px-4 py-3', card)}>
+        <div className={cx('border-t border-line-2 px-4', confirmDelete ? 'py-3' : 'py-1.5', card)}>
           {confirmDelete ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#f1b5b5] bg-bad-tint px-3.5 py-3">
               <span className="text-[13px] font-medium text-bad-ink">Delete this event from the roster?</span>
@@ -500,10 +497,9 @@ export function EventPanel({
               </span>
             </div>
           ) : (
-            /* one line: the note on the left, a small Delete button on the right */
-            <div className="flex items-center justify-between gap-3">
-              <p className="min-w-0 text-[11px] leading-snug text-muted">Removes it from the roster only. It stays in Google Calendar and won’t come back on the next sync.</p>
-              <button type="button" onClick={() => setConfirmDelete(true)} className="shrink-0 rounded-md border border-[#dcdcd9] px-2.5 py-1 text-[12px] font-medium text-bad-ink hover:border-bad hover:bg-bad-tint">
+            /* just a small Delete button, tucked to the right */
+            <div className="flex justify-end">
+              <button type="button" onClick={() => setConfirmDelete(true)} className="rounded-md border border-[#e4e4e1] px-2 py-0.5 text-[11px] font-medium text-bad-ink hover:border-bad hover:bg-bad-tint">
                 Delete event
               </button>
             </div>
