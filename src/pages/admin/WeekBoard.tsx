@@ -92,14 +92,72 @@ export function WeekBoard() {
   const scopeDays = view === 'month' ? monthDays.filter((d) => d.slice(0, 7) === monthFirst.slice(0, 7)) : days
   const weekEvents = useMemo(() => events.filter((e) => scopeDays.includes(e.date)).sort((a, b) => a.start.localeCompare(b.start)), [events, scopeDays])
   // chronological order for swiping between events on the phone
-  const touch = useRef<{ x: number; y: number; at: number } | null>(null)
-  const lastStep = useRef(0)
   const step = (dir: 1 | -1) => {
     if (!selectedId) return
     const i = ordered.findIndex((e) => e.id === selectedId)
     const next = ordered[i + dir]
     if (next) select(next.id)
   }
+  // Swiping between events on the phone. Done with our own touch listeners (not React's) so that:
+  //  - a swipe can start anywhere on the event page, including on a field you aren't typing in
+  //  - a swipe that starts at the very edge of the screen doesn't fire Safari's own back/forward gesture,
+  //    which used to jump to whatever event was last in the browser history, out of roster order
+  //  - one swipe moves exactly one event
+  const panelRef = useRef<HTMLDivElement>(null)
+  const stepRef = useRef(step)
+  stepRef.current = step
+  const swipeOn = panel.mode === 'event'
+  const hasPanel = !!selected
+  useEffect(() => {
+    const el = panelRef.current
+    if (!el || !hasPanel || !swipeOn) return
+    let start: { x: number; y: number } | null = null
+    let horizontal = false
+    let last = 0
+    const onStart = (e: TouchEvent) => {
+      start = null
+      horizontal = false
+      if (e.touches.length !== 1) return
+      const t = e.touches[0]
+      const target = e.target as HTMLElement
+      // Mid-typing in this exact box: leave the finger to move the text cursor.
+      if (target === document.activeElement && target.matches('input, textarea, select')) return
+      start = { x: t.clientX, y: t.clientY }
+      // Touch began on the screen edge: stop Safari treating it as browser back/forward.
+      if ((t.clientX < 28 || t.clientX > window.innerWidth - 28) && e.cancelable) e.preventDefault()
+    }
+    const onMove = (e: TouchEvent) => {
+      if (!start) return
+      const t = e.touches[0]
+      const dx = t.clientX - start.x
+      const dy = t.clientY - start.y
+      if (!horizontal && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) horizontal = true
+      if (!horizontal && Math.abs(dy) > 12) { start = null; return } // it's a scroll
+      if (horizontal && e.cancelable) e.preventDefault()
+    }
+    const onEnd = (e: TouchEvent) => {
+      const s0 = start
+      start = null
+      if (!s0 || !horizontal) return
+      const dx = e.changedTouches[0].clientX - s0.x
+      if (Math.abs(dx) < 50) return
+      if (Date.now() - last < 350) return
+      last = Date.now()
+      // Roster order, top to bottom: swipe right → next event, swipe left → the one before.
+      stepRef.current(dx > 0 ? 1 : -1)
+    }
+    const onCancel = () => { start = null }
+    el.addEventListener('touchstart', onStart, { passive: false })
+    el.addEventListener('touchmove', onMove, { passive: false })
+    el.addEventListener('touchend', onEnd)
+    el.addEventListener('touchcancel', onCancel)
+    return () => {
+      el.removeEventListener('touchstart', onStart)
+      el.removeEventListener('touchmove', onMove)
+      el.removeEventListener('touchend', onEnd)
+      el.removeEventListener('touchcancel', onCancel)
+    }
+  }, [hasPanel, swipeOn])
   const byDate = useMemo(() => {
     const m: Record<string, Event[]> = {}
     for (const e of events) (m[e.date] ??= []).push(e)
@@ -314,29 +372,8 @@ export function WeekBoard() {
       {selected && (
         <div
           className="fixed inset-0 z-40 flex flex-col bg-surface md:static md:z-auto md:h-full md:w-[420px] md:shrink-0"
+          ref={panelRef}
           style={{ touchAction: 'pan-y' }}
-          onTouchStart={(e) => {
-            // Typing in a box is never a page swipe; anywhere else on the page is fair game.
-            const el = e.target as HTMLElement
-            if (el.closest('input, textarea, select')) { touch.current = null; return }
-            const t = e.touches[0]
-            touch.current = { x: t.clientX, y: t.clientY, at: Date.now() }
-          }}
-          onTouchEnd={(e) => {
-            const s0 = touch.current
-            touch.current = null
-            if (!s0 || panel.mode !== 'event') return
-            const t = e.changedTouches[0]
-            const dx = t.clientX - s0.x
-            const dy = t.clientY - s0.y
-            // A real sideways swipe: clearly horizontal, far enough, and not a slow drag.
-            if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6 || Date.now() - s0.at > 800) return
-            // Only one move per swipe, even if the browser fires the end event twice.
-            if (Date.now() - lastStep.current < 500) return
-            lastStep.current = Date.now()
-            // Events run in time order for the days on screen: swipe right → next event, swipe left → previous.
-            step(dx > 0 ? 1 : -1)
-          }}
         >
           {panel.mode === 'event' && (() => {
             const i = ordered.findIndex((e) => e.id === selectedId)
