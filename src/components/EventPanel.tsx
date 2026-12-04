@@ -124,12 +124,19 @@ export function EventPanel({
     <aside className={cx('flex w-full flex-col bg-surface', !inline && 'h-full', !wide && !inline && 'md:w-[420px] md:border-l md:border-line')}>
       {editing && <EventForm event={event} onClose={() => setEditing(false)} />}
       {!wide && (
-        <div className="border-b border-line-2 px-4 pt-4 pb-3">
+        <div className={cx('border-b border-line-2 px-4', inline ? 'pt-3 pb-2.5' : 'pt-4 pb-3')}>
           <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="mb-1.5 flex flex-wrap gap-1.5">
+            <div className="min-w-0 flex-1">
+              <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
                 {dayNumber > 0 && <span className="inline-flex size-[20px] items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-white tabular-nums" aria-label={`Event ${dayNumber} of the day`}>{dayNumber}</span>}
                 <Chip tone={meta.tone}>{meta.label}</Chip>
+                {/* day view: Assign staff and Edit sit up here on the right, level with the status */}
+                {inline && (
+                  <span className="ml-auto flex shrink-0 gap-1.5">
+                    <Button size="sm" onClick={() => onAssign('staff')}>Assign staff</Button>
+                    <Button size="sm" onClick={() => setEditing(true)}>Edit</Button>
+                  </span>
+                )}
               </div>
               <h2 className="text-[16px] leading-snug font-semibold tracking-tight">{event.title}</h2>
               <p className="mt-1 text-[12.5px] text-ink-2">
@@ -142,7 +149,7 @@ export function EventPanel({
               </Button>
             )}
           </div>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className={cx('mt-3 flex-wrap gap-2', inline ? 'hidden' : 'flex')}>
             <Button onClick={() => onAssign('staff')}>Assign staff</Button>
             <Button onClick={() => setEditing(true)}>Edit</Button>
             <Link to={`/events/${event.id}`} className="hidden h-[30px] items-center md:inline-flex gap-1.5 rounded-md border border-[#dcdcd9] px-2.5 text-[12.5px] font-medium text-ink-2 hover:border-[#b8b8b4]">
