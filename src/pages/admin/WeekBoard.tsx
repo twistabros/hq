@@ -378,7 +378,7 @@ export function WeekBoard() {
               {days.map((d) => {
                 const weekend = parse(d).getDay() === 0 || parse(d).getDay() === 6
                 return (
-                  <div key={d} className={cx('@container flex min-w-0 flex-col gap-2 border-l border-line-2 p-2 first:border-l-0', weekend && 'bg-[#fcfcfa]')}>
+                  <div key={d} className={cx('@container flex min-w-0 flex-col border-l border-line-2 first:border-l-0', view === 'days' && span === 1 ? 'mx-auto w-full max-w-[520px] gap-3 px-5 py-4' : 'gap-2 p-2', weekend && !(view === 'days' && span === 1) && 'bg-[#fcfcfa]')}>
                     {byDay[d].length === 0 && <p className="mt-6 text-center text-[11.5px] text-faint">No events</p>}
                     {byDay[d].map((e, n) => (
                       <EventCard
@@ -466,18 +466,19 @@ function EventCard({
       className={cx(
         'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-lg border border-line border-l-[3px] bg-surface px-2.5 pt-2 pb-2 text-left transition-colors hover:border-[#b8b8b4]',
         borderByStatus[st],
-        big && 'gap-2 px-3.5 pt-3 pb-3',
+        big && 'gap-2 rounded-2xl px-4 pt-3.5 pb-3.5 shadow-[0_1px_2px_rgba(0,0,0,.05)]',
         selected && 'ring-2 ring-ink ring-offset-1',
       )}
     >
-      <span className={cx('flex items-center justify-between gap-1 text-muted', big ? 'text-[12.5px]' : 'text-[11px]')}>
-        <span className="flex min-w-0 items-center gap-1.5">
-          {num != null && <span className="inline-flex size-[16px] shrink-0 items-center justify-center rounded-full bg-ink text-[10px] font-semibold text-white tabular-nums">{num}</span>}
-          <span className="truncate tabular-nums">{fmtRange(e.start, e.end)}</span>
-        </span>
+      {/* name first, with the day number; the time sits underneath */}
+      <span className="flex min-w-0 items-start gap-1.5">
+        {num != null && <span className={cx('mt-[1px] inline-flex shrink-0 items-center justify-center rounded-full bg-ink font-semibold text-white tabular-nums', big ? 'size-[20px] text-[11.5px]' : 'size-[16px] text-[10px]')}>{num}</span>}
+        <span className={cx('line-clamp-2 min-w-0 leading-snug font-semibold break-words', big ? 'text-[16px]' : 'text-[12.5px]')}>{e.title}</span>
+      </span>
+      <span className={cx('flex items-center justify-between gap-1 text-muted', big ? 'text-[13px]' : 'text-[11px]')}>
+        <span className="truncate tabular-nums">{fmtRange(e.start, e.end)}</span>
         <span className="hidden shrink-0 @[150px]:inline">{e.type}</span>
       </span>
-      <span className={cx('line-clamp-2 leading-snug font-medium break-words', big ? 'text-[15.5px]' : 'text-[12.5px]')}>{e.title}</span>
       <span className="flex flex-col items-start gap-1.5">
         <span className={cx('max-w-full truncate rounded border px-1.5 py-[2px] font-semibold', big ? 'text-[12px]' : 'text-[10.5px]', clash ? 'border-brand bg-brand-tint text-bad-ink' : trailerName ? 'border-[#e2e2df] bg-surface-2 text-ink-2' : 'border-dashed border-[#b8b8b4] text-muted')}>
           {clash ? '⚠ ' : ''}{trailerName ?? 'no trailer'}
