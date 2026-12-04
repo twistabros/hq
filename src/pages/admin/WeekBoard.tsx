@@ -126,7 +126,7 @@ export function WeekBoard() {
       if (target === document.activeElement && target.matches('input, textarea, select')) return
       start = { x: t.clientX, y: t.clientY }
       // Touch began on the screen edge: stop Safari treating it as browser back/forward.
-      if ((t.clientX < 28 || t.clientX > window.innerWidth - 28) && e.cancelable) e.preventDefault()
+      if ((t.clientX < 14 || t.clientX > window.innerWidth - 14) && e.cancelable) e.preventDefault()
     }
     const onMove = (e: TouchEvent) => {
       if (!start) return
