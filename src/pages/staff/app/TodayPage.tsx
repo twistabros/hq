@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { cx } from '../../../components/ui'
 import { CHECKLIST } from '../../../data/types'
 import { dayFull, dayLong, toLocal, toMin, weekLabel } from '../../../lib/date'
-import { getFix, staffApi, t5, uploadSlotPhoto, type Fix, type HomeShift } from '../../../lib/staffApi'
+import { getFix, staffApi, t12, t5, uploadSlotPhoto, type Fix, type HomeShift } from '../../../lib/staffApi'
 import { OnClock, PhotoPicker, useStaff } from './StaffApp'
 import { count, distLabel, far, hm, hours, hoursOwed, isLead, minutesOf, stepOf, toConfirm, todayShift } from './shift'
 import { Btn, Card, DayBox, Face, Label, Pill, Spinner, Stepper } from './ui'
@@ -86,9 +86,9 @@ function ShiftDay({ s }: { s: HomeShift }) {
   const step = stepOf(s)
   const notes = [
     s.clock_on_at ? `${hm(s.clock_on_at)} · warehouse` : 'At the warehouse',
-    s.left_at ? `Left ${hm(s.left_at)}` : t5(s.leave_time) ? `Leave by ${t5(s.leave_time)}` : null,
+    s.left_at ? `Left ${hm(s.left_at)}` : t12(s.leave_time) ? `Leave by ${t12(s.leave_time)}` : null,
     `${count(s.setup_urls)} of 2 photos`,
-    step >= 4 ? `${count(s.packup_urls)} of 2 photos` : t5(s.closing) ? `After ${t5(s.closing)}` : null,
+    step >= 4 ? `${count(s.packup_urls)} of 2 photos` : t12(s.closing) ? `After ${t12(s.closing)}` : null,
     s.clock_off_at ? hm(s.clock_off_at) : 'At the warehouse',
   ]
   const unconfirmed = s.status === 'sent' || s.status === 'unsent'
@@ -185,7 +185,7 @@ function useClock(s: HomeShift, action: 'on' | 'off', extra?: () => Parameters<t
 function ClockOnStep({ s }: { s: HomeShift }) {
   const now = useNow()
   const { busy, err, noFix, go } = useClock(s, 'on')
-  const leave = t5(s.leave_time)
+  const leave = t12(s.leave_time)
   return (
     <Card className="gap-4 border-2 border-ink" label="Clock on">
       <div className="flex items-center gap-3 rounded-xl bg-surface-3 p-3">
@@ -250,7 +250,7 @@ function LoadUpStep({ s }: { s: HomeShift }) {
         {leave && (
           <div className="rounded-xl bg-yellow px-3 py-2 text-right">
             <span className="block text-[11px] font-bold tracking-[.06em] uppercase">Leave by</span>
-            <span className="text-[26px] leading-none font-extrabold">{leave}</span>
+            <span className="text-[26px] leading-none font-extrabold">{t12(leave)}</span>
           </div>
         )}
       </div>
@@ -330,7 +330,7 @@ function PhotoStep({ s, stage }: { s: HomeShift; stage: 'setup' | 'packup' }) {
     <Card className="border-2 border-ink" label={stage === 'setup' ? 'Setup photos' : 'Pack-up photos'}>
       <div>
         <h2 className="text-[20px] font-extrabold tracking-tight">{cfg.title}</h2>
-        <p className="mt-0.5 text-[13.5px] text-muted">{cfg.sub}{stage === 'packup' && t5(s.closing) ? ` The event closes at ${t5(s.closing)}.` : ''}</p>
+        <p className="mt-0.5 text-[13.5px] text-muted">{cfg.sub}{stage === 'packup' && t12(s.closing) ? ` The event closes at ${t12(s.closing)}.` : ''}</p>
       </div>
       <input
         ref={input}
@@ -471,11 +471,11 @@ function DoneCard({ s }: { s: HomeShift }) {
 /* ---------- side cards ---------- */
 
 function ShiftDetails({ s }: { s: HomeShift }) {
-  const leave = t5(s.leave_time)
+  const leave = t12(s.leave_time)
   const rows: [string, string | null][] = [
     ['Leave warehouse', leave ? `by ${leave}` : 'TBC'],
-    ['Arrive at site', t5(s.arrival)],
-    ['Open', t5(s.start_time) && t5(s.end_time) ? `${t5(s.start_time)} – ${t5(s.end_time)}` : null],
+    ['Arrive at site', t12(s.arrival)],
+    ['Open', t12(s.start_time) && t12(s.end_time) ? `${t12(s.start_time)} – ${t12(s.end_time)}` : null],
     ['Trailer · car', [s.trailer_name ?? 'TBC', s.car_name].filter(Boolean).join(' · ')],
     ['Potato', s.potato != null ? `${s.potato} boxes` : null],
     ['Generator', s.generator],
@@ -541,7 +541,7 @@ export function NextShift() {
             </span>
           </Link>
           <div className="grid grid-cols-2 gap-3 text-[14px]">
-            <div><Label>Leave warehouse</Label><b className="mt-0.5 block font-bold text-brand-dark">{t5(n.leave_time) ?? 'TBC'}</b></div>
+            <div><Label>Leave warehouse</Label><b className="mt-0.5 block font-bold text-brand-dark">{t12(n.leave_time) ?? 'TBC'}</b></div>
             <div><Label>Trailer</Label><b className="mt-0.5 block font-semibold">{n.trailer_name ?? 'TBC'}</b></div>
           </div>
         </>
@@ -579,7 +579,7 @@ export function NeedsYou({ exclude }: { exclude?: string }) {
             <DayBox date={x.date} tone="warn" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[15px] font-semibold">{x.title}</span>
-              <span className="block truncate text-[13px] text-muted">Leave {t5(x.leave_time) ?? 'TBC'} · {x.trailer_name ?? 'trailer TBC'}</span>
+              <span className="block truncate text-[13px] text-muted">Leave {t12(x.leave_time) ?? 'TBC'} · {x.trailer_name ?? 'trailer TBC'}</span>
             </span>
           </div>
           <div className="flex gap-2 pl-[60px]">

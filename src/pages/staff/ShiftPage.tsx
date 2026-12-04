@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { CHECKLIST } from '../../data/types'
-import { TODAY, dayFull, fmtDuration, fromMin, toMin } from '../../lib/date'
-import { staffApi, t5, uploadSlotPhoto, type ShiftView } from '../../lib/staffApi'
+import { TODAY, dayFull, fromMin, toMin } from '../../lib/date'
+import { staffApi, t12, t5, uploadSlotPhoto, type ShiftView } from '../../lib/staffApi'
 import { Avatar, cx } from '../../components/ui'
 import { CameraIcon, MapIcon, PhoneIcon } from '../../components/icons'
 import { PButton, PCard, PLabel, StaffShell } from './StaffShell'
@@ -26,6 +26,7 @@ export function ShiftPage() {
   const trailer = e.trailer_name
   const car = e.car_name
   const leave = t5(e.leave_time)
+  const leave12 = t12(leave)
   const others = team.filter((s) => s.id !== me.id)
   const driver = team.find((s) => s.roles.includes('drive'))
   const ticked = crew.checklist ?? []
@@ -39,7 +40,6 @@ export function ShiftPage() {
 
   return (
     <StaffShell
-      kicker={`${dayFull(e.date).split(' ')[0]} · Event ${e.day_index}`}
       header={
         <>
           <p className="text-[13px] opacity-75">Hi {me.name.split(' ')[0]}, you're on</p>
@@ -47,8 +47,8 @@ export function ShiftPage() {
           <p className="mt-1.5 text-[15px] font-medium">{dayFull(e.date)}</p>
           <div className="mt-3 flex flex-col gap-0.5 rounded-xl bg-yellow px-3.5 py-3 text-ink">
             <span className="text-xs font-semibold tracking-[.05em] uppercase">Leave warehouse</span>
-            <span className="text-[30px] leading-none font-bold tracking-tight">{leave ?? 'TBC'}</span>
-            <span className="text-xs font-medium text-bad-ink">Exit warehouse by {leave ?? '—'}. 5 min late = 1 hour unpaid.</span>
+            <span className="text-[30px] leading-none font-bold tracking-tight">{leave12 ?? 'TBC'}</span>
+            <span className="text-xs font-medium text-bad-ink">Exit warehouse by {leave12 ?? '—'}. 5 min late = 1 hour unpaid.</span>
           </div>
         </>
       }
@@ -57,7 +57,7 @@ export function ShiftPage() {
 
       {!isPast && status !== 'confirmed' && status !== 'declined' && (
         <PCard className="border-brand bg-brand-tint">
-          <p className="text-sm text-ink-2">Can you make it? Confirm as soon as you can.</p>
+          <p className="text-sm text-ink-2">Please confirm your shift.</p>
           <div className="flex gap-2">
             <PButton variant="primary" className="flex-1" onClick={() => act(() => staffApi.respond(token, 'confirmed'), () => ({ status: 'confirmed' }))}>✓ Confirm</PButton>
             <PButton className="flex-1" onClick={() => act(() => staffApi.respond(token, 'declined'), () => ({ status: 'declined' }))}>Can't make it</PButton>
@@ -84,7 +84,7 @@ export function ShiftPage() {
         <PCard className={cx(crew.left_at ? 'border-[#b9e6c6] bg-ok-tint' : 'border-ink')}>
           <PLabel>Leave check-in</PLabel>
           {crew.left_at ? (
-            <p className="text-[14px] font-medium text-ok-ink">Left the warehouse at {t5(crew.left_at.slice(11))}. Safe trip.</p>
+            <p className="text-[14px] font-medium text-ok-ink">Left the warehouse at {t12(crew.left_at.slice(11))}. Safe trip.</p>
           ) : (
             <>
               <p className="text-[13.5px] text-ink-2">Tap this as you pull out of the warehouse. It's how the lateness rule is tracked, so don't forget.</p>
@@ -100,7 +100,7 @@ export function ShiftPage() {
           {(
             [
               ['Team', <span className="flex flex-wrap items-center gap-1.5">{team.map((s) => <span key={s.id} className="inline-flex items-center gap-1.5"><Avatar name={s.name} src={s.photo_url} size={26} tone={s.id === me.id ? 'dark' : undefined} />{s.id === me.id ? 'You' : s.name.split(' ')[0]}{s.id === driver?.id && <span className="text-[11px] text-muted">driving</span>}</span>)}</span>],
-              ['Leave', <span className="font-semibold text-brand">{leave ?? 'TBC'} · exit warehouse</span>, 'text-brand'],
+              ['Leave', <span className="font-semibold text-brand">{leave12 ?? 'TBC'} · exit warehouse</span>, 'text-brand'],
               ['Trailer', trailer ?? 'TBC'],
               ['Car', car ?? 'TBC'],
               ['Potato', e.potato != null ? `${e.potato} boxes` : 'TBC', 'text-[#8a5a00]'],
@@ -125,8 +125,7 @@ export function ShiftPage() {
           <span className="font-normal text-ink-2">{e.address}</span>
         </p>
         <p className="text-[13px] text-muted">
-          {e.km} km from warehouse · about {fmtDuration(e.mins)}{e.arrival && ` · arrive ${t5(e.arrival)}`}
-          {leaveHome && ` · leave home by ${leaveHome}`}
+          {[e.arrival && `Arrive ${t12(e.arrival)}`, leaveHome && `leave home by ${t12(leaveHome)}`].filter(Boolean).join(' · ')}
         </p>
         <a href={`https://maps.google.com/?q=${encodeURIComponent(e.address || e.venue)}`} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center gap-2 rounded-xl border border-[#dcdcd9] bg-surface text-sm font-semibold">
           <MapIcon /> Open in Maps

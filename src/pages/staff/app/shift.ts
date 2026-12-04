@@ -1,10 +1,10 @@
 import { toLocal, toMin } from '../../../lib/date'
-import { t5, type HomeShift, type StaffHome } from '../../../lib/staffApi'
+import { t12, t5, type HomeShift, type StaffHome } from '../../../lib/staffApi'
 
 export const count = (urls: string[] | null | undefined) => (urls ?? []).filter(Boolean).length
 
 /** 'HH:MM' Melbourne time of a timestamp. */
-export const hm = (ts: string | null | undefined) => toLocal(ts)?.slice(11, 16) ?? null
+export const hm = (ts: string | null | undefined) => t12(toLocal(ts)?.slice(11, 16))
 
 export const STEPS = ['Clock on', 'Load up', 'Setup', 'Pack-up', 'Clock off'] as const
 

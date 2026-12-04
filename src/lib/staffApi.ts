@@ -135,6 +135,13 @@ export const OFFICE_PHONE = '0477304055'
 export const OFFICE_SMS = `sms:${OFFICE_PHONE}`
 
 export const t5 = (t: string | null | undefined) => (t ? t.slice(0, 5) : null)
+/** Clock time for staff screens: "14:30" → "2:30 pm". */
+export const t12 = (t: string | null | undefined) => {
+  if (!t) return null
+  const [h, m] = t.slice(0, 5).split(':').map(Number)
+  if (Number.isNaN(h) || Number.isNaN(m)) return t.slice(0, 5)
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'pm' : 'am'}`
+}
 
 /** Crop a photo of a person to a 600px square (centre, nudged up a little so faces stay in). */
 async function square(file: File): Promise<Blob> {

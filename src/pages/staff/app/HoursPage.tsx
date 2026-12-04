@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { addDays, dayLong, weekLabel, weekStart } from '../../../lib/date'
-import { t5, type HomeShift } from '../../../lib/staffApi'
+import { t12, type HomeShift } from '../../../lib/staffApi'
 import { useStaff } from './StaffApp'
 import { hm, hours, minutesOf } from './shift'
 import { Card, Label, Pill } from './ui'
@@ -34,7 +34,7 @@ export function HoursPage() {
             </div>
             {w.items.map((s) => {
               const m = minutesOf(s)
-              const range = s.clock_on_at ? `${hm(s.clock_on_at)} – ${hm(s.clock_off_at) ?? 'on now'}` : m != null ? `${t5(s.report_start)} – ${t5(s.report_end)} · from report` : null
+              const range = s.clock_on_at ? `${hm(s.clock_on_at)} – ${hm(s.clock_off_at) ?? 'on now'}` : m != null ? `${t12(s.report_start)} – ${t12(s.report_end)} · from report` : null
               return (
                 <div key={s.event_id} className="flex items-center gap-3 border-t border-line-2 py-2.5">
                   <span className="min-w-0 flex-1">

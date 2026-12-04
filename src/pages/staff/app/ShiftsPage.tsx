@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { cx } from '../../../components/ui'
 import { addDays, dayLong, weekLabel, weekStart } from '../../../lib/date'
-import { staffApi, t5, type HomeShift } from '../../../lib/staffApi'
+import { staffApi, t12, type HomeShift } from '../../../lib/staffApi'
 import { useStaff } from './StaffApp'
 import { count, hours, minutesOf } from './shift'
 import { Btn, DayBox, Pill } from './ui'
@@ -78,7 +78,7 @@ function UpcomingRow({ s }: { s: HomeShift }) {
       <span className="min-w-0 flex-1">
         <span className={cx('block truncate text-[16px] font-bold', s.status === 'declined' && 'text-muted line-through')}>{s.title}</span>
         <span className="block truncate text-[13.5px] text-muted">
-          Leave {t5(s.leave_time) ?? 'TBC'} · {s.trailer_name ?? 'trailer TBC'}
+          Leave {t12(s.leave_time) ?? 'TBC'} · {s.trailer_name ?? 'trailer TBC'}
           {others.length > 0 && ` · with ${others.join(', ')}`}
         </span>
       </span>
