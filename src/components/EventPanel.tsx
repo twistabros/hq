@@ -5,7 +5,7 @@ import { EventForm } from './EventForm'
 import { DraftInput, DraftTextarea } from './DraftInput'
 import type { CrewStatus, Event } from '../data/types'
 import { carClashes, carLabel, eventStatus, findGenerator, isCustom, setTrailerSlot, trailerClashes, trailerLabel, trailerSlots, useStore } from '../store/useStore'
-import { NOW, TODAY, dayFull, stamp, toMin } from '../lib/date'
+import { NOW, TODAY, dayFull, stamp, toMin, fmtRange } from '../lib/date'
 import { Avatar, Button, Chip, EmptySlot, Kbd, Tag, cx, inputCls, type Tone } from './ui'
 import { ExternalIcon, PinIcon, XIcon } from './icons'
 
@@ -117,7 +117,7 @@ export function EventPanel({
               </div>
               <h2 className="text-[16px] leading-snug font-semibold tracking-tight">{event.title}</h2>
               <p className="mt-1 text-[12.5px] text-ink-2">
-                {dayFull(event.date)} · {event.start} – {event.end}
+                {dayFull(event.date)} · {fmtRange(event.start, event.end)}
               </p>
             </div>
             <Button variant="ghost" onClick={onClose} aria-label="Close">

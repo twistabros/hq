@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { eventStatus, trailerClashes, trailerLabel, useStore } from '../../store/useStore'
-import { TODAY, dayLong, fmtDuration, weekStart } from '../../lib/date'
+import { TODAY, dayLong, fmtDuration, weekStart, t12 } from '../../lib/date'
 import { Avatar, Button, Chip, EmptySlot, TrailerPill, cx } from '../../components/ui'
 import { statusMeta } from '../../components/EventPanel'
 import { EventForm } from '../../components/EventForm'
@@ -141,8 +141,8 @@ export function EventsPage() {
                       <input type="checkbox" className="size-4 accent-brand" aria-label={`Select ${e.title} on ${dayLong(e.date)}`} checked={picked.has(e.id)} onChange={(ev) => pick(e.id, (ev.nativeEvent as MouseEvent).shiftKey)} />
                     </label>
                     <span className="text-[13px] font-medium">
-                      {e.start}
-                      <span className="block text-[11.5px] font-normal text-muted">till {e.end}</span>
+                      {t12(e.start)}
+                      <span className="block text-[11.5px] font-normal text-muted">till {t12(e.end)}</span>
                     </span>
                     <span className="min-w-0">
                       <Link to={`/?week=${weekStart(e.date)}&event=${e.id}`} className="block truncate text-[13.5px] font-medium hover:text-brand">

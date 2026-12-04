@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { eventStatus, useStore } from '../../store/useStore'
 import { STANDING_RULES } from '../../data/types'
-import { TODAY, dayFull, dayLong, stamp, weekStart } from '../../lib/date'
+import { TODAY, dayFull, dayLong, stamp, weekStart, fmtRange, t12 } from '../../lib/date'
 import { Button, Card, CardHeader, Chip, Kbd, Tag, cx } from '../../components/ui'
 import { EventPanel, statusMeta } from '../../components/EventPanel'
 import { AssignPanel } from '../../components/AssignPanel'
@@ -66,7 +66,7 @@ export function EventDetailPage() {
           </div>
           <h1 className="text-[22px] font-semibold tracking-tight">{event.title}</h1>
           <p className="mt-1.5 text-[13.5px] text-ink-2">
-            Trade {event.start} – {event.end} · {event.venue}, {event.address}
+            Trade {fmtRange(event.start, event.end)} · {event.venue}, {event.address}
           </p>
         </div>
         <p className="text-xs text-muted">From Google Calendar · synced 2 min ago</p>
@@ -114,7 +114,7 @@ export function EventDetailPage() {
             {event.date >= TODAY && (
               <div className="flex gap-2.5 border-t border-line-2 px-4 py-2.5 text-[12.5px] text-muted">
                 <time className="w-[76px] shrink-0 text-[11.5px]">scheduled</time>
-                <span>Day-before reminder 16:00 · leave check-in {event.runSheet.leave ?? '—'} · trailer check + photos · report request after {event.end}</span>
+                <span>Day-before reminder 4 pm · leave check-in {t12(event.runSheet.leave) || '—'} · trailer check + photos · report request after {t12(event.end)}</span>
               </div>
             )}
           </Card>
@@ -124,7 +124,7 @@ export function EventDetailPage() {
               <CardHeader>Also on {dayLong(event.date)}</CardHeader>
               {sameDay.map((e) => (
                 <div key={e.id} className="flex gap-2.5 border-t border-line-2 px-4 py-2.5 text-[12.5px] first:border-t-0">
-                  <time className="w-[76px] shrink-0 text-[11.5px] text-muted">{e.start}</time>
+                  <time className="w-[76px] shrink-0 text-[11.5px] text-muted">{t12(e.start)}</time>
                   <span>
                     <Link to={`/events/${e.id}`} className="font-medium hover:text-brand">
                       {e.title}

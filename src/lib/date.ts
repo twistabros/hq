@@ -134,3 +134,21 @@ export function isToday(d: string): boolean {
 export function roundDown5(min: number): number {
   return Math.floor(min / 5) * 5
 }
+
+/** "14:30" → "2:30 pm", "09:00" → "9 am". Empty or odd input comes back unchanged. */
+export function t12(t: string | null | undefined): string {
+  if (!t) return ''
+  const [h, m] = t.slice(0, 5).split(':').map(Number)
+  if (Number.isNaN(h) || Number.isNaN(m)) return t
+  const hh = h % 12 === 0 ? 12 : h % 12
+  return `${m === 0 ? hh : `${hh}:${String(m).padStart(2, '0')}`} ${h >= 12 ? 'pm' : 'am'}`
+}
+
+/** Event hours in 12-hour form: "13:00","15:00" → "1 – 3 pm"; "09:00","16:00" → "9 am – 4 pm". */
+export function fmtRange(start: string | null | undefined, end: string | null | undefined): string {
+  const a = t12(start)
+  const b = t12(end)
+  if (!a || !b) return a || b
+  const same = a.slice(-2) === b.slice(-2)
+  return `${same ? a.slice(0, -3) : a} – ${b}`
+}

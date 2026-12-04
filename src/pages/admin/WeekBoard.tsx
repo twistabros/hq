@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { eventStatus, trailerClashes, trailerLabel, trailerSlots, useStore } from '../../store/useStore'
-import { TODAY, addDays, dayLong, dayShort, iso, parse, stamp, toLocal, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES, MONTHS_FULL } from '../../lib/date'
+import { TODAY, addDays, dayLong, dayShort, iso, parse, stamp, toLocal, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES, MONTHS_FULL, fmtRange, t12 } from '../../lib/date'
 import { Avatar, Button, Dot, Kbd, cx } from '../../components/ui'
 import { ChevronLeft, ChevronRight } from '../../components/icons'
 import { EventPanel, statusMeta } from '../../components/EventPanel'
@@ -282,11 +282,11 @@ export function WeekBoard() {
                             key={e.id}
                             type="button"
                             onClick={() => select(e.id === selectedId ? null : e.id)}
-                            title={`${e.start} ${e.title} · ${statusMeta[st].label}`}
+                            title={`${t12(e.start)} ${e.title} · ${statusMeta[st].label}`}
                             className={cx('flex min-w-0 items-center gap-1.5 rounded px-1.5 py-[3px] text-left text-[11.5px] leading-tight hover:bg-surface-3', e.id === selectedId && 'bg-surface-3 ring-1 ring-ink')}
                           >
                             <Dot tone={statusMeta[st].tone === 'bad' ? 'neutral' : statusMeta[st].tone} />
-                            <span className="hidden shrink-0 tabular-nums text-muted @[150px]:inline">{e.start}</span>
+                            <span className="hidden shrink-0 tabular-nums text-muted @[150px]:inline">{t12(e.start)}</span>
                             <span className="truncate font-medium">{e.title}</span>
                           </button>
                         )
@@ -434,7 +434,7 @@ function EventCard({
     >
       <span className="flex items-center justify-between gap-1 text-[11px] text-muted">
         <span className="truncate tabular-nums">
-          {e.start} – {e.end}
+          {fmtRange(e.start, e.end)}
         </span>
         <span className="hidden shrink-0 @[150px]:inline">{e.type}</span>
       </span>

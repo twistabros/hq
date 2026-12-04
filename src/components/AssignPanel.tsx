@@ -16,7 +16,7 @@ import {
   setTrailerSlot,
   useStore,
 } from '../store/useStore'
-import { dayLong, fmtTime, weekStart, weekDays } from '../lib/date'
+import { dayLong, fmtTime, weekStart, weekDays, fmtRange, t12 } from '../lib/date'
 import { dowOf, slotLong } from '../lib/avail'
 import { Avatar, Button, Kbd, Tag, cx } from './ui'
 import { XIcon } from './icons'
@@ -56,7 +56,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
         let reason = ''
         if (clash) {
           bucket = 'no'
-          reason = `Already on ${clash.title} · ${clash.start}`
+          reason = `Already on ${clash.title} · ${t12(clash.start)}`
         } else if (avail === 'no') {
           bucket = 'no'
           reason = 'Said unavailable'
@@ -101,7 +101,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="text-[11.5px] text-muted">
-              {dayLong(event.date)} · {event.start} – {event.end} · {trailerSlots(event).map((x) => trailerLabel(trailers, x)).filter(Boolean).join(' + ') || 'no trailer'}
+              {dayLong(event.date)} · {fmtRange(event.start, event.end)} · {trailerSlots(event).map((x) => trailerLabel(trailers, x)).filter(Boolean).join(' + ') || 'no trailer'}
             </p>
             <h2 className="truncate text-[15px] font-semibold tracking-tight">{event.title}</h2>
             <p className="mt-1 text-[12.5px] text-ink-2">
@@ -246,7 +246,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
                     {elsewhere && <Tag>On another slot</Tag>}
                   </span>
                   <span className={cx('block truncate text-[11.5px]', use || blocked ? 'text-bad-ink' : 'text-muted')}>
-                    {blocked ? t.note ?? 'In service' : use ? `Also on ${use.title} · ${use.start}` : t.status === 'gas-due' ? 'Gas check due' : 'Free this day'}
+                    {blocked ? t.note ?? 'In service' : use ? `Also on ${use.title} · ${t12(use.start)}` : t.status === 'gas-due' ? 'Gas check due' : 'Free this day'}
                   </span>
                 </span>
                 {tClash.has(t.id) && !current && <Tag tone="bad">clash</Tag>}

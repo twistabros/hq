@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { trailerLabel, useStore } from '../../store/useStore'
-import { TODAY, addDays, dayLong, stamp, toMin, weekDays, weekLabel, weekNumber, weekStart } from '../../lib/date'
+import { TODAY, addDays, dayLong, stamp, toMin, weekDays, weekLabel, weekNumber, weekStart, fmtRange } from '../../lib/date'
 import { Avatar, Button, Chip, Kpi, SectionLabel, cx } from '../../components/ui'
 import { ChevronDown, ChevronLeft, ChevronRight } from '../../components/icons'
 import type { Event } from '../../data/types'
@@ -155,7 +155,7 @@ export function ReportsPage() {
                   <span className="min-w-0">
                     <Link to={`/events/${e.id}`} className="block truncate text-[13.5px] font-medium hover:text-brand">{e.title}</Link>
                     <span className="block text-xs text-muted">
-                      {dayLong(e.date)} · {e.start} – {e.end} · {tname(e.runSheet.trailerId)}
+                      {dayLong(e.date)} · {fmtRange(e.start, e.end)} · {tname(e.runSheet.trailerId)}
                     </span>
                   </span>
                   <span className="hidden text-[12.5px] text-muted md:block">
@@ -186,7 +186,7 @@ export function ReportsPage() {
                         <div key={sid} className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 border-t border-line-2 px-4 py-2 pl-7 text-[12.5px] md:grid-cols-[28px_150px_110px_70px_minmax(0,1fr)_90px]">
                           <Avatar name={name(sid)} src={staff.find((s) => s.id === sid)?.photoUrl} size={28} />
                           <span className="truncate font-medium">{name(sid)}</span>
-                          <span className="hidden tabular-nums text-muted md:block">{r ? `${r.start} – ${r.end}` : 'No report'}</span>
+                          <span className="hidden tabular-nums text-muted md:block">{r ? fmtRange(r.start, r.end) : 'No report'}</span>
                           <span className="hidden tabular-nums md:block">{r ? `${((toMin(r.end) - toMin(r.start)) / 60).toFixed(1)} h` : '—'}</span>
                           <span className={cx('hidden truncate md:block', r ? 'text-[#1f7a3e]' : 'text-[#8a5a00]')}>
                             {r ? `Submitted ${stamp(r.submittedAt)}${r.sales ? ` · $${r.sales.toLocaleString()}` : ''}${r.notes ? ` · "${r.notes}"` : ''}` : chased.length ? `Chased ${chased.join(', ')}` : 'Not chased yet'}
