@@ -10,13 +10,28 @@ import { EventForm } from '../../components/EventForm'
 import type { Event } from '../../data/types'
 
 const borderByStatus: Record<ReturnType<typeof eventStatus>, string> = {
-  // The status colour is a solid line along the bottom of the card. Nothing on the sides, no dots.
-  unrostered: 'border-b-[#c9c9c5]',
-  needs: 'border-b-[#c9c9c5]',
-  declined: 'border-b-[#c9c9c5]',
-  unconfirmed: 'border-b-gold',
-  confirmed: 'border-b-ok bg-ok-tint', // whole card goes light green once everyone has confirmed
-  done: 'border-b-[#c9c9c5] opacity-80',
+  // Cards have a plain outline. Where an event is up to is shown by the status line inside the card (see StatusLine).
+  unrostered: '',
+  needs: '',
+  declined: '',
+  unconfirmed: '',
+  confirmed: 'bg-ok-tint', // whole card goes light green once everyone has confirmed
+  done: 'opacity-80',
+}
+
+/** The one status marker on a card: grey dotted = no one confirmed yet, orange = some confirmed, green = all staff confirmed. */
+type Line = 'none' | 'some' | 'all'
+function lineOf(e: Event): Line {
+  const st = eventStatus(e, TODAY)
+  if (st === 'confirmed' || st === 'done') return 'all'
+  return e.runSheet.team.some((id) => e.crewStatus[id] === 'confirmed') ? 'some' : 'none'
+}
+function StatusLine({ kind, className }: { kind: Line; className?: string }) {
+  return kind === 'none' ? (
+    <span aria-hidden className={cx('block h-0 border-t-[3px] border-dotted border-[#b5b5b0]', className)} />
+  ) : (
+    <span aria-hidden className={cx('block h-[4px] rounded-full', kind === 'all' ? 'bg-ok' : 'bg-[#f59e0b]', className)} />
+  )
 }
 
 export function WeekBoard() {
@@ -337,6 +352,13 @@ export function WeekBoard() {
           )}
           {view !== 'month' && (
           <div className={cx('overflow-hidden rounded-[10px] border border-line bg-surface', view === 'week' && 'min-w-[980px]')}>
+            {view === 'days' && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-line-2 bg-surface px-3 py-2.5 text-[11.5px] text-ink-2">
+                <span className="inline-flex items-center gap-1.5"><StatusLine kind="none" className="w-7" />Not confirmed yet</span>
+                <span className="inline-flex items-center gap-1.5"><StatusLine kind="some" className="w-7" />Some staff confirmed</span>
+                <span className="inline-flex items-center gap-1.5"><StatusLine kind="all" className="w-7" />All staff confirmed</span>
+              </div>
+            )}
             <div className={cx('grid border-b border-line-2 bg-surface-2', view === 'days' ? (span === 1 ? 'grid-cols-1' : 'grid-cols-2') : 'grid-cols-7')}>
               {days.map((d) => {
                 const dt = parse(d)
@@ -466,7 +488,7 @@ function EventCard({
       onKeyDown={(k) => (k.key === 'Enter' || k.key === ' ') && onClick()}
       title={`${e.title} · ${statusMeta[st].label}`}
       className={cx(
-        'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-lg border border-line border-b-[3px] bg-surface px-2.5 pt-2 pb-2 text-left shadow-[0_1px_2px_rgba(0,0,0,.05)] transition-colors',
+        'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-lg border border-line bg-surface px-2.5 pt-2 pb-2 text-left shadow-[0_1px_2px_rgba(0,0,0,.05)] transition-colors',
         borderByStatus[st],
         big && 'gap-2 rounded-2xl px-4 pt-3.5 pb-3.5 shadow-[0_1px_2px_rgba(0,0,0,.05)]',
         selected && 'ring-2 ring-ink ring-offset-1',
@@ -482,6 +504,7 @@ function EventCard({
         <span className={cx('max-w-full truncate rounded border px-1.5 py-[2px] font-semibold', big ? 'text-[12px]' : 'text-[10.5px]', clash ? 'border-brand bg-brand-tint text-bad-ink' : trailerName ? 'border-[#e2e2df] bg-surface-2 text-ink-2' : 'border-dashed border-[#b8b8b4] text-muted')}>
           {clash ? '⚠ ' : ''}{trailerName ?? 'no trailer'}
         </span>
+        <StatusLine kind={lineOf(e)} className="w-full" />
         <span className={cx('flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-1 leading-snug', big ? 'text-[13.5px]' : 'text-[11.5px]')}>
           {e.runSheet.team.map((id, i) => {
             const cs = e.crewStatus[id]
