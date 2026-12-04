@@ -512,10 +512,10 @@ function TeamSlots({ event, staff, onRemove, onReorder, onFill, onAddSlot, onRem
                 }}
                 tabIndex={0}
                 title={`${s.name} · slot ${i + 1} · drag to move, ← → to reorder`}
-                className={cx('inline-flex cursor-grab items-center gap-1.5 rounded-md border border-[#dcdcd9] bg-surface py-[2px] pr-1 pl-[2px] text-xs font-medium select-none active:cursor-grabbing', dragging === id && 'opacity-40')}
+                className={cx('inline-flex cursor-grab items-center gap-1.5 rounded-md border border-[#dcdcd9] bg-surface py-[3px] pr-1.5 pl-[3px] text-[13px] font-medium select-none active:cursor-grabbing', dragging === id && 'opacity-40')}
               >
                 <span className="ml-1 w-3 text-center text-[10px] text-faint tabular-nums">{i + 1}</span>
-                <Avatar name={s.name} src={s.photoUrl} size={22} tone={cs === 'confirmed' ? undefined : cs === 'declined' ? 'declined' : 'unconfirmed'} />
+                <Avatar name={s.name} src={s.photoUrl} size={26} tone={cs === 'confirmed' ? undefined : cs === 'declined' ? 'declined' : 'unconfirmed'} />
                 {s.name.split(' ')[0]}
                 {s.roles.includes('drive') && <span className="text-[10px] text-muted">drives</span>}
                 <button
