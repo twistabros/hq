@@ -42,7 +42,15 @@ export function WeekBoard() {
   const todays = events.filter((e) => e.date === TODAY)
   const todayDone = todays.length > 0 && todays.every((e) => e.end <= NOW.slice(11, 16))
   const homeDay = span === 1 && todayDone ? addDays(TODAY, 1) : TODAY
-  const dayStart = params.get('day') ?? homeDay
+  // The day you last moved to (arrow, swipe or "Back to today") sticks for the rest of that day, even after a refresh
+  // or reopening the site. Next morning it starts fresh on the normal home day.
+  const [pinnedDay] = useState<string | null>(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem('hq.day') ?? 'null') as { d?: string; on?: string } | null
+      return v && v.on === TODAY && typeof v.d === 'string' ? v.d : null
+    } catch { return null }
+  })
+  const dayStart = params.get('day') ?? pinnedDay ?? homeDay
   const twoDays = span === 1 ? [dayStart] : [dayStart, addDays(dayStart, 1)]
   const days = view === 'days' ? twoDays : weekDays(ws)
 
@@ -64,6 +72,7 @@ export function WeekBoard() {
     setView('days')
   }
   const setDay = (d: string) => {
+    try { localStorage.setItem('hq.day', JSON.stringify({ d, on: TODAY })) } catch { /* private browsing: just not remembered */ }
     const next = new URLSearchParams(params)
     next.set('day', d)
     next.set('week', weekStart(d))
