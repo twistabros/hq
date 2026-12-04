@@ -23,7 +23,7 @@ export function Login() {
         <div className="mb-5 flex items-center gap-3">
           <img src="/logo.png" alt="" className="size-10 object-contain" />
           <div>
-            <p className="text-[15px] font-bold tracking-tight">Twista Bros HQ</p>
+            <p className="text-[15px] font-bold tracking-tight">Twista Bro’s HQ</p>
             <p className="text-xs text-muted">Admin sign in</p>
           </div>
         </div>

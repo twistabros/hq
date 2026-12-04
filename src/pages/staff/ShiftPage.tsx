@@ -238,7 +238,7 @@ export function ShiftPage() {
         {isPast || (e.date === TODAY && crew.left_at) ? (
           <>Finished? <Link to={`/r/${token}`} className="underline">Send your hours, sales and notes</Link></>
         ) : (
-          <>After the event we'll text you a link for hours, sales and notes. Something wrong? <Link to={`/me/${me.link_token}/messages`} className="underline">Message Twista Bros</Link></>
+          <>After the event we'll text you a link for hours, sales and notes. Something wrong? <Link to={`/me/${me.link_token}/messages`} className="underline">Message Twista Bro’s</Link></>
         )}
       </p>
     </StaffShell>
@@ -252,7 +252,7 @@ export function Bad({ reason }: { reason?: string | null }) {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-2 px-6 text-center text-[13px] text-muted">
       <p>This link doesn't match a shift{reason ? ` (${reason})` : ''}.</p>
-      <p>Check the latest text from Twista Bros, or message us.</p>
+      <p>Check the latest text from Twista Bro’s, or message us.</p>
     </div>
   )
 }

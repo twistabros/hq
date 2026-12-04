@@ -14,10 +14,10 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const okEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)
 
 function compose(first: string, link: string) {
-  const subject = 'Your Twista Bros staff app'
+  const subject = 'Your Twista Bro’s staff app'
   const text = `Hi ${first},
 
-Here's your link to the Twista Bros staff app:
+Here's your link to the Twista Bro’s staff app:
 ${link}
 
 No login or password. Just open the link on your phone and save it to your home screen. It's your personal link, so please don't share it.
@@ -32,12 +32,12 @@ In the app you can:
 Please add a photo of yourself too: tap your name at the bottom of the menu.
 
 Thanks,
-Twista Bros`
+Twista Bro’s`
   const li = ['See your shifts and confirm them', 'Tell us when you can work', 'Clock on and off at the warehouse', 'Take the setup and pack-up photos', 'Message us']
   const html = `<!doctype html><html><body style="margin:0;background:#f4f4f2;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#151515">
 <div style="max-width:480px;margin:0 auto;padding:28px 20px">
 <div style="background:#fff;border-radius:18px;padding:26px 22px;border:1px solid #e6e6e3">
-<p style="margin:0 0 6px;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#d6301f">Twista Bros</p>
+<p style="margin:0 0 6px;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#d6301f">Twista Bro’s</p>
 <h1 style="margin:0 0 14px;font-size:24px;line-height:1.2">Hi ${esc(first)}, here's your staff app</h1>
 <p style="margin:0 0 20px;font-size:15.5px;line-height:1.5">No login or password. Open it on your phone and save it to your home screen.</p>
 <a href="${esc(link)}" style="display:block;text-align:center;background:#151515;color:#fff;text-decoration:none;font-weight:700;font-size:17px;padding:16px;border-radius:14px">Open my staff app</a>

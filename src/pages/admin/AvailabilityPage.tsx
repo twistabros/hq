@@ -171,7 +171,7 @@ export function AvailabilityPage() {
             <CardHeader>What staff receive</CardHeader>
             <div className="flex flex-col gap-2.5 px-4 py-3.5">
               <div className="max-w-[260px] rounded-[12px_12px_12px_2px] bg-surface-3 px-3 py-2.5 text-[12.5px] leading-snug">
-                Hey Sam 👋 Twista Bros here. When can you work next week ({weekLabel(ws)})? Tap to answer, takes 10 sec:{' '}
+                Hey Sam 👋 Twista Bro’s here. When can you work next week ({weekLabel(ws)})? Tap to answer, takes 10 sec:{' '}
                 <Link to={`/a/${ws}/${staff.find((s) => s.active)?.linkToken ?? ''}`} className="text-brand underline">hq.twistabros.com.au/a/{ws.slice(5)}</Link>
               </div>
               <p className="text-[11.5px] text-muted">Sent by SMS · template "Weekly availability" · tap the link to try the staff side</p>

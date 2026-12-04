@@ -8,7 +8,7 @@ import { Spinner } from './ui'
 
 const QUICK = ["I'm running late", "I can't find the site", 'Can I swap a shift?', 'Something is broken']
 
-/** "Message Twista Bros": a chat that goes to the Twista Bros agent, who answers in here. */
+/** "Message Twista Bro’s": a chat that goes to the Twista Bro’s agent, who answers in here. */
 export function MessagesPage() {
   const { home, token, refresh } = useStaff()
   const [msgs, setMsgs] = useState<ChatMsg[] | null>(null)
@@ -60,7 +60,7 @@ export function MessagesPage() {
 
   return (
     <>
-      <h1 className="hidden text-[32px] font-extrabold tracking-tight lg:block">Message Twista Bros</h1>
+      <h1 className="hidden text-[32px] font-extrabold tracking-tight lg:block">Message Twista Bro’s</h1>
       <div className="flex max-w-xl flex-col gap-3">
         <div className="flex min-h-[calc(100dvh-230px)] flex-col gap-2 rounded-[18px] border border-line bg-surface p-3 lg:min-h-[480px]">
           {!msgs && !err && <div className="flex flex-1 items-center justify-center text-muted"><Spinner /></div>}
@@ -78,7 +78,7 @@ export function MessagesPage() {
               <div key={m.id} className="flex flex-col gap-2">
                 {newDay && <p className="pt-1 text-center text-[11.5px] font-semibold text-muted">{dayLabel(day, home.today)}</p>}
                 <div className={cx('flex flex-col', mine ? 'items-end' : 'items-start')}>
-                  {!mine && <span className="px-1 pb-0.5 text-[11.5px] font-semibold text-muted">Twista Bros</span>}
+                  {!mine && <span className="px-1 pb-0.5 text-[11.5px] font-semibold text-muted">Twista Bro’s</span>}
                   <p className={cx('max-w-[85%] rounded-[18px] px-3.5 py-2.5 text-[15px] leading-snug whitespace-pre-wrap break-words', mine ? 'rounded-br-md bg-ink text-white' : 'rounded-bl-md bg-surface-3 text-ink')}>{m.body}</p>
                   <span className="px-1 pt-0.5 text-[11px] text-muted">{timeOf(m.at)}</span>
                 </div>

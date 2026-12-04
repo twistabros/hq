@@ -605,7 +605,7 @@ const tools: Tool[] = [
         to_staff: s.id, kind: a.only_non_repliers ? 'nudge' : 'availability',
         body: a.only_non_repliers
           ? `Quick one ${first(s.name)} — which days can you work the week of ${fmtDay(ws)}? ${site}/a/${ws}/${s.link_token}`
-          : `Hey ${first(s.name)} 👋 Twista Bros here. Which days can you work next week (${range})? Tap to answer, takes 10 sec: ${site}/a/${ws}/${s.link_token}`,
+          : `Hey ${first(s.name)} 👋 Twista Bro’s here. Which days can you work next week (${range})? Tap to answer, takes 10 sec: ${site}/a/${ws}/${s.link_token}`,
       })))
       return { week_start: ws, sent_count: sent.length, to: sent.map((m: any) => m.to_staff) }
     },
@@ -630,10 +630,10 @@ const tools: Tool[] = [
     },
   },
 
-  // ----- staff chat ("Message Twista Bros" in the staff app) -----
+  // ----- staff chat ("Message Twista Bro’s" in the staff app) -----
   {
     name: 'get_staff_inbox', scope: 'message',
-    description: 'Messages staff have sent from the staff app ("Message Twista Bros") that nobody has answered yet, grouped by person, oldest first. Each person comes with their recent chat, their shifts today and in the next 7 days, and their phone. Answer each one with reply_to_staff, or mark_staff_messages_handled if no reply is needed.',
+    description: 'Messages staff have sent from the staff app ("Message Twista Bro’s") that nobody has answered yet, grouped by person, oldest first. Each person comes with their recent chat, their shifts today and in the next 7 days, and their phone. Answer each one with reply_to_staff, or mark_staff_messages_handled if no reply is needed.',
     parameters: { type: 'object', properties: {
       include_handled_since: { type: 'string', description: 'Optional ISO time: also list people who wrote since then even if already answered.' },
     } },
@@ -667,7 +667,7 @@ const tools: Tool[] = [
   },
   {
     name: 'get_staff_chat', scope: 'read',
-    description: "One staff member's whole chat with Twista Bros from the staff app, oldest first (last 100 messages).",
+    description: "One staff member's whole chat with Twista Bro’s from the staff app, oldest first (last 100 messages).",
     parameters: { type: 'object', properties: { staff_id: { type: 'string' } }, required: ['staff_id'] },
     async run(a, c) {
       const rows = must(await c.db.from('staff_chat').select('id, at, sender, sender_name, body, handled_at, seen_at').eq('staff_id', a.staff_id).order('at', { ascending: false }).limit(100)) as any[]
@@ -676,7 +676,7 @@ const tools: Tool[] = [
   },
   {
     name: 'reply_to_staff', scope: 'message',
-    description: 'Reply to a staff member in their staff-app chat. It shows up in the app straight away (no SMS). Marks everything they sent up to now as handled. Keep it short and friendly; sign off as Twista Bros, not as an AI.',
+    description: 'Reply to a staff member in their staff-app chat. It shows up in the app straight away (no SMS). Marks everything they sent up to now as handled. Keep it short and friendly; sign off as Twista Bro’s, not as an AI.',
     parameters: { type: 'object', properties: {
       staff_id: { type: 'string' },
       body: { type: 'string', description: 'The reply, up to 2000 characters.' },
@@ -687,7 +687,7 @@ const tools: Tool[] = [
       if (!body) fail('body is empty')
       const s = must(await c.db.from('staff').select('id, name').eq('id', a.staff_id).maybeSingle()) as any
       if (!s) fail(`no staff member with id ${a.staff_id}`)
-      const row = must(await c.db.from('staff_chat').insert({ staff_id: s.id, sender: 'agent', sender_name: 'Twista Bros', body: body.slice(0, 2000) }).select('id, at').single()) as any
+      const row = must(await c.db.from('staff_chat').insert({ staff_id: s.id, sender: 'agent', sender_name: 'Twista Bro’s', body: body.slice(0, 2000) }).select('id, at').single()) as any
       if (a.keep_open) return { sent: { id: row.id, at: row.at, to: s.name }, marked_handled: 0, left_open_for_admins: true }
       const handled = must(await c.db.from('staff_chat').update({ handled_at: new Date().toISOString() }).eq('staff_id', s.id).eq('sender', 'staff').is('handled_at', null).lte('at', row.at).select('id')) as any[]
       return { sent: { id: row.id, at: row.at, to: s.name }, marked_handled: handled.length }
@@ -903,7 +903,7 @@ async function mcp(c: Ctx, msg: any): Promise<unknown | null> {
         protocolVersion: MCP_VERSIONS.includes(v) ? v : MCP_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER,
-        instructions: 'Twista Bros HQ: rostering for a hot-chip food-truck business in Melbourne. Dates are YYYY-MM-DD, times HH:MM, Melbourne local. Use the specific tools for everyday rostering; query_records / create_records / update_records / delete_records reach every table and column (staff, trailers, cars, equipment, events, crew, availability, messages, maintenance, settings). Messaging tools and new messages rows text real staff. Staff message Twista Bros from the staff app: check get_staff_inbox and answer each person with reply_to_staff (it appears in their app). For anything you cannot sort out (pay, complaints, emergencies, injuries), tell them a manager will be in touch and reply with keep_open: true so the admins follow up.',
+        instructions: 'Twista Bro’s HQ: rostering for a hot-chip food-truck business in Melbourne. Dates are YYYY-MM-DD, times HH:MM, Melbourne local. Use the specific tools for everyday rostering; query_records / create_records / update_records / delete_records reach every table and column (staff, trailers, cars, equipment, events, crew, availability, messages, maintenance, settings). Messaging tools and new messages rows text real staff. Staff message Twista Bro’s from the staff app: check get_staff_inbox and answer each person with reply_to_staff (it appears in their app). For anything you cannot sort out (pay, complaints, emergencies, injuries), tell them a manager will be in touch and reply with keep_open: true so the admins follow up.',
       })
     }
     case 'ping': return ok({})

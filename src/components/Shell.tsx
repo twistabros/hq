@@ -54,12 +54,12 @@ export function Shell() {
   return (
     <div className="flex min-h-full flex-col md:flex-row">
       {/* mobile top bar */}
-      <div className="flex items-center justify-between border-b border-line bg-surface px-4 py-2.5 md:hidden">
+      <div className="flex items-center justify-between border-b border-[#e6e600] bg-[#FFFF00] px-4 py-2.5 text-[#111111] md:hidden">
         <div className="flex items-center gap-2.5">
           <img src="/logo.png" alt="" className="size-7 object-contain" />
-          <span className="text-[13px] font-bold">Twista Bros HQ</span>
+          <span className="text-[13px] font-bold">Twista Bro’s HQ</span>
         </div>
-        <Button variant="ghost" onClick={() => setMenu((v) => !v)} aria-label="Menu">
+        <Button variant="ghost" className="font-semibold text-[#111111] hover:bg-black/10" onClick={() => setMenu((v) => !v)} aria-label="Menu">
           Menu
         </Button>
       </div>
@@ -71,9 +71,9 @@ export function Shell() {
         )}
       >
         <div className="hidden items-center gap-2.5 px-2 pt-1 pb-3.5 md:flex">
-          <img src="/logo.png" alt="Twista Bros" className="size-8 object-contain" />
+          <img src="/logo.png" alt="Twista Bro’s" className="size-8 object-contain" />
           <div className="flex flex-col leading-tight">
-            <span className="text-[13px] font-bold tracking-tight">Twista Bros</span>
+            <span className="text-[13px] font-bold tracking-tight">Twista Bro’s</span>
             <span className="text-[11px] text-muted">HQ · Melbourne</span>
           </div>
         </div>

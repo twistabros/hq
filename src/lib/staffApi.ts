@@ -31,7 +31,7 @@ export interface HomeShift {
   team: Team
 }
 
-/** One message in the staff app chat. sender 'agent' and 'admin' both show as Twista Bros. */
+/** One message in the staff app chat. sender 'agent' and 'admin' both show as Twista Bro’s. */
 export interface ChatMsg { id: string; at: string; sender: 'staff' | 'agent' | 'admin'; sender_name: string | null; body: string; handled: boolean }
 
 export interface StaffHome {

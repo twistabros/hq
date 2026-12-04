@@ -10,7 +10,7 @@ export function StaffShell({ children, header, kicker }: { children: ReactNode; 
         <div className="bg-ink px-5 pt-[max(20px,env(safe-area-inset-top))] pb-5 text-white">
           <div className="mb-3 flex items-center gap-2.5">
             <img src="/logo.png" alt="" className="size-[30px] rounded-lg bg-white object-contain" />
-            <span className="text-xs font-medium opacity-80">Twista Bros{kicker ? ` · ${kicker}` : ''}</span>
+            <span className="text-xs font-medium opacity-80">Twista Bro’s{kicker ? ` · ${kicker}` : ''}</span>
           </div>
           {header}
         </div>

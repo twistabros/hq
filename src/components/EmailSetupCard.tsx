@@ -51,7 +51,7 @@ export function EmailSetupCard() {
             <input type="password" autoComplete="off" className={inputCls} value={key} onChange={(e) => setKey(e.target.value)} placeholder={cfg.key_last4 ? 'Paste a new key to replace it' : 're_…'} />
           </Field>
           <Field label="Send from">
-            <input className={cx(inputCls, !fromOk && 'border-bad')} value={from} onChange={(e) => setFrom(e.target.value)} placeholder="Twista Bros <hello@twistabros.com.au>" />
+            <input className={cx(inputCls, !fromOk && 'border-bad')} value={from} onChange={(e) => setFrom(e.target.value)} placeholder="Twista Bro’s <hello@twistabros.com.au>" />
           </Field>
           <Field label="Replies go to (optional)">
             <input type="email" className={inputCls} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="your inbox" />

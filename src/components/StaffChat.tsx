@@ -24,7 +24,7 @@ export function useWaitingChats() {
   return waiting
 }
 
-/** A staff member's "Message Twista Bros" chat, in their panel on the Staff page. Admins can read it and reply. */
+/** A staff member's "Message Twista Bro’s" chat, in their panel on the Staff page. Admins can read it and reply. */
 export function StaffChatSection({ staffId, firstName }: { staffId: string; firstName: string }) {
   const [rows, setRows] = useState<Row[] | null>(null)
   const [text, setText] = useState('')
@@ -69,7 +69,7 @@ export function StaffChatSection({ staffId, firstName }: { staffId: string; firs
         {open > 0 && <button type="button" onClick={handle} className="text-[12px] text-muted hover:text-ink">Mark {open} handled</button>}
       </div>
       <div className="flex flex-col gap-1.5 px-4 pb-3">
-        {rows && !rows.length && <p className="py-1 text-[12.5px] text-muted">No messages yet. Staff write from "Message Twista Bros" in their app.</p>}
+        {rows && !rows.length && <p className="py-1 text-[12.5px] text-muted">No messages yet. Staff write from "Message Twista Bro’s" in their app.</p>}
         {rows?.map((r) => {
           const mine = r.sender !== 'staff'
           return (
@@ -113,7 +113,7 @@ export function StaffMessagesCard() {
       <CardHeader right={<span className={n ? 'font-semibold text-bad-ink' : 'text-muted'}>{n ? `${n} waiting for a reply` : 'nothing waiting'}</span>}>Staff messages</CardHeader>
       <div className="flex flex-col gap-3 px-4 py-4 text-[13px]">
         <p className="text-ink-2">
-          "Message Twista Bros" in the staff app goes to your connected agent. It reads them with <code className="text-[12px]">get_staff_inbox</code> and answers with{' '}
+          "Message Twista Bro’s" in the staff app goes to your connected agent. It reads them with <code className="text-[12px]">get_staff_inbox</code> and answers with{' '}
           <code className="text-[12px]">reply_to_staff</code>, and the reply shows up in the staff member's app. You can read and answer any chat yourself on the Staff page.
         </p>
         <Field label="Wake the agent (optional webhook)">

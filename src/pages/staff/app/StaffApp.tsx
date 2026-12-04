@@ -82,8 +82,8 @@ export function StaffApp() {
   const nav = (
     <nav aria-label="Main" className="flex h-full flex-col gap-1 px-3 pt-4 pb-5">
       <div className="flex items-center gap-2.5 px-1.5 pb-5">
-        <img src="/logo.png" alt="Twista Bros" className="size-9 rounded-[9px] border border-line bg-white object-contain" />
-        <span className="flex-1 text-[15px] font-bold">Twista Bros crew</span>
+        <img src="/logo.png" alt="Twista Bro’s" className="size-9 rounded-[9px] border border-line bg-white object-contain" />
+        <span className="flex-1 text-[15px] font-bold">Twista Bro’s crew</span>
         <button type="button" onClick={() => setOpen(false)} aria-label="Close menu" className="inline-flex size-11 items-center justify-center rounded-xl lg:hidden">
           <Ico d={I.close} />
         </button>
@@ -106,7 +106,7 @@ export function StaffApp() {
           onClick={() => setOpen(false)}
           className={({ isActive }) => cx('flex h-[52px] items-center gap-2.5 rounded-[14px] border px-3 text-[14.5px] font-semibold whitespace-nowrap [&>svg]:shrink-0', isActive ? 'border-ink bg-ink text-white' : 'border-[#d6d6d2]')}
         >
-          <Ico d={I.chat} /> Message Twista Bros
+          <Ico d={I.chat} /> Message Twista Bro’s
           {!!home.me.chat_unread && <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11.5px] font-bold text-white">{home.me.chat_unread}</span>}
         </NavLink>
         <PhotoPicker ctx={{ home, token: staffToken, refresh }} className="flex items-center gap-2.5 rounded-[14px] px-1.5 py-1 hover:bg-surface-3">
