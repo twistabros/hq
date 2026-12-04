@@ -30,7 +30,7 @@ function StatusLine({ kind, className }: { kind: Line; className?: string }) {
   return kind === 'none' ? (
     <span aria-hidden className={cx('block h-0 border-t-[3px] border-dotted border-[#b5b5b0]', className)} />
   ) : (
-    <span aria-hidden className={cx('block h-[4px] rounded-full', kind === 'all' ? 'bg-ok' : 'bg-[#f59e0b]', className)} />
+    <span aria-hidden className={cx('block h-[4px] rounded-full', kind === 'all' ? 'bg-[#22c55e]' : 'bg-[#f59e0b]', className)} />
   )
 }
 
