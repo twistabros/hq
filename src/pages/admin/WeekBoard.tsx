@@ -499,9 +499,9 @@ function EventCard({
         {num != null && <span className={cx('mt-[1px] inline-flex shrink-0 items-center justify-center rounded-full bg-ink font-semibold text-white tabular-nums', big ? 'size-[20px] text-[11.5px]' : 'size-[16px] text-[10px]')}>{num}</span>}
         <span className={cx('line-clamp-2 min-w-0 leading-snug font-semibold break-words', big ? 'text-[16px]' : 'text-[12.5px]')}>{e.title}</span>
       </span>
-      <span className={cx('truncate text-muted tabular-nums', big ? 'text-[13px]' : 'text-[11px]')}>{fmtRange(e.start, e.end)}</span>
+      <span className={cx('truncate text-muted tabular-nums', big ? 'text-[14px]' : 'text-[11.5px]')}>{fmtRange(e.start, e.end)}</span>
       <span className="flex flex-col items-start gap-1.5">
-        <span className={cx('max-w-full truncate rounded border px-1.5 py-[2px] font-semibold', big ? 'text-[12px]' : 'text-[10.5px]', clash ? 'border-brand bg-brand-tint text-bad-ink' : trailerName ? 'border-[#e2e2df] bg-surface-2 text-ink-2' : 'border-dashed border-[#b8b8b4] text-muted')}>
+        <span className={cx('max-w-full truncate border font-semibold', big ? 'rounded-md px-2.5 py-1 text-[14.5px]' : 'rounded px-2 py-[3px] text-[12px]', clash ? 'border-brand bg-brand-tint text-bad-ink' : trailerName ? 'border-[#e2e2df] bg-surface-2 text-ink-2' : 'border-dashed border-[#b8b8b4] text-muted')}>
           {clash ? '⚠ ' : ''}{trailerName ?? 'no trailer'}
         </span>
         <StatusLine kind={lineOf(e)} className="w-1/2 self-center" />
