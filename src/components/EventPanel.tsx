@@ -123,7 +123,21 @@ export function EventPanel({
   return (
     <aside className={cx('flex w-full flex-col bg-surface', !inline && 'h-full', !wide && !inline && 'md:w-[420px] md:border-l md:border-line')}>
       {editing && <EventForm event={event} onClose={() => setEditing(false)} />}
-      {!wide && (
+      {inline && (
+        /* day view header: number, name, status and Edit on one line, the date and time underneath */
+        <div className="border-b border-line-2 px-4 pt-3 pb-2.5">
+          <div className="flex items-start gap-2">
+            {dayNumber > 0 && <span className="mt-[1px] inline-flex size-[20px] shrink-0 items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-white tabular-nums" aria-label={`Event ${dayNumber} of the day`}>{dayNumber}</span>}
+            <h2 className="min-w-0 flex-1 text-[16px] leading-snug font-semibold tracking-tight">{event.title}</h2>
+            <span className="shrink-0"><Chip tone={meta.tone}>{meta.label}</Chip></span>
+            <Button size="sm" className="shrink-0" onClick={() => setEditing(true)}>Edit</Button>
+          </div>
+          <p className="mt-1 text-[12.5px] text-ink-2">
+            {dayFull(event.date)} · {fmtRange(event.start, event.end)}
+          </p>
+        </div>
+      )}
+      {!wide && !inline && (
         <div className={cx('border-b border-line-2 px-4', inline ? 'pt-3 pb-2.5' : 'pt-4 pb-3')}>
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0 flex-1">

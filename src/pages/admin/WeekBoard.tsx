@@ -113,6 +113,7 @@ export function WeekBoard() {
   }
 
   const selected = events.find((e) => e.id === selectedId) ?? null
+  const popup = view === 'days' && span === 1 && panel.mode === 'assign'
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -453,9 +454,11 @@ export function WeekBoard() {
 
       {selected && (
         <div
-          className="fixed inset-0 z-40 flex flex-col bg-surface md:static md:z-auto md:h-full md:w-[420px] md:shrink-0"
+          // Day view: the staff / trailer picker opens as a pop-up over the day, not as a separate page.
+          className={popup ? 'fixed inset-0 z-40 flex items-end justify-center bg-ink/50 p-3 md:items-center' : 'fixed inset-0 z-40 flex flex-col bg-surface md:static md:z-auto md:h-full md:w-[420px] md:shrink-0'}
           ref={panelRef}
           style={{ touchAction: 'pan-y' }}
+          onClick={popup ? () => select(null) : undefined}
         >
           {panel.mode === 'event' && (() => {
             const i = ordered.findIndex((e) => e.id === selectedId)
@@ -467,7 +470,7 @@ export function WeekBoard() {
               </div>
             )
           })()}
-          <div className="min-h-0 flex-1 overflow-hidden">
+          <div className={popup ? 'h-[80vh] w-full max-w-[480px] overflow-hidden rounded-3xl bg-surface shadow-2xl' : 'min-h-0 flex-1 overflow-hidden'} onClick={popup ? (e) => e.stopPropagation() : undefined}>
             {panel.mode === 'assign' ? (
               <AssignPanel key={selected.id + panel.tab + (panel.trailerSlot ?? 0)} event={selected} initialTab={panel.tab} trailerSlot={panel.trailerSlot ?? 0} onClose={() => (view === 'days' && span === 1 ? select(null) : setPanel({ mode: 'event' }))} />
             ) : (
