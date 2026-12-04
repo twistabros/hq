@@ -347,9 +347,10 @@ export function WeekBoard() {
                 return (
                   <div key={d} className={cx('@container flex min-w-0 flex-col gap-2 border-l border-line-2 p-2 first:border-l-0', weekend && 'bg-[#fcfcfa]')}>
                     {byDay[d].length === 0 && <p className="mt-6 text-center text-[11.5px] text-faint">No events</p>}
-                    {byDay[d].map((e) => (
+                    {byDay[d].map((e, n) => (
                       <EventCard
                         key={e.id}
+                        num={n + 1}
                         event={e}
                         selected={e.id === selectedId}
                         clash={trailerSlots(e).some((id) => !!id && clashByDay[d].has(id))}
@@ -407,6 +408,7 @@ function EventCard({
   trailerName,
   staffNames,
   staffPhotos,
+  num,
   onClick,
 }: {
   event: Event
@@ -415,6 +417,7 @@ function EventCard({
   trailerName?: string
   staffNames: Record<string, string>
   staffPhotos?: Record<string, string | null>
+  num?: number
   onClick: () => void
 }) {
   const st = eventStatus(e, TODAY)
@@ -433,8 +436,9 @@ function EventCard({
       )}
     >
       <span className="flex items-center justify-between gap-1 text-[11px] text-muted">
-        <span className="truncate tabular-nums">
-          {fmtRange(e.start, e.end)}
+        <span className="flex min-w-0 items-center gap-1.5">
+          {num != null && <span className="inline-flex size-[16px] shrink-0 items-center justify-center rounded-full bg-ink text-[10px] font-semibold text-white tabular-nums">{num}</span>}
+          <span className="truncate tabular-nums">{fmtRange(e.start, e.end)}</span>
         </span>
         <span className="hidden shrink-0 @[150px]:inline">{e.type}</span>
       </span>

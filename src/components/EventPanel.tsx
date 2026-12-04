@@ -45,6 +45,8 @@ export function EventPanel({
   const setEventField = useStore((s) => s.setEventField)
   const sendRoster = useStore((s) => s.sendRoster)
   const deleteEvent = useStore((s) => s.deleteEvent)
+  // The event's number for its day (1, 2, 3… in roster order), the same number its card shows on the roster.
+  const dayNumber = useStore((s) => s.events.filter((e) => e.date === event.date).sort((a, b) => a.start.localeCompare(b.start)).findIndex((e) => e.id === event.id) + 1)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const nudgeCrew = useStore((s) => s.nudgeCrew)
   const unassignStaff = useStore((s) => s.unassignStaff)
@@ -112,6 +114,7 @@ export function EventPanel({
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="mb-1.5 flex flex-wrap gap-1.5">
+                {dayNumber > 0 && <span className="inline-flex size-[20px] items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-white tabular-nums" aria-label={`Event ${dayNumber} of the day`}>{dayNumber}</span>}
                 <Tag>{event.type}</Tag>
                 <Chip tone={meta.tone}>{meta.label}</Chip>
               </div>
