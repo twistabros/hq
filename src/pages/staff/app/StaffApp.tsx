@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom'
 import { cx } from '../../../components/ui'
 import { useAuth } from '../../../store/useAuth'
-import { staffApi, uploadStaffPhoto, type StaffHome } from '../../../lib/staffApi'
+import { staffApi, type StaffHome } from '../../../lib/staffApi'
 import { Face } from './ui'
 import { Bad, Wait } from '../ShiftPage'
 import { stepOf, toConfirm, todayShift } from './shift'
@@ -109,22 +109,10 @@ export function StaffApp() {
           <Ico d={I.chat} /> Message Twista Bro’s
           {!!home.me.chat_unread && <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11.5px] font-bold text-white">{home.me.chat_unread}</span>}
         </NavLink>
-        <PhotoPicker ctx={{ home, token: staffToken, refresh }} className="flex items-center gap-2.5 rounded-[14px] px-1.5 py-1 hover:bg-surface-3">
-          {(busy) => (
-            <>
-              <span className="relative">
-                <Face name={home.me.name} src={home.me.photo_url} size={40} dark />
-                <span className="absolute -right-1 -bottom-1 inline-flex size-[18px] items-center justify-center rounded-full border-2 border-surface bg-ink text-white">
-                  <CamI size={9} />
-                </span>
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold">{home.me.name}</span>
-                <span className="block text-[12.5px] text-muted">{busy ? 'Uploading…' : home.me.photo_url ? 'Change photo' : 'Add your photo'}</span>
-              </span>
-            </>
-          )}
-        </PhotoPicker>
+        <div className="flex items-center gap-2.5 px-1.5 py-1">
+          <Face name={home.me.name} src={home.me.photo_url} size={40} dark />
+          <span className="min-w-0 truncate text-sm font-semibold">{home.me.name}</span>
+        </div>
       </div>
     </nav>
   )
@@ -198,46 +186,5 @@ export function OnClock({ since, big }: { since: string; big?: boolean }) {
       <span className="size-2 rounded-full bg-ok" />
       On the clock · {Math.floor(m / 60)} h {String(m % 60).padStart(2, '0')}
     </span>
-  )
-}
-
-export const CamI = ({ size = 18 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
-    <circle cx="12" cy="13" r="3.5" />
-  </svg>
-)
-
-/** Tap to take or choose a photo of yourself. Uploads it and saves it as your photo. */
-export function PhotoPicker({ ctx, className, children }: { ctx?: StaffCtx; className?: string; children: (busy: boolean, err: string | null) => ReactNode }) {
-  const outlet = useOutletContext<StaffCtx | undefined>()
-  const { home, token, refresh } = (ctx ?? outlet)!
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState<string | null>(null)
-  return (
-    <label className={cx('cursor-pointer', busy && 'pointer-events-none', className)}>
-      {children(busy, err)}
-      <input
-        type="file"
-        accept="image/*"
-        capture="user"
-        className="sr-only"
-        aria-label={home.me.photo_url ? 'Change your photo' : 'Add your photo'}
-        onChange={async (e) => {
-          const f = e.target.files?.[0]
-          e.target.value = ''
-          if (!f) return
-          setBusy(true)
-          setErr(null)
-          try {
-            await staffApi.setPhoto(token, await uploadStaffPhoto(home.me.id, f))
-            await refresh()
-          } catch (x) {
-            setErr((x as Error).message)
-          }
-          setBusy(false)
-        }}
-      />
-    </label>
   )
 }
