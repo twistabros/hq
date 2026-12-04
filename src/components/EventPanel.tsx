@@ -515,7 +515,7 @@ function TeamSlots({ event, staff, onRemove, onReorder, onFill, onAddSlot, onRem
                 className={cx('inline-flex cursor-grab items-center gap-1.5 rounded-md border border-[#dcdcd9] bg-surface py-[3px] pr-1.5 pl-[3px] text-[13px] font-medium select-none active:cursor-grabbing', dragging === id && 'opacity-40')}
               >
                 <span className="ml-1 w-3 text-center text-[10px] text-faint tabular-nums">{i + 1}</span>
-                <Avatar name={s.name} src={s.photoUrl} size={26} tone={cs === 'confirmed' ? undefined : cs === 'declined' ? 'declined' : 'unconfirmed'} />
+                <Avatar name={s.name} src={s.photoUrl} size={26} tone={s.photoUrl || cs === 'confirmed' ? undefined : cs === 'declined' ? 'declined' : 'unconfirmed'} />
                 {s.name.split(' ')[0]}
                 {s.roles.includes('drive') && <span className="text-[10px] text-muted">drives</span>}
                 <button

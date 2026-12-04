@@ -105,7 +105,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
             </p>
             <h2 className="truncate text-[15px] font-semibold tracking-tight">{event.title}</h2>
             <p className="mt-1 text-[12.5px] text-ink-2">
-              Crew slot <b className="font-semibold">{Math.min(slot, event.neededCrew)} of {event.neededCrew}</b>
+              Team spot <b className="font-semibold">{Math.min(slot, event.neededCrew)} of {event.neededCrew}</b>
               {needsTow && ' · needs a driver'}
             </p>
           </div>
@@ -114,7 +114,8 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
           </Button>
         </div>
         <div className="mt-3 flex gap-4">
-          {(['staff', 'trailer', 'car'] as Tab[]).map((t) => (
+          {/* Only the list you opened: adding to the team shows staff only, picking a trailer shows trailers only. */}
+          {[initialTab].map((t) => (
             <button
               key={t}
               type="button"
