@@ -446,7 +446,7 @@ function ClockOffStep({ s }: { s: HomeShift }) {
   const [notes, setNotes] = useState('')
   const [gen, setGen] = useState(false)
   const ready = count(s.packup_urls) >= 2
-  const { busy, err, noFix, go, start, cancel, count } = useClock(s, 'off', () => ({ sales: lead && sales !== '' ? Number(sales) : null, notes, generatorBack: hasGen ? gen : null }))
+  const { busy, err, noFix, go, start, cancel, count: countdown } = useClock(s, 'off', () => ({ sales: lead && sales !== '' ? Number(sales) : null, notes, generatorBack: hasGen ? gen : null }))
   const field = 'h-[52px] w-full rounded-xl border border-[#d6d6d2] bg-surface px-3.5 text-[16px] outline-none focus:border-ink'
 
   return (
@@ -471,8 +471,8 @@ function ClockOffStep({ s }: { s: HomeShift }) {
         Notes (optional)
         <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ran low on anything? Trailer problems?" className={cx(field, 'h-auto resize-none py-2.5 text-[15px] text-ink')} />
       </label>
-      {count != null ? (
-        <Countdown n={count} what="Clocking off" onCancel={cancel} />
+      {countdown != null ? (
+        <Countdown n={countdown} what="Clocking off" onCancel={cancel} />
       ) : (
         <Btn variant="go" disabled={!ready} busy={!!busy} onClick={start} className="h-16 text-[18px]">
           {busy ? <><Spinner /> {busy === 'locating' ? 'Checking location…' : 'Clocking off…'}</> : ready ? <><ClockI /> Clock off</> : <><LockI /> Clock off</>}
