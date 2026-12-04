@@ -461,7 +461,7 @@ function EventCard({
             // First name for everyone; staff with a photo on their profile get it shown beside the name.
             return (
               <span key={id} title={`${staffNames[id] ?? ''}${cs ? ` · ${cs}` : ''}`} className={cx('inline-flex items-center gap-1 font-medium', cs === 'confirmed' ? 'text-ok-ink' : cs === 'declined' ? 'text-muted line-through' : 'text-ink')}>
-                {staffPhotos[id] && <Avatar name={staffNames[id] ?? first} src={staffPhotos[id]} size={22} />}
+                {staffPhotos[id] && <Avatar name={staffNames[id] ?? first} src={staffPhotos[id]} size={26} />}
                 {first}{i < e.runSheet.team.length - 1 && <span className="font-normal text-faint"> ·</span>}
               </span>
             )
