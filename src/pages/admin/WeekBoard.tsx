@@ -237,11 +237,12 @@ export function WeekBoard() {
       {adding && <EventForm onClose={() => setAdding(false)} onSaved={(id) => select(id)} />}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 md:px-6">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 max-md:w-full">
             <h1 className="text-[16px] font-semibold tracking-tight">
               {view === 'month' ? monthLabel : view === 'days' ? (span === 1 ? dayLong(twoDays[0]) : `${dayLong(twoDays[0])} – ${dayLong(twoDays[1])}`) : `Week ${weekNumber(ws)} · ${weekLabel(ws)}`}
             </h1>
-            <div className="inline-flex overflow-hidden rounded-md border border-[#dcdcd9]">
+            {/* on the phone the date sits on the left and these arrows sit hard right on the same row */}
+            <div className="inline-flex overflow-hidden rounded-md border border-[#dcdcd9] max-md:ml-auto">
               <button type="button" aria-label={view === 'month' ? 'Previous month' : 'Previous week'} onClick={() => (view === 'month' ? shiftMonth(-1) : view === 'days' ? setDay(addDays(dayStart, -span)) : setWeek(addDays(ws, -7)))} className="px-2 py-1.5 hover:bg-surface-3"><ChevronLeft /></button>
               <button type="button" onClick={() => (view === 'days' ? setDay(TODAY) : setWeek(weekStart(TODAY)))} className="border-x border-[#dcdcd9] px-2.5 text-[12.5px] font-medium hover:bg-surface-3">{view === 'days' && dayStart !== TODAY ? 'Back to today' : view !== 'days' && ws !== weekStart(TODAY) ? 'Back to today' : 'Today'}</button>
               <button type="button" aria-label={view === 'month' ? 'Next month' : 'Next week'} onClick={() => (view === 'month' ? shiftMonth(1) : view === 'days' ? setDay(addDays(dayStart, span)) : setWeek(addDays(ws, 7)))} className="px-2 py-1.5 hover:bg-surface-3"><ChevronRight /></button>
