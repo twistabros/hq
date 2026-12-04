@@ -495,11 +495,14 @@ export function EventPanel({
               </span>
             </div>
           ) : (
-            <button type="button" onClick={() => setConfirmDelete(true)} className="w-full rounded-lg border border-[#dcdcd9] px-3.5 py-2.5 text-[13px] font-medium text-bad-ink hover:border-bad hover:bg-bad-tint">
-              Delete event
-            </button>
+            /* one line: the note on the left, a small Delete button on the right */
+            <div className="flex items-center justify-between gap-3">
+              <p className="min-w-0 text-[11px] leading-snug text-muted">Removes it from the roster only. It stays in Google Calendar and won’t come back on the next sync.</p>
+              <button type="button" onClick={() => setConfirmDelete(true)} className="shrink-0 rounded-md border border-[#dcdcd9] px-2.5 py-1 text-[12px] font-medium text-bad-ink hover:border-bad hover:bg-bad-tint">
+                Delete event
+              </button>
+            </div>
           )}
-          <p className="mt-1.5 text-[11px] text-muted">Removes it from the roster only. It stays in Google Calendar and won’t come back on the next sync.</p>
         </div>
       </div>
 
