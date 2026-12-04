@@ -130,13 +130,8 @@ export function EventPanel({
               <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
                 {dayNumber > 0 && <span className="inline-flex size-[20px] items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-white tabular-nums" aria-label={`Event ${dayNumber} of the day`}>{dayNumber}</span>}
                 <Chip tone={meta.tone}>{meta.label}</Chip>
-                {/* day view: Assign staff and Edit sit up here on the right, level with the status */}
-                {inline && (
-                  <span className="ml-auto flex shrink-0 gap-1.5">
-                    <Button size="sm" onClick={() => onAssign('staff')}>Assign staff</Button>
-                    <Button size="sm" onClick={() => setEditing(true)}>Edit</Button>
-                  </span>
-                )}
+                {/* day view: Edit sits up here in the top right corner, level with the status. Staff are added from the Team row. */}
+                {inline && <Button size="sm" className="ml-auto shrink-0" onClick={() => setEditing(true)}>Edit</Button>}
               </div>
               <h2 className="text-[16px] leading-snug font-semibold tracking-tight">{event.title}</h2>
               <p className="mt-1 text-[12.5px] text-ink-2">
