@@ -281,7 +281,8 @@ export function EventPanel({
             onCommit={(v) => setEventField(event.id, { priorityNotes: v })}
             placeholder="Anything the team must know for this event…"
             rows={2}
-            className="w-full resize-y rounded-md border border-[#dcdcd9] bg-[#f3fbe3] px-2.5 py-2 text-[13px] leading-relaxed outline-none focus:border-ink"
+            autoGrow
+            className="w-full resize-none overflow-hidden rounded-md border border-[#9cc3ff] bg-[#e3efff] px-2.5 py-2 text-[13px] leading-relaxed outline-none focus:border-ink"
           />
         </div>
         {/* crew status */}

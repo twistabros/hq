@@ -134,8 +134,8 @@ export function ShiftPage() {
       </PCard>
 
       {e.priority_notes && (
-        <PCard className="border-[#b5dd5a] bg-[#dff5a8]">
-          <PLabel className="text-[#2f5a00]">Priority notes</PLabel>
+        <PCard className="border-[#9cc3ff] bg-[#e3efff]">
+          <PLabel className="text-[#143d7a]">Priority notes</PLabel>
           <p className="text-[14.5px] leading-relaxed font-medium whitespace-pre-line">{e.priority_notes}</p>
         </PCard>
       )}

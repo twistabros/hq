@@ -493,7 +493,7 @@ function ShiftDetails({ s }: { s: HomeShift }) {
         <p className="text-[14.5px] font-semibold">{s.venue || s.title}</p>
         <p className="text-[13px] text-muted">{s.address || s.suburb}</p>
       </div>
-      {s.priority_notes && <p className="rounded-xl bg-[#dff5a8] p-3 text-[13.5px] leading-relaxed font-medium whitespace-pre-line">{s.priority_notes}</p>}
+      {s.priority_notes && <p className="rounded-xl bg-[#e3efff] p-3 text-[13.5px] leading-relaxed font-medium whitespace-pre-line">{s.priority_notes}</p>}
       <div className="flex gap-2 pt-2.5">
         <Btn href={`https://maps.google.com/?q=${encodeURIComponent(s.address || s.venue)}`} className="h-11 flex-1 text-sm">Maps</Btn>
         <Btn to={`/s/${s.token}`} className="h-11 flex-1 text-sm">Run sheet</Btn>
