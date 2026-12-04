@@ -390,46 +390,47 @@ export function EventPanel({
           </div>
         )}
 
-        {/* send roster */}
-        <div className={cx('border-t border-line-2 px-4 py-3', card)}>
+        {/* send roster. In the day view it is half width and shares its row with the management notes button. */}
+        <div className={cx('border-t border-line-2 px-4', inline ? 'grid grid-cols-2 items-stretch gap-2 py-2' : 'py-3', card)}>
           {(() => {
             const team = event.runSheet.team.length
             const going = unsent.length > 0 ? unsent.length : team
             const allSent = team > 0 && unsent.length === 0
-            const base = 'flex w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-3 text-left text-[13.5px] font-semibold transition-colors'
+            const base = inline
+              ? 'flex w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border px-2.5 py-2 text-left text-[12.5px] leading-tight font-semibold transition-colors'
+              : 'flex w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-3 text-left text-[13.5px] font-semibold transition-colors'
             if (countdown != null)
               return (
                 <div className={cx(base, 'border-[#f5d58a] bg-[#fff4d6] text-[#5a3d00]')}>
-                  <span>Sending in {countdown}… <span className="font-normal">to {going} staff</span></span>
-                  <button type="button" onClick={cancelSend} className="rounded-md border border-[#5a3d00]/30 bg-white px-3 py-1.5 text-[12.5px] font-semibold hover:bg-[#fff8e6]">Cancel</button>
+                  <span>Sending in {countdown}…{!inline && <span className="font-normal"> to {going} staff</span>}</span>
+                  <button type="button" onClick={cancelSend} className={cx('shrink-0 rounded-md border border-[#5a3d00]/30 bg-white font-semibold hover:bg-[#fff8e6]', inline ? 'px-2 py-1 text-[11.5px]' : 'px-3 py-1.5 text-[12.5px]')}>Cancel</button>
                 </div>
               )
             if (justSent || allSent)
               return (
                 <div className={cx(base, 'border-[#9fdcb5] bg-ok-tint text-ok-ink')}>
-                  <span>✓ Roster sent{justSent ? '' : ' to everyone'}{event.rosterSentAt && !justSent ? <span className="font-normal"> · first sent {stamp(event.rosterSentAt)}</span> : null}</span>
+                  <span>✓ Roster sent{inline || justSent ? '' : ' to everyone'}{!inline && event.rosterSentAt && !justSent ? <span className="font-normal"> · first sent {stamp(event.rosterSentAt)}</span> : null}</span>
                   {!justSent && (
-                    <button type="button" onClick={startSend} className="rounded-md border border-ok-ink/30 bg-white px-3 py-1.5 text-[12.5px] font-semibold hover:bg-[#f1fbf4]">Resend</button>
+                    <button type="button" onClick={startSend} className={cx('shrink-0 rounded-md border border-ok-ink/30 bg-white font-semibold hover:bg-[#f1fbf4]', inline ? 'px-2 py-1 text-[11.5px]' : 'px-3 py-1.5 text-[12.5px]')}>Resend</button>
                   )}
                 </div>
               )
             return (
               <button type="button" disabled={team === 0} onClick={startSend} className={cx(base, 'border-[#9cc3ff] bg-[#e3efff] text-[#143d7a] hover:bg-[#d4e6ff] disabled:cursor-not-allowed disabled:opacity-50')}>
                 <span>Send roster{team > 0 && <span className="font-normal"> · {going} staff</span>}</span>
-                <span className="text-[11.5px] font-normal">{team === 0 ? 'Assign staff first' : '6 s to cancel after you press'}</span>
+                {!inline && <span className="text-[11.5px] font-normal">{team === 0 ? 'Assign staff first' : '6 s to cancel after you press'}</span>}
               </button>
             )
           })()}
-        </div>
-        {/* management notes: in the day view they stay folded behind one button and open in a sheet over the page */}
-        {inline ? (
-          <div className={cx('border-t border-line-2 px-4 py-3', card)}>
-            <button type="button" onClick={() => setNotesOpen(true)} className="flex w-full items-center justify-between gap-3 text-left">
-              <span className="text-[13.5px] font-semibold">Management notes - please read</span>
-              <span className="shrink-0 text-[12px] text-muted">{event.managementNotes.trim() ? 'Open' : 'Empty · add'} ›</span>
+          {inline && (
+            <button type="button" onClick={() => setNotesOpen(true)} className="flex w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-[#dcdcd9] bg-surface px-2.5 py-2 text-left text-[12.5px] leading-tight font-semibold hover:border-ink">
+              <span>Management notes - please read</span>
+              <span aria-hidden className="shrink-0 text-muted">›</span>
             </button>
-          </div>
-        ) : (
+          )}
+        </div>
+        {/* management notes: in the day view they open in a sheet over the page; in the side panel they are written out */}
+        {inline ? null : (
           <div className={cx('border-t border-line-2 px-4 py-3', card)}>
           <p className="flex items-center justify-between pb-1.5 text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">
             <span>Management notes <span className="font-normal tracking-normal normal-case">· from the organiser</span></span>
@@ -478,7 +479,7 @@ export function EventPanel({
         )}
 
         {/* delete: takes the event off the roster only. Google Calendar is never touched, and the sync leaves a deleted event hidden. */}
-        <div className={cx('border-t border-line-2 px-4', confirmDelete ? 'py-3' : 'py-1.5', card)}>
+        <div className={cx('px-4', inline ? 'pb-2.5' : 'border-t border-line-2', confirmDelete ? (inline ? 'pt-1' : 'py-3') : inline ? '' : 'py-1.5', card)}>
           {confirmDelete ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#f1b5b5] bg-bad-tint px-3.5 py-3">
               <span className="text-[13px] font-medium text-bad-ink">Delete this event from the roster?</span>
