@@ -504,7 +504,7 @@ function EventCard({
         <span className={cx('max-w-full truncate rounded border px-1.5 py-[2px] font-semibold', big ? 'text-[12px]' : 'text-[10.5px]', clash ? 'border-brand bg-brand-tint text-bad-ink' : trailerName ? 'border-[#e2e2df] bg-surface-2 text-ink-2' : 'border-dashed border-[#b8b8b4] text-muted')}>
           {clash ? '⚠ ' : ''}{trailerName ?? 'no trailer'}
         </span>
-        <StatusLine kind={lineOf(e)} className="w-full" />
+        <StatusLine kind={lineOf(e)} className="w-1/2 self-center" />
         <span className={cx('flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-1 leading-snug', big ? 'text-[13.5px]' : 'text-[11.5px]')}>
           {e.runSheet.team.map((id, i) => {
             const cs = e.crewStatus[id]
