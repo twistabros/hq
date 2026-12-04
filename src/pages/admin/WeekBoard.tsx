@@ -253,6 +253,8 @@ export function WeekBoard() {
               <button type="button" onClick={() => setView('week')} className={cx('border-l border-[#dcdcd9] px-2.5 py-1.5', view === 'week' ? 'bg-ink text-white' : 'hover:bg-surface-3')}>Week</button>
               <button type="button" onClick={() => setView('month')} className={cx('border-l border-[#dcdcd9] px-2.5 py-1.5', view === 'month' ? 'bg-ink text-white' : 'hover:bg-surface-3')}>Month</button>
             </div>
+            {/* phone: + Event sits on the right of the Day / 2 days / Week / Month row */}
+            <Button className="ml-auto md:hidden" onClick={() => setAdding(true)}>+ Event</Button>
             <button
               type="button"
               onClick={() => void syncNow()}
@@ -265,7 +267,7 @@ export function WeekBoard() {
               <span className="text-faint">· sync now</span>
             </button>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 max-md:hidden">
             <Button onClick={() => setAdding(true)}>+ Event</Button>
           </div>
         </header>
