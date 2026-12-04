@@ -134,12 +134,12 @@ export function EventPanel({
 
       <div className="flex-1 overflow-auto">
         {/* where */}
-        <div className="border-b border-line-2 px-4 py-3">
+        <div className="border-y border-[#e6e600] bg-[#FFFF00] px-4 py-3 text-[#111111]">
           <div className="flex items-start gap-2.5">
-            <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-surface-3"><PinIcon width={15} height={15} /></span>
+            <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-white/70"><PinIcon width={15} height={15} /></span>
             <div className="min-w-0 text-[12.5px]">
               <p className="font-medium">{event.venue}</p>
-              <p className="text-muted">{event.address}</p>
+              <p className="text-[#3a3a00]">{event.address}</p>
             </div>
           </div>
         </div>
