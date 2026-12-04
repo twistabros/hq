@@ -109,15 +109,17 @@ export function WeekBoard() {
   const swipeOn = panel.mode === 'event'
   const hasPanel = !!selected
   useEffect(() => {
-    const el = panelRef.current
-    if (!el || !hasPanel || !swipeOn) return
+    if (!hasPanel || !swipeOn) return
+    // Listen on the whole document so nothing inside the page can swallow the gesture.
+    const el = document
+    const inPanel = (t: EventTarget | null) => !!panelRef.current && t instanceof Node && panelRef.current.contains(t)
     let start: { x: number; y: number } | null = null
     let horizontal = false
     let last = 0
     const onStart = (e: TouchEvent) => {
       start = null
       horizontal = false
-      if (e.touches.length !== 1) return
+      if (e.touches.length !== 1 || !inPanel(e.target)) return
       const t = e.touches[0]
       const target = e.target as HTMLElement
       // Mid-typing in this exact box: leave the finger to move the text cursor.
@@ -140,11 +142,11 @@ export function WeekBoard() {
       start = null
       if (!s0 || !horizontal) return
       const dx = e.changedTouches[0].clientX - s0.x
-      if (Math.abs(dx) < 50) return
+      if (Math.abs(dx) < 40) return
       if (Date.now() - last < 350) return
       last = Date.now()
-      // Roster order, top to bottom: swipe right → next event, swipe left → the one before.
-      stepRef.current(dx > 0 ? 1 : -1)
+      // Like turning a page: drag the page to the left → next event down the roster; drag it to the right → the one before.
+      stepRef.current(dx < 0 ? 1 : -1)
     }
     const onCancel = () => { start = null }
     el.addEventListener('touchstart', onStart, { passive: false })
