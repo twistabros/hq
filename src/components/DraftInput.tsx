@@ -44,9 +44,17 @@ export function DraftInput({ value, onCommit, delay, ...rest }: InputProps) {
   return <input {...rest} value={d.text} onChange={(e) => d.change(e.target.value)} onBlur={() => d.flush()} />
 }
 
-type AreaProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'> & { value: string; onCommit: (v: string) => void; delay?: number }
+type AreaProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'> & { value: string; onCommit: (v: string) => void; delay?: number; autoGrow?: boolean }
 
-export function DraftTextarea({ value, onCommit, delay, ...rest }: AreaProps) {
+export function DraftTextarea({ value, onCommit, delay, autoGrow, ...rest }: AreaProps) {
   const d = useDraft(value, onCommit, delay)
-  return <textarea {...rest} value={d.text} onChange={(e) => d.change(e.target.value)} onBlur={() => d.flush()} />
+  const ref = useRef<HTMLTextAreaElement>(null)
+  // autoGrow: the box is as tall as its text, so nothing is hidden behind a scrollbar.
+  useEffect(() => {
+    const el = ref.current
+    if (!autoGrow || !el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight + 2}px`
+  }, [autoGrow, d.text])
+  return <textarea ref={ref} {...rest} value={d.text} onChange={(e) => d.change(e.target.value)} onBlur={() => d.flush()} />
 }

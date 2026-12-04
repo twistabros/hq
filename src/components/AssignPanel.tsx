@@ -16,7 +16,7 @@ import {
   setTrailerSlot,
   useStore,
 } from '../store/useStore'
-import { dayLong, fmtDuration, fmtTime, weekStart, weekDays } from '../lib/date'
+import { dayLong, fmtTime, weekStart, weekDays } from '../lib/date'
 import { dowOf, slotLong } from '../lib/avail'
 import { Avatar, Button, Kbd, Tag, cx } from './ui'
 import { XIcon } from './icons'
@@ -155,7 +155,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
                     onClick={() => pick(r.s.id)}
                     title={r.bucket === 'no' ? `${r.reason}. You can still add them.` : undefined}
                     className={cx(
-                      'grid w-full grid-cols-[32px_minmax(0,1fr)_76px_70px] items-center gap-2.5 rounded-lg border border-transparent px-3 py-2.5 text-left hover:border-line hover:bg-surface-2',
+                      'grid w-full grid-cols-[32px_minmax(0,1fr)_76px] items-center gap-2.5 rounded-lg border border-transparent px-3 py-2.5 text-left hover:border-line hover:bg-surface-2',
                       r.bucket === 'no' && 'opacity-70',
                     )}
                   >
@@ -173,10 +173,6 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
                             .filter(Boolean)
                             .join(' · ')}
                       </span>
-                    </span>
-                    <span className="text-right text-xs font-medium">
-                      {r.bucket === 'no' ? '—' : `${r.drive.km} km`}
-                      <small className="block font-normal text-muted">{r.bucket === 'no' ? '' : `~${fmtDuration(r.drive.mins)}`}</small>
                     </span>
                     <span className={cx('text-right text-xs font-medium', r.shiftsThisWeek <= 3 ? 'text-[#1f7a3e]' : r.shiftsThisWeek >= 5 ? 'text-[#8a5a00]' : '')}>
                       {r.shiftsThisWeek} shift{r.shiftsThisWeek === 1 ? '' : 's'}

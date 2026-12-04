@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { EventForm } from './EventForm'
 import { DraftInput, DraftTextarea } from './DraftInput'
 import type { CrewStatus, Event } from '../data/types'
-import { carClashes, carLabel, driveToVenue, eventStatus, findGenerator, isCustom, setTrailerSlot, trailerClashes, trailerLabel, trailerSlots, useStore } from '../store/useStore'
+import { carClashes, carLabel, eventStatus, findGenerator, isCustom, setTrailerSlot, trailerClashes, trailerLabel, trailerSlots, useStore } from '../store/useStore'
 import { NOW, TODAY, dayFull, stamp, toMin } from '../lib/date'
 import { Avatar, Button, Chip, EmptySlot, Kbd, Tag, cx, inputCls, type Tone } from './ui'
 import { ExternalIcon, PinIcon, XIcon } from './icons'
@@ -293,7 +293,6 @@ export function EventPanel({
                 const s = staff.find((x) => x.id === id)
                 if (!s) return null
                 const cs = event.crewStatus[id]
-                const d = driveToVenue(s, event)
                 const checked = event.checklist[id]?.length ?? 0
                 const photos = event.photos[id] ?? 0
                 return (
@@ -302,7 +301,7 @@ export function EventPanel({
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{s.name}</span>
                       <span className="block truncate text-[11px] text-muted">
-                        {s.suburb} · {d.km} km via warehouse
+                        {s.suburb}
                         {(event.date <= TODAY || checked > 0 || photos > 0) && cs === 'confirmed' && ` · check ${checked}/9 · photos ${photos}/2`}
                         {(() => {
                           const left = event.leftAt?.[id]
@@ -402,7 +401,8 @@ export function EventPanel({
             onCommit={(v) => setEventField(event.id, { managementNotes: v })}
             placeholder="Paste the organiser's email here…"
             rows={5}
-            className="w-full resize-y rounded-md border border-[#dcdcd9] px-2.5 py-2 text-[13px] leading-relaxed outline-none focus:border-ink"
+            autoGrow
+            className="w-full resize-none overflow-hidden rounded-md border border-[#dcdcd9] px-2.5 py-2 text-[13px] leading-relaxed outline-none focus:border-ink"
           />
         </div>
       </div>
