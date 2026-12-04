@@ -116,6 +116,51 @@ export function WeekBoard() {
   }
 
   const selected = events.find((e) => e.id === selectedId) ?? null
+
+  // Day view remembers how far down you had scrolled, so closing Safari and coming back lands on the same event.
+  // Kept per day, and only for today's session of work: tomorrow it starts at the top again.
+  const dayOne = view === 'days' && span === 1
+  const scrollRestored = useRef(false)
+  const eventsLoaded = events.length > 0
+  useEffect(() => {
+    if (!dayOne) return
+    const main = document.querySelector('main')
+    const read = () => {
+      try {
+        const v = JSON.parse(localStorage.getItem('hq.scroll') ?? 'null') as { day?: string; on?: string; y?: number; m?: number } | null
+        return v && v.on === TODAY && v.day === dayStart ? v : null
+      } catch { return null }
+    }
+    let t: number | null = null
+    if (eventsLoaded && !scrollRestored.current) {
+      const v = read()
+      const go = () => {
+        if (v) {
+          window.scrollTo(0, v.y ?? 0)
+          if (main) main.scrollTop = v.m ?? 0
+        }
+      }
+      // twice: once straight away, once after photos and notes boxes have settled to their real height
+      requestAnimationFrame(go)
+      t = window.setTimeout(() => { go(); scrollRestored.current = true }, 350)
+    }
+    let pending: number | null = null
+    const save = () => {
+      if (!scrollRestored.current || pending != null) return
+      pending = window.setTimeout(() => {
+        pending = null
+        try { localStorage.setItem('hq.scroll', JSON.stringify({ day: dayStart, on: TODAY, y: window.scrollY, m: main?.scrollTop ?? 0 })) } catch { /* private browsing */ }
+      }, 200)
+    }
+    window.addEventListener('scroll', save, { passive: true })
+    main?.addEventListener('scroll', save, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', save)
+      main?.removeEventListener('scroll', save)
+      if (t != null) window.clearTimeout(t)
+      if (pending != null) window.clearTimeout(pending)
+    }
+  }, [dayOne, dayStart, eventsLoaded])
   const popup = view === 'days' && span === 1 && panel.mode === 'assign'
 
   useEffect(() => {
