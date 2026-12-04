@@ -130,7 +130,8 @@ export function EventPanel({
             {dayNumber > 0 && <span className="mt-[1px] inline-flex size-[20px] shrink-0 items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-white tabular-nums" aria-label={`Event ${dayNumber} of the day`}>{dayNumber}</span>}
             <h2 className="min-w-0 flex-1 text-[16px] leading-snug font-semibold tracking-tight">{event.title}</h2>
             <span className="shrink-0"><Chip tone={meta.tone}>{meta.label}</Chip></span>
-            <Button size="sm" className="shrink-0" onClick={() => setEditing(true)}>Edit</Button>
+            {/* Edit is a pill the same height and shape as the status next to it */}
+            <button type="button" onClick={() => setEditing(true)} className="inline-flex h-[22px] shrink-0 items-center rounded-full border border-[#cfcfcb] bg-surface px-2.5 text-[11.5px] font-medium whitespace-nowrap hover:border-ink">Edit</button>
           </div>
           <p className="mt-1 text-[12.5px] text-ink-2">
             {dayFull(event.date)} · {fmtRange(event.start, event.end)}
