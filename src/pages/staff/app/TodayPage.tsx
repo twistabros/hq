@@ -179,12 +179,45 @@ function useClock(s: HomeShift, action: 'on' | 'off', extra?: () => Parameters<t
     }
     setBusy(null)
   }
-  return { busy, err, noFix, go }
+  // Tapping Clock on / Clock off counts down 6 seconds first, so a tap by mistake can be cancelled before anything is recorded.
+  const [count, setCount] = useState<number | null>(null)
+  const timer = useRef<number | null>(null)
+  const goRef = useRef(go)
+  goRef.current = go
+  const cancel = () => {
+    if (timer.current != null) window.clearInterval(timer.current)
+    timer.current = null
+    setCount(null)
+  }
+  const start = () => {
+    if (timer.current != null || busy) return
+    setErr(null)
+    let left = 6
+    setCount(left)
+    timer.current = window.setInterval(() => {
+      left -= 1
+      if (left <= 0) {
+        cancel()
+        void goRef.current()
+      } else setCount(left)
+    }, 1000)
+  }
+  useEffect(() => () => { if (timer.current != null) window.clearInterval(timer.current) }, [])
+  return { busy, err, noFix, go, start, cancel, count }
+}
+
+function Countdown({ n, what, onCancel }: { n: number; what: string; onCancel: () => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-2xl border-2 border-[#f5d58a] bg-[#fff4d6] px-4 py-3.5 text-[#5a3d00]">
+      <span className="text-[17px] font-bold">{what} in {n}…</span>
+      <button type="button" onClick={onCancel} className="h-12 rounded-xl border border-[#5a3d00]/30 bg-white px-5 text-[16px] font-bold">Cancel</button>
+    </div>
+  )
 }
 
 function ClockOnStep({ s }: { s: HomeShift }) {
   const now = useNow()
-  const { busy, err, noFix, go } = useClock(s, 'on')
+  const { busy, err, noFix, go, start, cancel, count } = useClock(s, 'on')
   const leave = t12(s.leave_time)
   return (
     <Card className="gap-4 border-2 border-ink" label="Clock on">
@@ -196,12 +229,16 @@ function ClockOnStep({ s }: { s: HomeShift }) {
         </span>
       </div>
       <div className="text-center">
-        <div className="text-[52px] leading-none font-extrabold tracking-tight">{toLocal(now)?.slice(11, 16)}</div>
+        <div className="text-[52px] leading-none font-extrabold tracking-tight">{t12(toLocal(now)?.slice(11, 16))}</div>
         <p className="mt-1.5 text-[13.5px] text-muted">Your paid time starts when you clock on{leave && ` · leave the warehouse by ${leave}`}</p>
       </div>
-      <Btn variant="go" onClick={() => void go()} busy={!!busy} className="h-[68px] text-[20px]">
-        {busy ? <><Spinner /> {busy === 'locating' ? 'Checking location…' : 'Clocking on…'}</> : <><ClockI /> Clock on</>}
-      </Btn>
+      {count != null ? (
+        <Countdown n={count} what="Clocking on" onCancel={cancel} />
+      ) : (
+        <Btn variant="go" onClick={start} busy={!!busy} className="h-[68px] text-[20px]">
+          {busy ? <><Spinner /> {busy === 'locating' ? 'Checking location…' : 'Clocking on…'}</> : <><ClockI /> Clock on</>}
+        </Btn>
+      )}
       {err && <Problem err={err} noFix={noFix} onWithout={() => void go(false)} what="Clock on" />}
     </Card>
   )
@@ -409,7 +446,7 @@ function ClockOffStep({ s }: { s: HomeShift }) {
   const [notes, setNotes] = useState('')
   const [gen, setGen] = useState(false)
   const ready = count(s.packup_urls) >= 2
-  const { busy, err, noFix, go } = useClock(s, 'off', () => ({ sales: lead && sales !== '' ? Number(sales) : null, notes, generatorBack: hasGen ? gen : null }))
+  const { busy, err, noFix, go, start, cancel, count } = useClock(s, 'off', () => ({ sales: lead && sales !== '' ? Number(sales) : null, notes, generatorBack: hasGen ? gen : null }))
   const field = 'h-[52px] w-full rounded-xl border border-[#d6d6d2] bg-surface px-3.5 text-[16px] outline-none focus:border-ink'
 
   return (
@@ -434,9 +471,13 @@ function ClockOffStep({ s }: { s: HomeShift }) {
         Notes (optional)
         <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ran low on anything? Trailer problems?" className={cx(field, 'h-auto resize-none py-2.5 text-[15px] text-ink')} />
       </label>
-      <Btn variant="go" disabled={!ready} busy={!!busy} onClick={() => void go()} className="h-16 text-[18px]">
-        {busy ? <><Spinner /> {busy === 'locating' ? 'Checking location…' : 'Clocking off…'}</> : ready ? <><ClockI /> Clock off</> : <><LockI /> Clock off</>}
-      </Btn>
+      {count != null ? (
+        <Countdown n={count} what="Clocking off" onCancel={cancel} />
+      ) : (
+        <Btn variant="go" disabled={!ready} busy={!!busy} onClick={start} className="h-16 text-[18px]">
+          {busy ? <><Spinner /> {busy === 'locating' ? 'Checking location…' : 'Clocking off…'}</> : ready ? <><ClockI /> Clock off</> : <><LockI /> Clock off</>}
+        </Btn>
+      )}
       <p className="text-center text-[13px] text-muted">{ready ? "Tap when you're back at the warehouse. Your location is checked." : 'Unlocks when both pack-up photos are in.'}</p>
       {err && <Problem err={err} noFix={noFix} onWithout={() => void go(false)} what="Clock off" />}
     </Card>
