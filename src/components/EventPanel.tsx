@@ -6,7 +6,7 @@ import { DraftInput, DraftTextarea } from './DraftInput'
 import type { CrewStatus, Event } from '../data/types'
 import { carClashes, carLabel, eventStatus, findGenerator, fixedTrailer, isCustom, setTrailerSlot, trailerClashes, trailerLabel, trailerSlots, useStore } from '../store/useStore'
 import { NOW, TODAY, dayFull, stamp, toMin, fmtRange } from '../lib/date'
-import { Avatar, Button, Chip, EmptySlot, Kbd, Tag, cx, inputCls, type Tone } from './ui'
+import { Avatar, Button, Chip, EmptySlot, Kbd, cx, inputCls, type Tone } from './ui'
 import { ExternalIcon, PinIcon, XIcon } from './icons'
 
 export const statusMeta: Record<ReturnType<typeof eventStatus>, { label: string; tone: Tone }> = {
@@ -115,7 +115,6 @@ export function EventPanel({
             <div className="min-w-0">
               <div className="mb-1.5 flex flex-wrap gap-1.5">
                 {dayNumber > 0 && <span className="inline-flex size-[20px] items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-white tabular-nums" aria-label={`Event ${dayNumber} of the day`}>{dayNumber}</span>}
-                <Tag>{event.type}</Tag>
                 <Chip tone={meta.tone}>{meta.label}</Chip>
               </div>
               <h2 className="text-[16px] leading-snug font-semibold tracking-tight">{event.title}</h2>
