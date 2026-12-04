@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { EventForm } from './EventForm'
 import { DraftInput, DraftTextarea } from './DraftInput'
 import type { CrewStatus, Event } from '../data/types'
-import { byDayOrder, carClashes, carLabel, eventStatus, findGenerator, fixedTrailer, isCustom, setTrailerSlot, trailerClashes, trailerLabel, trailerSlots, useStore } from '../store/useStore'
+import { byDayOrder, carClashes, isPermanentSite, carLabel, eventStatus, findGenerator, fixedTrailer, isCustom, setTrailerSlot, trailerClashes, trailerLabel, trailerSlots, useStore } from '../store/useStore'
 import { NOW, TODAY, dayFull, stamp, toMin, fmtRange } from '../lib/date'
 import { Avatar, Button, Chip, EmptySlot, Kbd, cx, inputCls, type Tone } from './ui'
 import { ExternalIcon, PinIcon, XIcon } from './icons'
@@ -51,6 +51,8 @@ export function EventPanel({
   // The event's number for its day (1, 2, 3… in roster order), the same number its card shows on the roster.
   const dayNumber = useStore((s) => s.events.filter((e) => e.date === event.date).sort(byDayOrder).findIndex((e) => e.id === event.id) + 1)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [notesOpen, setNotesOpen] = useState(false)
+  const permanent = isPermanentSite(event)
   const nudgeCrew = useStore((s) => s.nudgeCrew)
   const unassignStaff = useStore((s) => s.unassignStaff)
   const reorderTeam = useStore((s) => s.reorderTeam)
@@ -174,7 +176,7 @@ export function EventPanel({
               />
             </div>
             <div className={row}>
-              <span className={lbl}>Leave</span>
+              <span className={lbl}>{permanent ? 'Arrive' : 'Leave'}</span>
               <span className="flex flex-wrap items-center gap-2">
                 <DraftInput
                   type="time"
@@ -182,9 +184,11 @@ export function EventPanel({
                   onCommit={(v) => setRunSheet(event.id, { leave: v || null })}
                   className={cx(inputCls, 'h-7 w-[118px] font-semibold')}
                 />
-                <span className="text-[11px] text-muted">
-                  Exit warehouse · 5 min late = 1 h unpaid
-                </span>
+                {!permanent && (
+                  <span className="text-[11px] text-muted">
+                    Exit warehouse · 5 min late = 1 h unpaid
+                  </span>
+                )}
               </span>
             </div>
             <div className={row}>
@@ -227,6 +231,8 @@ export function EventPanel({
               </span>
               )}
             </div>
+            {/* A permanent site (Dandenong Market) has no car, lights or generator to organise. */}
+            {!permanent && (
             <div className={row}>
               <span className={lbl}>Car</span>
               <span className="flex flex-wrap items-center gap-2">
@@ -237,6 +243,7 @@ export function EventPanel({
                 {isCustom(event.runSheet.carId) && <span className="text-[11px] text-muted">custom · this event only</span>}
               </span>
             </div>
+            )}
             <div className={row}>
               <span className={cx(lbl, 'text-[#8a5a00]')}>Potato / Price</span>
               <span className="flex flex-wrap items-center gap-2">
@@ -267,6 +274,7 @@ export function EventPanel({
               </span>
             </div>
             {/* Lights and Generator share one line to save space */}
+            {!permanent && (
             <div className="grid grid-cols-2 gap-3 border-t border-line-2 py-2">
               <label className="flex min-w-0 items-center gap-2">
                 <span className={lbl}>Lights</span>
@@ -288,6 +296,7 @@ export function EventPanel({
               </label>
               {gen && !gen.returned && <span className="col-span-2 text-[11px] text-bad-ink">Generator not back in warehouse · {gen.where}</span>}
             </div>
+            )}
           </div>
         </div>
 
@@ -408,7 +417,16 @@ export function EventPanel({
             )
           })()}
         </div>
-        <div className="border-t border-line-2 px-4 py-3 max-md:mx-3 max-md:mt-3 max-md:rounded-2xl max-md:border max-md:border-line max-md:bg-surface max-md:shadow-[0_1px_2px_rgba(0,0,0,.05)]">
+        {/* management notes: in the day view they stay folded behind one button and open in a sheet over the page */}
+        {inline ? (
+          <div className="border-t border-line-2 px-4 py-3 max-md:mx-3 max-md:mt-3 max-md:rounded-2xl max-md:border max-md:border-line max-md:bg-surface max-md:shadow-[0_1px_2px_rgba(0,0,0,.05)]">
+            <button type="button" onClick={() => setNotesOpen(true)} className="flex w-full items-center justify-between gap-3 text-left">
+              <span className="text-[13.5px] font-semibold">Management notes - please read</span>
+              <span className="shrink-0 text-[12px] text-muted">{event.managementNotes.trim() ? 'Open' : 'Empty · add'} ›</span>
+            </button>
+          </div>
+        ) : (
+          <div className="border-t border-line-2 px-4 py-3 max-md:mx-3 max-md:mt-3 max-md:rounded-2xl max-md:border max-md:border-line max-md:bg-surface max-md:shadow-[0_1px_2px_rgba(0,0,0,.05)]">
           <p className="flex items-center justify-between pb-1.5 text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">
             <span>Management notes <span className="font-normal tracking-normal normal-case">· from the organiser</span></span>
             <button type="button" onClick={() => setEventField(event.id, { mapAttached: !event.mapAttached })} className="font-normal tracking-normal normal-case hover:text-ink">
@@ -423,7 +441,37 @@ export function EventPanel({
             autoGrow
             className="w-full resize-none overflow-hidden rounded-md border border-[#dcdcd9] px-2.5 py-2 text-[13px] leading-relaxed outline-none focus:border-ink"
           />
-        </div>
+          </div>
+        )}
+        {inline && notesOpen && (
+          <div className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/50 p-3 md:items-center" role="dialog" aria-modal="true" aria-label="Management notes" onClick={() => setNotesOpen(false)}>
+            <div className="flex max-h-[85vh] w-full max-w-[560px] flex-col rounded-2xl bg-surface shadow-2xl" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-start justify-between gap-3 border-b border-line-2 px-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-[15px] font-semibold">Management notes</p>
+                  <p className="truncate text-[12.5px] text-muted">{event.title}</p>
+                </div>
+                <Button onClick={() => setNotesOpen(false)}>Close</Button>
+              </div>
+              <div className="min-h-0 flex-1 overflow-auto px-4 py-3">
+          <p className="flex items-center justify-between pb-1.5 text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">
+            <span>Management notes <span className="font-normal tracking-normal normal-case">· from the organiser</span></span>
+            <button type="button" onClick={() => setEventField(event.id, { mapAttached: !event.mapAttached })} className="font-normal tracking-normal normal-case hover:text-ink">
+              {event.mapAttached ? '🗺 map attached' : '+ attach map'}
+            </button>
+          </p>
+          <DraftTextarea
+            value={event.managementNotes}
+            onCommit={(v) => setEventField(event.id, { managementNotes: v })}
+            placeholder="Paste the organiser's email here…"
+            rows={5}
+            autoGrow
+            className="w-full resize-none overflow-hidden rounded-md border border-[#dcdcd9] px-2.5 py-2 text-[13px] leading-relaxed outline-none focus:border-ink"
+          />
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* delete: takes the event off the roster only. Google Calendar is never touched, and the sync leaves a deleted event hidden. */}
         <div className="border-t border-line-2 px-4 py-3 max-md:mx-3 max-md:mt-3 max-md:rounded-2xl max-md:border max-md:border-line max-md:bg-surface max-md:shadow-[0_1px_2px_rgba(0,0,0,.05)]">

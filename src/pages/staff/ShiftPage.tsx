@@ -27,6 +27,7 @@ export function ShiftPage() {
   const car = e.car_name
   const leave = t5(e.leave_time)
   const leave12 = t12(leave)
+  const permanent = /dandenong\s+market/i.test(e.title) // permanent site: staff go straight there
   const others = team.filter((s) => s.id !== me.id)
   const driver = team.find((s) => s.roles.includes('drive'))
   const ticked = crew.checklist ?? []
@@ -46,9 +47,9 @@ export function ShiftPage() {
           <h1 className="mt-1 text-[23px] leading-tight font-bold tracking-tight">{e.title}</h1>
           <p className="mt-1.5 text-[15px] font-medium">{dayFull(e.date)}</p>
           <div className="mt-3 flex flex-col gap-0.5 rounded-xl bg-yellow px-3.5 py-3 text-ink">
-            <span className="text-xs font-semibold tracking-[.05em] uppercase">Leave warehouse</span>
+            <span className="text-xs font-semibold tracking-[.05em] uppercase">{permanent ? 'Arrive' : 'Leave warehouse'}</span>
             <span className="text-[30px] leading-none font-bold tracking-tight">{leave12 ?? 'TBC'}</span>
-            <span className="text-xs font-medium text-bad-ink">Exit warehouse by {leave12 ?? '—'}. 5 min late = 1 hour unpaid.</span>
+            {!permanent && <span className="text-xs font-medium text-bad-ink">Exit warehouse by {leave12 ?? '—'}. 5 min late = 1 hour unpaid.</span>}
           </div>
         </>
       }
@@ -100,7 +101,7 @@ export function ShiftPage() {
           {(
             [
               ['Team', <span className="flex flex-wrap items-center gap-1.5">{team.map((s) => <span key={s.id} className="inline-flex items-center gap-1.5"><Avatar name={s.name} src={s.photo_url} size={26} tone={s.id === me.id ? 'dark' : undefined} />{s.id === me.id ? 'You' : s.name.split(' ')[0]}{s.id === driver?.id && <span className="text-[11px] text-muted">driving</span>}</span>)}</span>],
-              ['Leave', <span className="font-semibold text-brand">{leave12 ?? 'TBC'} · exit warehouse</span>, 'text-brand'],
+              [permanent ? 'Arrive' : 'Leave', <span className="font-semibold text-brand">{leave12 ?? 'TBC'}{permanent ? '' : ' · exit warehouse'}</span>, 'text-brand'],
               ['Trailer', trailer ?? 'TBC'],
               ['Car', car ?? 'TBC'],
               ['Potato', e.potato != null ? `${e.potato} boxes` : 'TBC', 'text-[#8a5a00]'],
