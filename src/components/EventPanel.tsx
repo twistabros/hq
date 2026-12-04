@@ -139,12 +139,12 @@ export function EventPanel({
       {/* On the phone each section is its own rounded card on a soft grey page, like the roster cards. */}
       <div className="flex-1 overflow-auto max-md:bg-surface-2 max-md:pb-4">
         {/* where */}
-        <div className="border-y border-[#e6e600] bg-[#FFFF00] px-4 py-3 text-[#111111] max-md:mx-3 max-md:mt-3 max-md:rounded-2xl max-md:border">
+        <div className="border-y border-[#111111] bg-[#111111] px-4 py-3 text-white max-md:mx-3 max-md:mt-3 max-md:rounded-2xl max-md:border">
           <div className="flex items-start gap-2.5">
-            <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-white/70"><PinIcon width={15} height={15} /></span>
+            <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-white/15 text-white"><PinIcon width={15} height={15} /></span>
             <div className="min-w-0 text-[12.5px]">
               <p className="font-medium">{event.venue}</p>
-              <p className="text-[#3a3a00]">{event.address}</p>
+              <p className="text-white/75">{event.address}</p>
             </div>
           </div>
         </div>
