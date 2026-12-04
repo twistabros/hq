@@ -200,7 +200,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
       {tab === 'trailer' && (
         <div className="flex-1 overflow-auto px-2 py-2">
           <div className="mb-2 rounded-lg border border-dashed border-[#b8b8b4] px-3 py-2.5">
-            <p className="mb-1.5 text-[11px] font-semibold tracking-[.05em] text-muted uppercase">Trailer slot {trailerSlot + 1} · custom name, this event only</p>
+            <p className="mb-1.5 text-[11px] font-semibold tracking-[.05em] text-muted uppercase">Custom setup</p>
             {isCustom(slotValue) ? (
               <div className="flex items-center justify-between gap-2 text-[13px]">
                 <span className="font-medium">{trailerLabel(trailers, slotValue)}</span>
@@ -243,8 +243,8 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
                   <span className="flex items-center gap-2 text-[13px] font-medium">
                     {t.name}
                     {t.otherBrand && <Tag>Other brand</Tag>}
-                    {current && <Tag tone="dark">Slot {trailerSlot + 1}</Tag>}
-                    {elsewhere && <Tag>On another slot</Tag>}
+                    {current && <Tag tone="dark">Selected</Tag>}
+                    {elsewhere && <Tag>Already added</Tag>}
                   </span>
                   <span className={cx('block truncate text-[11.5px]', use || blocked ? 'text-bad-ink' : 'text-muted')}>
                     {blocked ? t.note ?? 'In service' : use ? `Also on ${use.title} · ${t12(use.start)}` : t.status === 'gas-due' ? 'Gas check due' : 'Free this day'}
