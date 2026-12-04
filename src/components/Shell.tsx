@@ -66,7 +66,7 @@ export function Shell() {
 
       <aside
         className={cx(
-          'w-full shrink-0 flex-col gap-1.5 border-r border-line bg-surface p-2.5 pt-3.5 md:flex md:w-[220px] md:sticky md:top-0 md:h-screen',
+          'w-full shrink-0 flex-col gap-1.5 border-r border-line bg-surface p-2.5 pt-3.5 max-md:bg-surface-2 max-md:px-4 max-md:pb-6 md:flex md:w-[220px] md:sticky md:top-0 md:h-screen',
           menu ? 'flex' : 'hidden',
         )}
       >
@@ -81,18 +81,18 @@ export function Shell() {
         <button
           type="button"
           onClick={() => setCmd(true)}
-          className="mb-2 flex h-[30px] w-full items-center justify-between rounded-md border border-[#dcdcd9] bg-surface px-2.5 text-[12.5px] text-muted hover:border-[#b8b8b4]"
+          className="mb-2 flex h-[30px] w-full items-center justify-between rounded-md border border-[#dcdcd9] bg-surface px-2.5 text-[12.5px] text-muted hover:border-[#b8b8b4] max-md:h-11 max-md:rounded-xl max-md:px-3.5 max-md:text-[14px]"
         >
           <span className="flex items-center gap-2">
             <SearchIcon width={14} height={14} />
             Search or do…
           </span>
-          <Kbd>⌘K</Kbd>
+          <span className="max-md:hidden"><Kbd>⌘K</Kbd></span>
         </button>
 
-        <nav className="flex flex-col gap-0.5">
+        <nav className="flex flex-col gap-0.5 max-md:gap-2">
           {sections.map((sec, i) => (
-            <div key={sec.title} className="flex flex-col gap-0.5">
+            <div key={sec.title} className="flex flex-col gap-0.5 max-md:gap-2">
               <p className={cx('px-2.5 pb-1 text-[11px] font-semibold text-faint', i ? 'pt-4' : 'pt-0')}>{sec.title}</p>
               {sec.items.map((n) => (
                 <NavLink
@@ -102,19 +102,19 @@ export function Shell() {
                   onClick={() => setMenu(false)}
                   className={({ isActive }) =>
                     cx(
-                      'flex items-center justify-between rounded-md px-2.5 py-[7px] text-[13px] font-medium',
-                      isActive ? 'bg-ink text-white' : 'text-[#444] hover:bg-surface-3 hover:text-ink',
+                      'flex items-center justify-between rounded-md px-2.5 py-[7px] text-[13px] font-medium max-md:rounded-2xl max-md:border max-md:px-4 max-md:py-3.5 max-md:text-[15px] max-md:shadow-[0_1px_2px_rgba(0,0,0,.05)]',
+                      isActive ? 'bg-[#fff6b8] font-semibold text-ink max-md:border-[#e6d800]' : 'text-[#444] hover:bg-surface-3 hover:text-ink max-md:border-line max-md:bg-surface',
                     )
                   }
                 >
-                  {({ isActive }) => (
+                  {() => (
                     <>
                       <span className="flex items-center gap-2.5">
                         <n.icon />
                         {n.label}
                       </span>
                       {n.badge && overdue > 0 && (
-                        <span className={cx('rounded-full px-[7px] py-px text-[11px] font-semibold', isActive ? 'bg-white text-ink' : 'bg-brand text-white')}>
+                        <span className={cx('rounded-full px-[7px] py-px text-[11px] font-semibold', 'bg-brand text-white')}>
                           {overdue}
                         </span>
                       )}
@@ -126,12 +126,12 @@ export function Shell() {
           ))}
         </nav>
 
-        <div className="mt-auto flex flex-col gap-0.5">
+        <div className="mt-auto flex flex-col gap-0.5 max-md:mt-4 max-md:gap-2">
           <NavLink
             to="/automations"
             onClick={() => setMenu(false)}
             className={({ isActive }) =>
-              cx('flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-[13px] font-medium', isActive ? 'bg-ink text-white' : 'text-[#444] hover:bg-surface-3 hover:text-ink')
+              cx('flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-[13px] font-medium max-md:rounded-2xl max-md:border max-md:px-4 max-md:py-3.5 max-md:text-[15px] max-md:shadow-[0_1px_2px_rgba(0,0,0,.05)]', isActive ? 'bg-[#fff6b8] font-semibold text-ink max-md:border-[#e6d800]' : 'text-[#444] hover:bg-surface-3 hover:text-ink max-md:border-line max-md:bg-surface')
             }
           >
             <GearIcon />
