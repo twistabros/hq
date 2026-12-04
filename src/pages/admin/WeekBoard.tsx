@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { eventStatus, trailerClashes, trailerLabel, trailerSlots, useStore } from '../../store/useStore'
 import { TODAY, addDays, dayLong, dayShort, iso, parse, stamp, toLocal, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES, MONTHS_FULL, fmtRange, t12 } from '../../lib/date'
-import { Avatar, Button, Dot, Kbd, cx } from '../../components/ui'
+import { Avatar, Button, Dot, cx } from '../../components/ui'
 import { ChevronLeft, ChevronRight } from '../../components/icons'
 import { EventPanel, statusMeta } from '../../components/EventPanel'
 import { AssignPanel } from '../../components/AssignPanel'
@@ -366,9 +366,6 @@ export function WeekBoard() {
             </div>
           </div>
           )}
-          <p className="mt-3 text-xs text-muted">
-            {view === 'month' ? 'Click a date to open that week. ' : view === 'days' ? 'Swipe left or right for the next or previous two days. ' : ''}Click an event to open it. <Kbd>⌘K</Kbd> to jump anywhere · <Kbd>esc</Kbd> closes the panel.
-          </p>
         </section>
       </div>
 
