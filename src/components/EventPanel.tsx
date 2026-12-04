@@ -187,7 +187,7 @@ export function EventPanel({
                   type="time"
                   value={event.runSheet.leave ?? ''}
                   onCommit={(v) => setRunSheet(event.id, { leave: v || null })}
-                  className={cx(inputCls, 'h-7 w-[104px] text-[12.5px] font-semibold')}
+                  className={cx(inputCls, 'h-7 w-[88px] min-w-0 appearance-none px-2 text-[12.5px] font-semibold')}
                 />
                 {!permanent && (
                   <span className="text-[11px] text-muted">
