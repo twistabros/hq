@@ -44,6 +44,8 @@ export function EventPanel({
   const setRunSheet = useStore((s) => s.setRunSheet)
   const setEventField = useStore((s) => s.setEventField)
   const sendRoster = useStore((s) => s.sendRoster)
+  const deleteEvent = useStore((s) => s.deleteEvent)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const nudgeCrew = useStore((s) => s.nudgeCrew)
   const unassignStaff = useStore((s) => s.unassignStaff)
   const reorderTeam = useStore((s) => s.reorderTeam)
@@ -405,6 +407,32 @@ export function EventPanel({
             autoGrow
             className="w-full resize-none overflow-hidden rounded-md border border-[#dcdcd9] px-2.5 py-2 text-[13px] leading-relaxed outline-none focus:border-ink"
           />
+        </div>
+
+        {/* delete: takes the event off the roster only. Google Calendar is never touched, and the sync leaves a deleted event hidden. */}
+        <div className="border-t border-line-2 px-4 py-3">
+          {confirmDelete ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#f1b5b5] bg-bad-tint px-3.5 py-3">
+              <span className="text-[13px] font-medium text-bad-ink">Delete this event from the roster?</span>
+              <span className="flex gap-2">
+                <Button onClick={() => setConfirmDelete(false)}>Keep</Button>
+                <Button
+                  className="border-bad bg-bad text-white hover:opacity-90"
+                  onClick={() => {
+                    void deleteEvent(event.id)
+                    onClose?.()
+                  }}
+                >
+                  Yes, delete
+                </Button>
+              </span>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setConfirmDelete(true)} className="w-full rounded-lg border border-[#dcdcd9] px-3.5 py-2.5 text-[13px] font-medium text-bad-ink hover:border-bad hover:bg-bad-tint">
+              Delete event
+            </button>
+          )}
+          <p className="mt-1.5 text-[11px] text-muted">Removes it from the roster only. It stays in Google Calendar and won’t come back on the next sync.</p>
         </div>
       </div>
 
