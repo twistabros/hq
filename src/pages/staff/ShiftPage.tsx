@@ -24,7 +24,8 @@ export function ShiftPage() {
   const { event: e, me, crew, team } = v
   const status = crew.status
   const trailer = e.trailer_name
-  const car = e.car_name
+  const extraCars = ((e as unknown as { auto_plan?: { extraCarNames?: string } | null }).auto_plan?.extraCarNames ?? '').trim()
+  const car = [e.car_name, extraCars].filter(Boolean).join(', ') || null
   const leave = t5(e.leave_time)
   const leave12 = t12(leave)
   // a title renamed on the website wins over the calendar's

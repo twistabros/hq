@@ -73,6 +73,8 @@ interface Actions {
   reorderTeam: (eventId: string, order: string[]) => void
   setRunSheet: (eventId: string, patch: Partial<RunSheet>) => void
   setEventField: (eventId: string, patch: Partial<Pick<Event, 'priorityNotes' | 'managementNotes' | 'mapAttached' | 'neededCrew'>>) => void
+  /** the second, third… car on an event (the first is runSheet.carId) */
+  setExtraCars: (eventId: string, cars: string[]) => void
   sendRoster: (eventId: string, staffIds?: string[]) => void
   nudgeCrew: (eventId: string, staffId: string) => void
   respondToRoster: (eventId: string, staffId: string, answer: 'confirmed' | 'declined') => void
@@ -101,6 +103,17 @@ export interface EventInput {
 /* ---------- row ↔ type mapping ---------- */
 
 type Row = Record<string, any>
+
+/** Extra cars are kept as a JSON list inside auto_plan (the one free-form field on an event that the calendar sync carries forward). */
+function parseExtraCars(v: unknown): string[] {
+  if (typeof v !== 'string' || !v) return []
+  try {
+    const x = JSON.parse(v) as unknown
+    return Array.isArray(x) ? x.filter((y): y is string => typeof y === 'string' && y !== '') : []
+  } catch {
+    return []
+  }
+}
 
 const t5 = (t: string | null | undefined) => (t ? String(t).slice(0, 5) : null)
 const d10 = (d: string | null | undefined) => (d ? String(d).slice(0, 10) : '')
@@ -181,7 +194,7 @@ function mapEvent(r: Row, crew: Row[]): Event {
       generatorId: r.generator ?? null,
     },
     priorityNotes: r.priority_notes ?? '', managementNotes: r.management_notes ?? '', mapAttached: !!r.map_url,
-    crewStatus, rosterSentAt: toLocal(r.roster_sent_at), checklist, photos, photoUrls, reports, multiDayOf: r.multi_day_of ?? undefined, crewTokens, leftAt, clock, packupUrls, source: r.source, autoPlan: r.auto_plan ?? undefined,
+    crewStatus, rosterSentAt: toLocal(r.roster_sent_at), checklist, photos, photoUrls, reports, multiDayOf: r.multi_day_of ?? undefined, extraCars: parseExtraCars(r.auto_plan?.extraCars), crewTokens, leftAt, clock, packupUrls, source: r.source, autoPlan: r.auto_plan ?? undefined,
   }
 }
 function mapAvailability(reqs: Row[], rows: Row[]): AvailabilityWeek[] {
@@ -526,6 +539,16 @@ export const useStore = create<Store>()((set, get) => ({
     void db.from('events').update(runSheetRow(patch)).eq('id', eventId).then(fail('run sheet'))
   },
 
+  setExtraCars: (eventId, list) => {
+    const cur = get().events.find((e) => e.id === eventId)
+    if (!cur) return
+    const clean = list.filter(Boolean)
+    const names = clean.map((v) => carLabel(get().cars, v) ?? '').filter(Boolean).join(', ')
+    // extraCarNames is the same list in words, so the staff shift page can show it without looking cars up
+    const autoPlan = { ...(cur.autoPlan ?? {}), extraCars: JSON.stringify(clean), extraCarNames: names }
+    set((s) => ({ events: s.events.map((e) => (e.id === eventId ? { ...e, extraCars: clean, autoPlan } : e)) }))
+    void db.from('events').update({ auto_plan: autoPlan }).eq('id', eventId).then(fail('save cars'))
+  },
   setEventField: (eventId, patch) => {
     set((s) => ({ events: s.events.map((e) => (e.id === eventId ? { ...e, ...patch } : e)) }))
     const r: Row = {}

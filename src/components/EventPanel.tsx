@@ -48,6 +48,7 @@ export function EventPanel({
   const setEventField = useStore((s) => s.setEventField)
   const sendRoster = useStore((s) => s.sendRoster)
   const deleteEvent = useStore((s) => s.deleteEvent)
+  const setExtraCars = useStore((s) => s.setExtraCars)
   // The event's number for its day (1, 2, 3… in roster order), the same number its card shows on the roster.
   const dayNumber = useStore((s) => s.events.filter((e) => e.date === event.date).sort(byDayOrder).findIndex((e) => e.id === event.id) + 1)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -257,12 +258,27 @@ export function EventPanel({
             {!permanent && (
             <div className="flex shrink-0 items-center gap-2">
               <span className={lbl}>Car</span>
-              <span className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={() => onAssign('car')} className={cx('rounded-md border px-2 py-1 text-xs font-medium', carName ? (event.runSheet.carId && cClash.has(event.runSheet.carId) ? 'border-brand bg-brand-tint text-bad-ink' : 'border-[#dcdcd9]') : 'border-dashed border-[#b8b8b4] text-muted')}>
+              <span className="flex flex-wrap items-center gap-1.5">
+                <button type="button" onClick={() => onAssign('car', 0)} className={cx('rounded-md border px-2 py-1 text-xs font-medium', carName ? (event.runSheet.carId && cClash.has(event.runSheet.carId) ? 'border-brand bg-brand-tint text-bad-ink' : 'border-[#dcdcd9]') : 'border-dashed border-[#b8b8b4] text-muted')}>
                   {carName ?? '+ pick a car'}
                   {event.runSheet.carId && cClash.has(event.runSheet.carId) && ' · clash'}
                 </button>
-                {isCustom(event.runSheet.carId) && <span className="text-[11px] text-muted">custom · this event only</span>}
+                {/* second, third… car */}
+                {(event.extraCars ?? []).map((v, i) => (
+                  <span key={v + i} className="inline-flex items-center gap-0.5">
+                    <button type="button" onClick={() => onAssign('car', i + 1)} className="rounded-md border border-[#dcdcd9] px-2 py-1 text-xs font-medium">
+                      {carLabel(cars, v) ?? 'Car'}
+                    </button>
+                    <button type="button" aria-label="Remove this car" onClick={() => setExtraCars(event.id, (event.extraCars ?? []).filter((_, k) => k !== i))} className="inline-flex size-5 items-center justify-center rounded text-[13px] leading-none text-muted hover:bg-bad-tint hover:text-bad-ink">
+                      ×
+                    </button>
+                  </span>
+                ))}
+                {event.runSheet.carId && (
+                  <button type="button" onClick={() => onAssign('car', (event.extraCars ?? []).length + 1)} className="text-[11px] text-muted hover:text-ink">
+                    + add
+                  </button>
+                )}
               </span>
             </div>
             )}

@@ -38,6 +38,19 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
   const cars = useStore((s) => s.cars)
   const assignStaff = useStore((s) => s.assignStaff)
   const setRunSheet = useStore((s) => s.setRunSheet)
+  const setExtraCars = useStore((s) => s.setExtraCars)
+  // Cars: slot 0 is the event's main car; slots 1, 2… are the extra cars. (trailerSlot doubles as the car slot when picking a car.)
+  const carSlot = trailerSlot
+  const extraCars = event.extraCars ?? []
+  const carAt = carSlot === 0 ? event.runSheet.carId : extraCars[carSlot - 1] ?? null
+  const setCarAt = (val: string | null) => {
+    if (carSlot === 0) { setRunSheet(event.id, { carId: val }); return }
+    const next = [...extraCars]
+    if (val) next[carSlot - 1] = val
+    else next.splice(carSlot - 1, 1)
+    setExtraCars(event.id, next.filter(Boolean))
+  }
+  const carsOnEvent = [event.runSheet.carId, ...extraCars].filter(Boolean) as string[]
   const sendRoster = useStore((s) => s.sendRoster)
 
   const slot = event.runSheet.team.length + 1
@@ -265,10 +278,10 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
         <div className="flex-1 overflow-auto px-2 py-2">
           <div className="mb-2 rounded-lg border border-dashed border-[#b8b8b4] px-3 py-2.5">
             <p className="mb-1.5 text-[11px] font-semibold tracking-[.05em] text-muted uppercase">Custom car · this event only</p>
-            {isCustom(event.runSheet.carId) ? (
+            {isCustom(carAt) ? (
               <div className="flex items-center justify-between gap-2 text-[13px]">
-                <span className="font-medium">{carLabel(cars, event.runSheet.carId)}</span>
-                <Button size="sm" onClick={() => setRunSheet(event.id, { carId: null })}>Remove</Button>
+                <span className="font-medium">{carLabel(cars, carAt)}</span>
+                <Button size="sm" onClick={() => setCarAt(null)}>Remove</Button>
               </div>
             ) : (
               <form
@@ -277,7 +290,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
                   e.preventDefault()
                   const t = customText.trim()
                   if (!t) return
-                  setRunSheet(event.id, { carId: CUSTOM + t })
+                  setCarAt(CUSTOM + t)
                   setCustomText('')
                 }}
               >
@@ -288,14 +301,16 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
           </div>
           {cars.map((c) => {
             const use = carUse(c.id)
-            const current = event.runSheet.carId === c.id
+            const current = carAt === c.id
+            const elsewhere = !current && carsOnEvent.includes(c.id) // already another car on this same event
             const trailer = trailers.find((t) => t.id === event.runSheet.trailerId)
             const cannotTow = c.tows === 'none' || (c.tows === 'small' && trailer && !/small|juice/i.test(trailer.name))
             return (
               <button
                 key={c.id}
                 type="button"
-                onClick={() => setRunSheet(event.id, { carId: current ? null : c.id })}
+                disabled={elsewhere}
+                onClick={() => setCarAt(current ? null : c.id)}
                 className={cx(
                   'grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border px-3 py-2.5 text-left',
                   current ? 'border-ink bg-surface-2' : 'border-transparent hover:border-line hover:bg-surface-2',
@@ -306,6 +321,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
                   <span className="flex items-center gap-2 text-[13px] font-medium">
                     {c.name}
                     {current && <Tag tone="dark">Chosen</Tag>}
+                    {elsewhere && <Tag>Already added</Tag>}
                   </span>
                   <span className={cx('block truncate text-[11.5px]', use || cannotTow ? 'text-bad-ink' : 'text-muted')}>
                     {use ? `Also on ${use.title}` : cannotTow ? (c.tows === 'none' ? "Can't tow" : `Small trailers only · ${trailer?.name} is too big`) : c.tows === 'large' ? 'Tows anything · free' : 'Small trailers · free'}

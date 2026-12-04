@@ -136,6 +136,8 @@ export interface Event {
   source?: 'manual' | 'gcal' | 'demo'
   /** fields the calendar sync filled in by itself, with why, e.g. { trailer: 'free that day' } */
   autoPlan?: Record<string, string>
+  /** second, third… car for the event. Each is a car id or 'custom:Name'. The first car stays in runSheet.carId. */
+  extraCars?: string[]
 }
 
 export type Slot = 'morning' | 'afternoon' | 'evening'
