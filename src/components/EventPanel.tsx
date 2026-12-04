@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Staff } from '../data/types'
 import { Link } from 'react-router-dom'
 import { EventForm } from './EventForm'
@@ -6,7 +6,7 @@ import { DraftInput, DraftTextarea } from './DraftInput'
 import type { CrewStatus, Event } from '../data/types'
 import { byDayOrder, carClashes, isPermanentSite, carLabel, eventStatus, findGenerator, fixedTrailer, isCustom, setTrailerSlot, trailerClashes, trailerLabel, trailerSlots, useStore } from '../store/useStore'
 import { NOW, TODAY, dayFull, stamp, toMin, fmtRange } from '../lib/date'
-import { Avatar, Button, Chip, EmptySlot, Kbd, cx, inputCls, type Tone } from './ui'
+import { Avatar, Button, Chip, Kbd, cx, inputCls, type Tone } from './ui'
 import { ExternalIcon, PinIcon, XIcon } from './icons'
 
 export const statusMeta: Record<ReturnType<typeof eventStatus>, { label: string; tone: Tone }> = {
@@ -53,6 +53,13 @@ export function EventPanel({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [notesOpen, setNotesOpen] = useState(false)
   const permanent = isPermanentSite(event)
+  // There are no "spots to fill" any more: an event needs exactly the people you've put on it.
+  // Keeping the stored number in step means a fully confirmed team shows as confirmed, not "needs 1".
+  const teamSize = event.runSheet.team.length
+  useEffect(() => {
+    const want = Math.max(1, teamSize)
+    if (event.neededCrew !== want) setEventField(event.id, { neededCrew: want })
+  }, [event.id, event.neededCrew, teamSize]) // eslint-disable-line react-hooks/exhaustive-deps
   // Side panel on the phone: each section is its own rounded card. Day view (inline): one box per event, sections split by thin lines only.
   const card = inline ? '' :'max-md:mx-3 max-md:mt-3 max-md:rounded-2xl max-md:border max-md:border-line max-md:bg-surface max-md:shadow-[0_1px_2px_rgba(0,0,0,.05)]'
   const nudgeCrew = useStore((s) => s.nudgeCrew)
@@ -173,8 +180,6 @@ export function EventPanel({
                 onRemove={(id) => unassignStaff(event.id, id)}
                 onReorder={(order) => reorderTeam(event.id, order)}
                 onFill={() => onAssign('staff')}
-                onAddSlot={() => setEventField(event.id, { neededCrew: event.neededCrew + 1 })}
-                onRemoveSlot={() => setEventField(event.id, { neededCrew: Math.max(1, event.runSheet.team.length, event.neededCrew - 1) })}
               />
             </div>
             <div className={row}>
@@ -516,25 +521,11 @@ export function EventPanel({
 
 
 /** Team slots: numbered, drag a name to any slot, × to remove. Works with mouse, touch (iPad) and keyboard arrows. */
-function TeamSlots({ event, staff, onRemove, onReorder, onFill, onAddSlot, onRemoveSlot }: { event: Event; staff: Staff[]; onRemove: (id: string) => void; onReorder: (order: string[]) => void; onFill: () => void; onAddSlot: () => void; onRemoveSlot: () => void }) {
+function TeamSlots({ event, staff, onRemove, onReorder, onFill }: { event: Event; staff: Staff[]; onRemove: (id: string) => void; onReorder: (order: string[]) => void; onFill: () => void }) {
   const [dragging, setDragging] = useState<string | null>(null)
   const [over, setOver] = useState<number | null>(null)
   const team = event.runSheet.team
-  const slots = Math.max(event.neededCrew, team.length)
-  const canRemoveSlot = slots > team.length && slots > 1 // only empty circles can be taken away
-  // Press and hold an empty circle (about half a second) to delete it — works with a finger on iPad/iPhone and with the mouse.
-  const holdRef = useRef<{ t: number; fired: boolean } | null>(null)
-  const holdStart = () => {
-    if (!canRemoveSlot) return
-    holdRef.current = { t: window.setTimeout(() => { if (holdRef.current) holdRef.current.fired = true; onRemoveSlot() }, 550), fired: false }
-  }
-  const holdEnd = () => {
-    if (holdRef.current) window.clearTimeout(holdRef.current.t)
-  }
-  const holdClick = (e: MouseEvent) => {
-    if (holdRef.current?.fired) { e.preventDefault(); e.stopPropagation() } // the hold already deleted it; don't also open "fill"
-    holdRef.current = null
-  }
+  // No empty circles: the row is just the people on the event, then one Add button. Add as many as you like.
 
   const moveTo = (id: string, index: number) => {
     const from = team.indexOf(id)
@@ -546,20 +537,20 @@ function TeamSlots({ event, staff, onRemove, onReorder, onFill, onAddSlot, onRem
 
   return (
     <span className="flex flex-wrap items-center gap-1.5">
-      {Array.from({ length: slots }).map((_, i) => {
-        const id = team[i]
-        const s = id ? staff.find((x) => x.id === id) : undefined
-        const cs = id ? event.crewStatus[id] : undefined
+      {team.map((id, i) => {
+        const s = staff.find((x) => x.id === id)
+        const cs = event.crewStatus[id]
+        if (!s) return null
         const isOver = over === i && dragging !== null && dragging !== id
         return (
           <span
-            key={i}
+            key={id}
             onDragOver={(e) => { e.preventDefault(); setOver(i) }}
             onDragLeave={() => setOver((o) => (o === i ? null : o))}
             onDrop={(e) => { e.preventDefault(); const d = e.dataTransfer.getData('text/staff') || dragging; if (d) moveTo(d, i); setDragging(null); setOver(null) }}
             className={cx('inline-flex items-center rounded-md transition-shadow', isOver && 'ring-2 ring-ink ring-offset-1')}
           >
-            {s && id ? (
+            {(
               <span
                 draggable
                 onDragStart={(e) => { e.dataTransfer.setData('text/staff', id); e.dataTransfer.effectAllowed = 'move'; setDragging(id) }}
@@ -570,7 +561,7 @@ function TeamSlots({ event, staff, onRemove, onReorder, onFill, onAddSlot, onRem
                   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); onRemove(id) }
                 }}
                 tabIndex={0}
-                title={`${s.name} · slot ${i + 1} · drag to move, ← → to reorder`}
+                title={`${s.name} · drag to move, ← → to reorder`}
                 className={cx('inline-flex cursor-grab items-center gap-1.5 rounded-md border border-[#dcdcd9] bg-surface py-[3px] pr-1.5 pl-[3px] text-[13px] font-medium select-none active:cursor-grabbing', dragging === id && 'opacity-40')}
               >
                 <span className="ml-1 w-3 text-center text-[10px] text-faint tabular-nums">{i + 1}</span>
@@ -586,45 +577,13 @@ function TeamSlots({ event, staff, onRemove, onReorder, onFill, onAddSlot, onRem
                   ×
                 </button>
               </span>
-            ) : (
-              <span className="inline-flex items-center gap-1">
-                <span className="w-3 text-center text-[10px] text-faint tabular-nums">{i + 1}</span>
-                <span
-                  onPointerDown={holdStart}
-                  onPointerUp={holdEnd}
-                  onPointerCancel={holdEnd}
-                  onPointerLeave={holdEnd}
-                  onClickCapture={holdClick}
-                  onContextMenu={(e) => e.preventDefault()}
-                  className="inline-flex select-none [-webkit-touch-callout:none]"
-                  title={canRemoveSlot ? 'Tap to fill · hold to remove' : 'Tap to fill'}
-                >
-                  <EmptySlot size={26} onClick={onFill} label={`Fill spot ${i + 1}`} />
-                </span>
-                {canRemoveSlot && (
-                  <button
-                    type="button"
-                    aria-label="Remove this empty spot"
-                    title="Remove this empty spot"
-                    onClick={onRemoveSlot}
-                    className="inline-flex size-5 items-center justify-center rounded text-[13px] leading-none text-muted hover:bg-bad-tint hover:text-bad-ink"
-                  >
-                    ×
-                  </button>
-                )}
-              </span>
             )}
           </span>
         )
       })}
-      <button type="button" onClick={onAddSlot} className="text-[11px] text-muted hover:text-ink">
-        + add
+      <button type="button" onClick={onFill} className="inline-flex h-8 items-center rounded-full border border-[#dcdcd9] bg-surface px-3 text-[12.5px] font-semibold hover:border-ink">
+        + Add
       </button>
-      {canRemoveSlot && (
-        <button type="button" onClick={onRemoveSlot} className="text-[11px] text-muted hover:text-ink">
-          − fewer
-        </button>
-      )}
     </span>
   )
 }
