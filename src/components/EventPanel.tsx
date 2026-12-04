@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { EventForm } from './EventForm'
 import { DraftInput, DraftTextarea } from './DraftInput'
 import type { CrewStatus, Event } from '../data/types'
-import { carClashes, carLabel, eventStatus, findGenerator, fixedTrailer, isCustom, setTrailerSlot, trailerClashes, trailerLabel, trailerSlots, useStore } from '../store/useStore'
+import { byDayOrder, carClashes, carLabel, eventStatus, findGenerator, fixedTrailer, isCustom, setTrailerSlot, trailerClashes, trailerLabel, trailerSlots, useStore } from '../store/useStore'
 import { NOW, TODAY, dayFull, stamp, toMin, fmtRange } from '../lib/date'
 import { Avatar, Button, Chip, EmptySlot, Kbd, cx, inputCls, type Tone } from './ui'
 import { ExternalIcon, PinIcon, XIcon } from './icons'
@@ -46,7 +46,7 @@ export function EventPanel({
   const sendRoster = useStore((s) => s.sendRoster)
   const deleteEvent = useStore((s) => s.deleteEvent)
   // The event's number for its day (1, 2, 3… in roster order), the same number its card shows on the roster.
-  const dayNumber = useStore((s) => s.events.filter((e) => e.date === event.date).sort((a, b) => a.start.localeCompare(b.start)).findIndex((e) => e.id === event.id) + 1)
+  const dayNumber = useStore((s) => s.events.filter((e) => e.date === event.date).sort(byDayOrder).findIndex((e) => e.id === event.id) + 1)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const nudgeCrew = useStore((s) => s.nudgeCrew)
   const unassignStaff = useStore((s) => s.unassignStaff)

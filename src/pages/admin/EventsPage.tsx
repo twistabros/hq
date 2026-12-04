@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { eventStatus, trailerClashes, trailerLabel, useStore } from '../../store/useStore'
+import { byDayOrder, eventStatus, trailerClashes, trailerLabel, useStore } from '../../store/useStore'
 import { TODAY, dayLong, fmtRange, weekStart, t12 } from '../../lib/date'
 import { Avatar, Button, Chip, EmptySlot, TrailerPill, cx } from '../../components/ui'
 import { statusMeta } from '../../components/EventPanel'
@@ -22,7 +22,7 @@ export function EventsPage() {
   const [busy, setBusy] = useState(false)
 
   const list = useMemo(() => {
-    let xs = [...events].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start))
+    let xs = [...events].sort((a, b) => a.date.localeCompare(b.date) || byDayOrder(a, b))
     if (filter === 'upcoming') xs = xs.filter((e) => e.date >= TODAY)
     if (filter === 'past') xs = xs.filter((e) => e.date < TODAY).reverse()
     if (filter === 'needs') xs = xs.filter((e) => e.date >= TODAY && ['unrostered', 'needs', 'declined', 'unconfirmed'].includes(eventStatus(e, TODAY)))

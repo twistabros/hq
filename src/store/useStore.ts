@@ -784,10 +784,19 @@ export const CUSTOM = 'custom:'
  * Dandenong Market (every Fri/Sat/Sun) is always Crown 5. Returns the trailer value to lock the event to, or null.
  */
 export function fixedTrailer(e: Pick<Event, 'title'>, trailers: Trailer[]): string | null {
-  if (!/dandenong\s+market/i.test(e.title)) return null
+  if (!isPermanentSite(e)) return null
   const t = trailers.find((x) => /^crown\s*5$/i.test(x.name.trim()))
   return t ? t.id : `${CUSTOM}Crown 5`
 }
+/** Permanent sites are pinned to the top of their day. Dandenong Market is always event number 1. */
+export const isPermanentSite = (e: Pick<Event, 'title'>) => /dandenong\s+market/i.test(e.title)
+/** Order of events within a day: permanent site first, then by start time. Used everywhere events are listed or numbered. */
+export function byDayOrder(a: Pick<Event, 'title' | 'start'>, b: Pick<Event, 'title' | 'start'>): number {
+  const pa = isPermanentSite(a) ? 0 : 1
+  const pb = isPermanentSite(b) ? 0 : 1
+  return pa - pb || a.start.localeCompare(b.start)
+}
+
 export function isCustom(id: string | null | undefined): boolean {
   return !!id && id.startsWith(CUSTOM)
 }

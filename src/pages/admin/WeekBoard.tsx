@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { eventStatus, fixedTrailer, trailerClashes, trailerLabel, trailerSlots, useStore } from '../../store/useStore'
+import { byDayOrder, eventStatus, fixedTrailer, trailerClashes, trailerLabel, trailerSlots, useStore } from '../../store/useStore'
 import { NOW, TODAY, addDays, dayLong, dayShort, iso, parse, stamp, toLocal, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES, MONTHS, MONTHS_FULL, fmtRange, ordinal, t12 } from '../../lib/date'
 import { Avatar, Button, Dot, cx } from '../../components/ui'
 import { ChevronLeft, ChevronRight } from '../../components/icons'
@@ -127,7 +127,7 @@ export function WeekBoard() {
   }, [panel.mode, params])
 
   const scopeDays = view === 'month' ? monthDays.filter((d) => d.slice(0, 7) === monthFirst.slice(0, 7)) : days
-  const weekEvents = useMemo(() => events.filter((e) => scopeDays.includes(e.date)).sort((a, b) => a.start.localeCompare(b.start)), [events, scopeDays])
+  const weekEvents = useMemo(() => events.filter((e) => scopeDays.includes(e.date)).sort(byDayOrder), [events, scopeDays])
   // chronological order for swiping between events on the phone
   const step = (dir: 1 | -1) => {
     if (!selectedId) return
@@ -200,7 +200,7 @@ export function WeekBoard() {
   const byDate = useMemo(() => {
     const m: Record<string, Event[]> = {}
     for (const e of events) (m[e.date] ??= []).push(e)
-    for (const k in m) m[k].sort((a, b) => a.start.localeCompare(b.start))
+    for (const k in m) m[k].sort(byDayOrder)
     return m
   }, [events])
   const byDay = useMemo(() => Object.fromEntries(days.map((d) => [d, weekEvents.filter((e) => e.date === d)])), [days, weekEvents])
