@@ -289,7 +289,7 @@ export function WeekBoard() {
 
         <section
           className="min-h-0 flex-1 overflow-auto px-4 pt-3 pb-6 md:px-6"
-          onTouchStart={(e) => { if (view === 'days') { const t = e.touches[0]; boardTouch.current = { x: t.clientX, y: t.clientY } } }}
+          onTouchStart={(e) => { boardTouch.current = null; if (view === 'days' && !(e.target as HTMLElement).closest('input, textarea, select, button, a, [draggable="true"]')) { const t = e.touches[0]; boardTouch.current = { x: t.clientX, y: t.clientY } } }}
           onTouchEnd={(e) => {
             const s0 = boardTouch.current
             boardTouch.current = null
@@ -355,7 +355,7 @@ export function WeekBoard() {
           )}
           {view !== 'month' && (
           <div className={cx('overflow-hidden rounded-[10px] border border-line bg-surface', view === 'week' && 'min-w-[980px]')}>
-            {view === 'days' && (
+            {view === 'days' && span === 2 && (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-line-2 bg-surface px-3 py-2.5 text-[11.5px] text-ink-2">
                 <span className="inline-flex items-center gap-1.5"><StatusLine kind="none" className="w-7" />Not confirmed yet</span>
                 <span className="inline-flex items-center gap-1.5"><StatusLine kind="some" className="w-7" />Some staff confirmed</span>
@@ -405,9 +405,26 @@ export function WeekBoard() {
               {days.map((d) => {
                 const weekend = parse(d).getDay() === 0 || parse(d).getDay() === 6
                 return (
-                  <div key={d} className={cx('@container flex min-w-0 flex-col border-l border-line-2 first:border-l-0', view === 'days' && span === 1 ? 'mx-auto w-full max-w-[520px] gap-3 px-5 py-4' : 'gap-2 p-2', weekend && !(view === 'days' && span === 1) && 'bg-[#fcfcfa]')}>
+                  <div key={d} className={cx('@container flex min-w-0 flex-col border-l border-line-2 first:border-l-0', view === 'days' && span === 1 ? 'mx-auto w-full max-w-[560px] gap-5 px-3 py-4' : 'gap-2 p-2', weekend && !(view === 'days' && span === 1) && 'bg-[#fcfcfa]')}>
                     {byDay[d].length === 0 && <p className="mt-6 text-center text-[11.5px] text-faint">No events</p>}
-                    {byDay[d].map((e, n) => (
+                    {view === 'days' && span === 1
+                      ? /* Day view: every event written out in full, one after another. Nothing to tap into. */
+                        byDay[d].map((e) => (
+                          <div key={e.id} className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_1px_2px_rgba(0,0,0,.05)]">
+                            <EventPanel
+                              event={e}
+                              inline
+                              onAssign={(tab = 'staff', trailerSlot) => {
+                                const next = new URLSearchParams(params)
+                                next.set('event', e.id)
+                                setParams(next, { replace: true })
+                                setPanel({ mode: 'assign', tab, trailerSlot })
+                              }}
+                            />
+                          </div>
+                        ))
+                      : null}
+                    {!(view === 'days' && span === 1) && byDay[d].map((e, n) => (
                       <EventCard
                         key={e.id}
                         num={n + 1}
@@ -448,7 +465,7 @@ export function WeekBoard() {
           })()}
           <div className="min-h-0 flex-1 overflow-hidden">
             {panel.mode === 'assign' ? (
-              <AssignPanel key={selected.id + panel.tab + (panel.trailerSlot ?? 0)} event={selected} initialTab={panel.tab} trailerSlot={panel.trailerSlot ?? 0} onClose={() => setPanel({ mode: 'event' })} />
+              <AssignPanel key={selected.id + panel.tab + (panel.trailerSlot ?? 0)} event={selected} initialTab={panel.tab} trailerSlot={panel.trailerSlot ?? 0} onClose={() => (view === 'days' && span === 1 ? select(null) : setPanel({ mode: 'event' }))} />
             ) : (
               <EventPanel key={selected.id} event={selected} onClose={() => select(null)} onAssign={(tab = 'staff', trailerSlot) => setPanel({ mode: 'assign', tab, trailerSlot })} />
             )}

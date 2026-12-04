@@ -30,11 +30,14 @@ export function EventPanel({
   onClose,
   onAssign,
   wide,
+  inline,
 }: {
   event: Event
   onClose?: () => void
   onAssign: (tab?: 'staff' | 'trailer' | 'car', trailerSlot?: number) => void
   wide?: boolean
+  /** shown in full inside the day view, one event after another: no close button, no own scrolling */
+  inline?: boolean
 }) {
   const staff = useStore((s) => s.staff)
   const trailers = useStore((s) => s.trailers)
@@ -107,7 +110,7 @@ export function EventPanel({
   const lbl = 'text-[11.5px] font-semibold tracking-[.03em] text-ink-2 uppercase'
 
   return (
-    <aside className={cx('flex h-full w-full flex-col bg-surface', !wide && 'md:w-[420px] md:border-l md:border-line')}>
+    <aside className={cx('flex w-full flex-col bg-surface', !inline && 'h-full', !wide && !inline && 'md:w-[420px] md:border-l md:border-line')}>
       {editing && <EventForm event={event} onClose={() => setEditing(false)} />}
       {!wide && (
         <div className="border-b border-line-2 px-4 pt-4 pb-3">
@@ -122,9 +125,11 @@ export function EventPanel({
                 {dayFull(event.date)} · {fmtRange(event.start, event.end)}
               </p>
             </div>
-            <Button variant="ghost" onClick={onClose} aria-label="Close">
-              <XIcon />
-            </Button>
+            {!inline && (
+              <Button variant="ghost" onClick={onClose} aria-label="Close">
+                <XIcon />
+              </Button>
+            )}
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button onClick={() => onAssign('staff')}>Assign staff</Button>
@@ -137,7 +142,7 @@ export function EventPanel({
       )}
 
       {/* On the phone each section is its own rounded card on a soft grey page, like the roster cards. */}
-      <div className="flex-1 overflow-auto max-md:bg-surface-2 max-md:pb-4">
+      <div className={cx('max-md:bg-surface-2 max-md:pb-4', !inline && 'flex-1 overflow-auto')}>
         {/* where */}
         <div className="border-y border-[#111111] bg-[#111111] px-4 py-3 text-white max-md:mx-3 max-md:mt-3 max-md:rounded-2xl max-md:border">
           <div className="flex items-start gap-2.5">
@@ -261,26 +266,27 @@ export function EventPanel({
                 </span>
               </span>
             </div>
-            <div className={row}>
-              <span className={lbl}>Lights</span>
-              <DraftInput
-                type="text"
-                value={event.runSheet.lights ?? ''}
-                onCommit={(v) => setRunSheet(event.id, { lights: v === '' ? null : v })}
-                className={cx(inputCls, 'h-7 w-[104px]')}
-              />
-            </div>
-            <div className={row}>
-              <span className={lbl}>Generator</span>
-              <span className="flex flex-wrap items-center gap-2">
+            {/* Lights and Generator share one line to save space */}
+            <div className="grid grid-cols-2 gap-3 border-t border-line-2 py-2">
+              <label className="flex min-w-0 items-center gap-2">
+                <span className={lbl}>Lights</span>
+                <DraftInput
+                  type="text"
+                  value={event.runSheet.lights ?? ''}
+                  onCommit={(v) => setRunSheet(event.id, { lights: v === '' ? null : v })}
+                  className={cx(inputCls, 'h-7 min-w-0 flex-1')}
+                />
+              </label>
+              <label className="flex min-w-0 items-center gap-2">
+                <span className={lbl}>Generator</span>
                 <DraftInput
                   type="text"
                   value={event.runSheet.generatorId ?? ''}
                   onCommit={(v) => setRunSheet(event.id, { generatorId: v === '' ? null : v })}
-                  className={cx(inputCls, 'h-7 w-[104px]')}
+                  className={cx(inputCls, 'h-7 min-w-0 flex-1')}
                 />
-                {gen && !gen.returned && <span className="text-[11px] text-bad-ink">not back in warehouse · {gen.where}</span>}
-              </span>
+              </label>
+              {gen && !gen.returned && <span className="col-span-2 text-[11px] text-bad-ink">Generator not back in warehouse · {gen.where}</span>}
             </div>
           </div>
         </div>
@@ -447,7 +453,7 @@ export function EventPanel({
         </div>
       </div>
 
-      <div className="hidden items-center justify-between border-t border-line-2 bg-surface-2 px-4 py-2 text-[11px] text-muted md:flex">
+      <div className={cx('hidden items-center justify-between border-t border-line-2 bg-surface-2 px-4 py-2 text-[11px] text-muted', !inline && 'md:flex')}>
         <span>Changes save as you type</span>
         <span><Kbd>esc</Kbd> close</span>
       </div>
