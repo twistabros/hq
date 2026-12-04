@@ -166,7 +166,7 @@ export function EventPanel({
         </div>
 
         {/* run sheet */}
-        <div className={cx('px-4 pt-2', inline ? 'pb-1.5' : 'max-md:pb-2', card)}>
+        <div className={cx('px-4 pt-2', inline ? 'pb-1' : 'max-md:pb-2', card)}>
           <div>
             <div className={row}>
               <span className={lbl}>Team</span>
@@ -300,13 +300,13 @@ export function EventPanel({
               {gen && !gen.returned && <span className="col-span-2 text-[11px] text-bad-ink">Generator not back in warehouse · {gen.where}</span>}
             </div>
             )}
-            <p className={cx('pt-0.5 text-right text-[11px]', filled === 7 ? 'text-ok-ink' : 'text-warn-ink')}>{filled} of 7 filled</p>
+            <p className={cx('text-right text-[11px] leading-none', filled === 7 ? 'text-ok-ink' : 'text-warn-ink')}>{filled} of 7 filled</p>
           </div>
         </div>
 
         {/* notes */}
-        <div className={cx('mt-3 border-t border-line-2 px-4 py-3', card)}>
-          <p className="pb-1.5 text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">Priority notes <span className="font-normal tracking-normal normal-case">· this event only</span></p>
+        <div className={cx('border-t border-line-2 px-4', inline ? 'py-2' : 'mt-3 py-3', card)}>
+          <p className="pb-1.5 text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">Priority notes</p>
           <DraftTextarea
             value={event.priorityNotes}
             onCommit={(v) => setEventField(event.id, { priorityNotes: v })}
