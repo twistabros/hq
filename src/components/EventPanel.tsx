@@ -197,15 +197,15 @@ export function EventPanel({
             </div>
             <div className={row}>
               <span className={lbl}>{permanent ? 'Arrive' : 'Leave'}</span>
-              <span className="flex flex-wrap items-center gap-2">
+              <span className="flex items-center gap-2">
                 <DraftInput
                   type="time"
                   value={event.runSheet.leave ?? ''}
                   onCommit={(v) => setRunSheet(event.id, { leave: v || null })}
-                  className={cx(inputCls, 'h-7 w-[88px] min-w-0 appearance-none px-2 text-[12.5px] font-semibold')}
+                  className={cx(inputCls, 'h-7 w-[88px] min-w-0 shrink-0 appearance-none px-2 text-[12.5px] font-semibold')}
                 />
                 {!permanent && (
-                  <span className="text-[11px] text-muted">
+                  <span className="min-w-0 text-[10.5px] leading-tight text-muted">
                     Exit warehouse · 5 min late = 1 h unpaid
                   </span>
                 )}
