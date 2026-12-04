@@ -200,7 +200,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
       {tab === 'trailer' && (
         <div className="flex-1 overflow-auto px-2 py-2">
           <div className="mb-2 rounded-lg border border-dashed border-[#b8b8b4] px-3 py-2.5">
-            <p className="mb-1.5 text-[11px] font-semibold tracking-[.05em] text-muted uppercase">Custom setup</p>
+            <p className="mb-1.5 text-[11px] font-semibold tracking-[.05em] text-muted uppercase">Custom setup - this event only</p>
             {isCustom(slotValue) ? (
               <div className="flex items-center justify-between gap-2 text-[13px]">
                 <span className="font-medium">{trailerLabel(trailers, slotValue)}</span>
@@ -217,7 +217,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
                   setCustomText('')
                 }}
               >
-                <input value={customText} onChange={(e) => setCustomText(e.target.value)} placeholder="Type a trailer name…" className="h-8 min-w-0 flex-1 rounded-md border border-[#dcdcd9] px-2.5 text-[13px] outline-none focus:border-ink" />
+                <input value={customText} onChange={(e) => setCustomText(e.target.value)} placeholder="Type setup name…" className="h-8 min-w-0 flex-1 rounded-md border border-[#dcdcd9] px-2.5 text-[13px] outline-none focus:border-ink" />
                 <Button type="submit" size="md">Use</Button>
               </form>
             )}
