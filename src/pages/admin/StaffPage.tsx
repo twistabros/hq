@@ -190,7 +190,6 @@ export function StaffPage() {
                   </span>
                   <span className="text-[12.5px]">
                     {s.suburb}
-                    <span className="block text-[11px] text-muted">{s.kmToWarehouse} km to warehouse</span>
                   </span>
                   <span className="inline-flex gap-[3px]">
                     {next7.map((d, i) => (
@@ -275,7 +274,7 @@ export function StaffPage() {
                     {selected.email || <button type="button" className="text-muted underline hover:text-ink" onClick={() => setEditing(true)}>Add email</button>}
                     {selected.linkEmailedAt && <span className="block text-[11.5px] font-normal text-muted">Link emailed {stamp(toLocal(selected.linkEmailedAt) ?? selected.linkEmailedAt)}</span>}
                   </dd>
-                  <dt className="text-muted">Home</dt><dd className="font-medium">{selected.address || selected.suburb}{selected.address && selected.suburb ? '' : ''} · {selected.kmToWarehouse} km, ~{selected.minToWarehouse} min to warehouse</dd>
+                  <dt className="text-muted">Home</dt><dd className="font-medium">{selected.address || selected.suburb}</dd>
                   <dt className="text-muted">Can do</dt><dd className="font-medium">{selected.roles.map((r) => roleLabel[r]).join(' · ') || '—'}</dd>
                   <dt className="text-muted">Licence</dt><dd className="font-medium">{selected.licence}</dd>
                   <dt className="text-muted">Usual days</dt><dd className="font-medium">{usualList(selected.usualDays).length === 7 ? 'Any day' : usualList(selected.usualDays).join(', ') || selected.usualDays || '—'}</dd>
@@ -395,9 +394,7 @@ function EditForm({ s, onChange, onAddressChange }: { s: Staff; onChange: (p: Pa
             if (addr) onAddressChange()
           }}
         />
-        <span className="text-[11px] text-muted">
-          {d.suburb ? `${d.suburb} · ` : ''}{s.kmToWarehouse ? `${s.kmToWarehouse} km, ~${s.minToWarehouse} min to the warehouse` : d.address ? 'working out the drive time…' : 'distance and drive time are worked out from the address'}
-        </span>
+        {d.suburb && <span className="text-[11px] text-muted">{d.suburb}</span>}
       </Field>
       <div>
         <p className="mb-1 text-xs text-muted">Can do</p>
