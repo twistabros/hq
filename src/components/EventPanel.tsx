@@ -211,8 +211,8 @@ export function EventPanel({
               </span>
             </div>
             {/* Trailer and Car share one line, with a clear gap between them */}
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line-2 py-2">
-              <div className="flex min-w-0 items-center gap-2">
+            <div className="flex items-start gap-x-4 border-t border-line-2 py-2">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
               <span className={cx(lbl, 'w-[88px] shrink-0')}>Trailer</span>
               {fixedTrailer(event, trailers) ? (
                 <span className="flex flex-wrap items-center gap-2">
@@ -254,7 +254,7 @@ export function EventPanel({
               </div>
             {/* A permanent site (Dandenong Market) has no car, lights or generator to organise. */}
             {!permanent && (
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               <span className={lbl}>Car</span>
               <span className="flex flex-wrap items-center gap-2">
                 <button type="button" onClick={() => onAssign('car')} className={cx('rounded-md border px-2 py-1 text-xs font-medium', carName ? (event.runSheet.carId && cClash.has(event.runSheet.carId) ? 'border-brand bg-brand-tint text-bad-ink' : 'border-[#dcdcd9]') : 'border-dashed border-[#b8b8b4] text-muted')}>
