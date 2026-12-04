@@ -9,6 +9,9 @@ import { AssignPanel } from '../../components/AssignPanel'
 import { EventForm } from '../../components/EventForm'
 import type { Event } from '../../data/types'
 
+/** Dandenong Market sells at one fixed price every trading day. */
+const DANDENONG_PRICE = '$10.50'
+
 const borderByStatus: Record<ReturnType<typeof eventStatus>, string> = {
   // Cards have a plain outline. Where an event is up to is shown by the status line inside the card (see StatusLine).
   unrostered: '',
@@ -217,6 +220,8 @@ export function WeekBoard() {
       // ...and its arrive time: 9:30 am Tue/Fri, 9:00 am Sat/Sun.
       const arrive = fixedArrive(e)
       if (arrive && e.runSheet.leave !== arrive) setRunSheet(e.id, { leave: arrive })
+      // ...and its price: always $10.50.
+      if (want && e.runSheet.price !== DANDENONG_PRICE) setRunSheet(e.id, { price: DANDENONG_PRICE })
     }
   }, [ordered, trailers, trailersLoaded, setRunSheet])
   const clashByDay = useMemo(() => Object.fromEntries(days.map((d) => [d, trailerClashes(events, d)])), [days, events])
