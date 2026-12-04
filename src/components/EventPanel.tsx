@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { EventForm } from './EventForm'
 import { DraftInput, DraftTextarea } from './DraftInput'
 import type { CrewStatus, Event } from '../data/types'
-import { carClashes, carLabel, eventStatus, findGenerator, isCustom, setTrailerSlot, trailerClashes, trailerLabel, trailerSlots, useStore } from '../store/useStore'
+import { carClashes, carLabel, eventStatus, findGenerator, fixedTrailer, isCustom, setTrailerSlot, trailerClashes, trailerLabel, trailerSlots, useStore } from '../store/useStore'
 import { NOW, TODAY, dayFull, stamp, toMin, fmtRange } from '../lib/date'
 import { Avatar, Button, Chip, EmptySlot, Kbd, Tag, cx, inputCls, type Tone } from './ui'
 import { ExternalIcon, PinIcon, XIcon } from './icons'
@@ -184,6 +184,12 @@ export function EventPanel({
             </div>
             <div className={row}>
               <span className={lbl}>Trailer</span>
+              {fixedTrailer(event, trailers) ? (
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-md border border-[#dcdcd9] bg-surface-2 px-2 py-1 text-xs font-semibold">{trailerLabel(trailers, fixedTrailer(event, trailers))}</span>
+                  <span className="text-[11px] text-muted">Permanent site</span>
+                </span>
+              ) : (
               <span className="flex flex-wrap items-center gap-2">
                 {trailerSlots(event).map((val, i) => {
                   const t = val && !isCustom(val) ? trailers.find((x) => x.id === val) : undefined
@@ -214,6 +220,7 @@ export function EventPanel({
                   + add
                 </button>
               </span>
+              )}
             </div>
             <div className={row}>
               <span className={lbl}>Car</span>

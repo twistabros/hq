@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { eventStatus, trailerClashes, trailerLabel, trailerSlots, useStore } from '../../store/useStore'
+import { eventStatus, fixedTrailer, trailerClashes, trailerLabel, trailerSlots, useStore } from '../../store/useStore'
 import { TODAY, addDays, dayLong, dayShort, iso, parse, stamp, toLocal, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES, MONTHS_FULL, fmtRange, t12 } from '../../lib/date'
 import { Button, Dot, cx } from '../../components/ui'
 import { ChevronLeft, ChevronRight } from '../../components/icons'
@@ -168,6 +168,16 @@ export function WeekBoard() {
   }, [events])
   const byDay = useMemo(() => Object.fromEntries(days.map((d) => [d, weekEvents.filter((e) => e.date === d)])), [days, weekEvents])
   const ordered = useMemo(() => (view === 'month' ? monthDays.flatMap((d) => byDate[d] ?? []) : days.flatMap((d) => byDay[d] ?? [])), [view, monthDays, byDate, days, byDay])
+  // Permanent sites (Dandenong Market → Crown 5): keep the trailer locked in for every such event on screen.
+  const setRunSheet = useStore((s) => s.setRunSheet)
+  const trailersLoaded = trailers.length > 0
+  useEffect(() => {
+    if (!trailersLoaded) return
+    for (const e of ordered) {
+      const want = fixedTrailer(e, trailers)
+      if (want && (e.runSheet.trailerId !== want || (e.runSheet.trailerExtra ?? []).length > 0)) setRunSheet(e.id, { trailerId: want, trailerExtra: [] })
+    }
+  }, [ordered, trailers, trailersLoaded, setRunSheet])
   const clashByDay = useMemo(() => Object.fromEntries(days.map((d) => [d, trailerClashes(events, d)])), [days, events])
 
   const counts = useMemo(() => {

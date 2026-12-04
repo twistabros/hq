@@ -779,6 +779,15 @@ export function driveToVenue(st: Staff, e: Event): { km: number; mins: number } 
 
 /** A run-sheet trailer/car field holds a fleet id, or `custom:<text>` typed for this event only. */
 export const CUSTOM = 'custom:'
+/**
+ * Permanent sites always run the same trailer, so there is nothing to pick.
+ * Dandenong Market (every Fri/Sat/Sun) is always Crown 5. Returns the trailer value to lock the event to, or null.
+ */
+export function fixedTrailer(e: Pick<Event, 'title'>, trailers: Trailer[]): string | null {
+  if (!/dandenong\s+market/i.test(e.title)) return null
+  const t = trailers.find((x) => /^crown\s*5$/i.test(x.name.trim()))
+  return t ? t.id : `${CUSTOM}Crown 5`
+}
 export function isCustom(id: string | null | undefined): boolean {
   return !!id && id.startsWith(CUSTOM)
 }
