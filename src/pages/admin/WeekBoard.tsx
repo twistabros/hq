@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { eventStatus, fixedTrailer, trailerClashes, trailerLabel, trailerSlots, useStore } from '../../store/useStore'
-import { TODAY, addDays, dayLong, dayShort, iso, parse, stamp, toLocal, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES, MONTHS_FULL, fmtRange, t12 } from '../../lib/date'
+import { NOW, TODAY, addDays, dayLong, dayShort, iso, parse, stamp, toLocal, weekDays, weekLabel, weekNumber, weekStart, DAY_NAMES, MONTHS_FULL, fmtRange, t12 } from '../../lib/date'
 import { Avatar, Button, Dot, cx } from '../../components/ui'
 import { ChevronLeft, ChevronRight } from '../../components/icons'
 import { EventPanel, statusMeta } from '../../components/EventPanel'
@@ -34,8 +34,16 @@ export function WeekBoard() {
   const selectedId = params.get('event')
   // 2-day view (today + tomorrow) is the default on load; week/month are opt-in via ?view=
   const view: 'week' | 'month' | 'days' = params.get('view') === 'month' ? 'month' : params.get('view') === 'week' ? 'week' : 'days'
-  const dayStart = params.get('day') ?? TODAY
-  const twoDays = [dayStart, addDays(dayStart, 1)]
+  // Day view shows one day full width (the home screen on the phone) or two side by side; the choice is remembered on this device.
+  const [span, setSpanState] = useState<1 | 2>(() => {
+    try { return localStorage.getItem('hq.daySpan') === '2' ? 2 : 1 } catch { return 1 }
+  })
+  // One-day home: today, or tomorrow once every one of today's events has finished trading.
+  const todays = events.filter((e) => e.date === TODAY)
+  const todayDone = todays.length > 0 && todays.every((e) => e.end <= NOW.slice(11, 16))
+  const homeDay = span === 1 && todayDone ? addDays(TODAY, 1) : TODAY
+  const dayStart = params.get('day') ?? homeDay
+  const twoDays = span === 1 ? [dayStart] : [dayStart, addDays(dayStart, 1)]
   const days = view === 'days' ? twoDays : weekDays(ws)
 
   // month view: the month that contains the current week's Thursday, laid out Mon → Sun
@@ -49,6 +57,11 @@ export function WeekBoard() {
     if (v === 'days') { next.delete('view'); next.delete('day') }
     else next.set('view', v)
     setParams(next, { replace: true })
+  }
+  const setSpan = (n: 1 | 2) => {
+    setSpanState(n)
+    try { localStorage.setItem('hq.daySpan', String(n)) } catch { /* private browsing: just not remembered */ }
+    setView('days')
   }
   const setDay = (d: string) => {
     const next = new URLSearchParams(params)
@@ -202,15 +215,16 @@ export function WeekBoard() {
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 md:px-6">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-[16px] font-semibold tracking-tight">
-              {view === 'month' ? monthLabel : view === 'days' ? `${dayLong(twoDays[0])} – ${dayLong(twoDays[1])}` : `Week ${weekNumber(ws)} · ${weekLabel(ws)}`}
+              {view === 'month' ? monthLabel : view === 'days' ? (span === 1 ? dayLong(twoDays[0]) : `${dayLong(twoDays[0])} – ${dayLong(twoDays[1])}`) : `Week ${weekNumber(ws)} · ${weekLabel(ws)}`}
             </h1>
             <div className="inline-flex overflow-hidden rounded-md border border-[#dcdcd9]">
-              <button type="button" aria-label={view === 'month' ? 'Previous month' : 'Previous week'} onClick={() => (view === 'month' ? shiftMonth(-1) : view === 'days' ? setDay(addDays(dayStart, -2)) : setWeek(addDays(ws, -7)))} className="px-2 py-1.5 hover:bg-surface-3"><ChevronLeft /></button>
+              <button type="button" aria-label={view === 'month' ? 'Previous month' : 'Previous week'} onClick={() => (view === 'month' ? shiftMonth(-1) : view === 'days' ? setDay(addDays(dayStart, -span)) : setWeek(addDays(ws, -7)))} className="px-2 py-1.5 hover:bg-surface-3"><ChevronLeft /></button>
               <button type="button" onClick={() => (view === 'days' ? setDay(TODAY) : setWeek(weekStart(TODAY)))} className="border-x border-[#dcdcd9] px-2.5 text-[12.5px] font-medium hover:bg-surface-3">{view === 'days' && dayStart !== TODAY ? 'Back to today' : view !== 'days' && ws !== weekStart(TODAY) ? 'Back to today' : 'Today'}</button>
-              <button type="button" aria-label={view === 'month' ? 'Next month' : 'Next week'} onClick={() => (view === 'month' ? shiftMonth(1) : view === 'days' ? setDay(addDays(dayStart, 2)) : setWeek(addDays(ws, 7)))} className="px-2 py-1.5 hover:bg-surface-3"><ChevronRight /></button>
+              <button type="button" aria-label={view === 'month' ? 'Next month' : 'Next week'} onClick={() => (view === 'month' ? shiftMonth(1) : view === 'days' ? setDay(addDays(dayStart, span)) : setWeek(addDays(ws, 7)))} className="px-2 py-1.5 hover:bg-surface-3"><ChevronRight /></button>
             </div>
             <div className="inline-flex overflow-hidden rounded-md border border-[#dcdcd9] text-[12.5px] font-medium">
-              <button type="button" onClick={() => setView('days')} className={cx('px-2.5 py-1.5', view === 'days' ? 'bg-ink text-white' : 'hover:bg-surface-3')}>2 days</button>
+              <button type="button" onClick={() => setSpan(1)} className={cx('px-2.5 py-1.5', view === 'days' && span === 1 ? 'bg-ink text-white' : 'hover:bg-surface-3')}>Day</button>
+              <button type="button" onClick={() => setSpan(2)} className={cx('border-l border-[#dcdcd9] px-2.5 py-1.5', view === 'days' && span === 2 ? 'bg-ink text-white' : 'hover:bg-surface-3')}>2 days</button>
               <button type="button" onClick={() => setView('week')} className={cx('border-l border-[#dcdcd9] px-2.5 py-1.5', view === 'week' ? 'bg-ink text-white' : 'hover:bg-surface-3')}>Week</button>
               <button type="button" onClick={() => setView('month')} className={cx('border-l border-[#dcdcd9] px-2.5 py-1.5', view === 'month' ? 'bg-ink text-white' : 'hover:bg-surface-3')}>Month</button>
             </div>
@@ -258,7 +272,7 @@ export function WeekBoard() {
             const dy = t.clientY - s0.y
             if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return
             // swipe left → forward two days, swipe right → back two days
-            setDay(addDays(dayStart, dx < 0 ? 2 : -2))
+            setDay(addDays(dayStart, dx < 0 ? span : -span))
           }}
         >
           {view === 'month' && (
@@ -314,7 +328,7 @@ export function WeekBoard() {
           )}
           {view !== 'month' && (
           <div className={cx('overflow-hidden rounded-[10px] border border-line bg-surface', view === 'week' && 'min-w-[980px]')}>
-            <div className={cx('grid border-b border-line-2 bg-surface-2', view === 'days' ? 'grid-cols-2' : 'grid-cols-7')}>
+            <div className={cx('grid border-b border-line-2 bg-surface-2', view === 'days' ? (span === 1 ? 'grid-cols-1' : 'grid-cols-2') : 'grid-cols-7')}>
               {days.map((d) => {
                 const dt = parse(d)
                 const today = d === TODAY
@@ -351,7 +365,7 @@ export function WeekBoard() {
                 )
               })}
             </div>
-            <div className={cx('grid min-h-[560px]', view === 'days' ? 'grid-cols-2' : 'grid-cols-7')}>
+            <div className={cx('grid', view === 'days' && span === 1 ? 'min-h-[200px]' : 'min-h-[560px]', view === 'days' ? (span === 1 ? 'grid-cols-1' : 'grid-cols-2') : 'grid-cols-7')}>
               {days.map((d) => {
                 const weekend = parse(d).getDay() === 0 || parse(d).getDay() === 6
                 return (
@@ -361,6 +375,7 @@ export function WeekBoard() {
                       <EventCard
                         key={e.id}
                         num={n + 1}
+                        big={view === 'days' && span === 1}
                         event={e}
                         selected={e.id === selectedId}
                         clash={trailerSlots(e).some((id) => !!id && clashByDay[d].has(id))}
@@ -416,6 +431,7 @@ function EventCard({
   staffNames,
   staffPhotos,
   num,
+  big,
   onClick,
 }: {
   event: Event
@@ -425,6 +441,8 @@ function EventCard({
   staffNames: Record<string, string>
   staffPhotos: Record<string, string | null>
   num?: number
+  /** one-day view: a little larger so it reads clearly on the phone */
+  big?: boolean
   onClick: () => void
 }) {
   const st = eventStatus(e, TODAY)
@@ -439,29 +457,30 @@ function EventCard({
       className={cx(
         'flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-lg border border-line border-l-[3px] bg-surface px-2.5 pt-2 pb-2 text-left transition-colors hover:border-[#b8b8b4]',
         borderByStatus[st],
+        big && 'gap-2 px-3.5 pt-3 pb-3',
         selected && 'ring-2 ring-ink ring-offset-1',
       )}
     >
-      <span className="flex items-center justify-between gap-1 text-[11px] text-muted">
+      <span className={cx('flex items-center justify-between gap-1 text-muted', big ? 'text-[12.5px]' : 'text-[11px]')}>
         <span className="flex min-w-0 items-center gap-1.5">
           {num != null && <span className="inline-flex size-[16px] shrink-0 items-center justify-center rounded-full bg-ink text-[10px] font-semibold text-white tabular-nums">{num}</span>}
           <span className="truncate tabular-nums">{fmtRange(e.start, e.end)}</span>
         </span>
         <span className="hidden shrink-0 @[150px]:inline">{e.type}</span>
       </span>
-      <span className="line-clamp-2 text-[12.5px] leading-snug font-medium break-words">{e.title}</span>
+      <span className={cx('line-clamp-2 leading-snug font-medium break-words', big ? 'text-[15.5px]' : 'text-[12.5px]')}>{e.title}</span>
       <span className="flex flex-col items-start gap-1.5">
-        <span className={cx('max-w-full truncate rounded border px-1.5 py-[2px] text-[10.5px] font-semibold', clash ? 'border-brand bg-brand-tint text-bad-ink' : trailerName ? 'border-[#e2e2df] bg-surface-2 text-ink-2' : 'border-dashed border-[#b8b8b4] text-muted')}>
+        <span className={cx('max-w-full truncate rounded border px-1.5 py-[2px] font-semibold', big ? 'text-[12px]' : 'text-[10.5px]', clash ? 'border-brand bg-brand-tint text-bad-ink' : trailerName ? 'border-[#e2e2df] bg-surface-2 text-ink-2' : 'border-dashed border-[#b8b8b4] text-muted')}>
           {clash ? '⚠ ' : ''}{trailerName ?? 'no trailer'}
         </span>
-        <span className="flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-1 text-[11.5px] leading-snug">
+        <span className={cx('flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-1 leading-snug', big ? 'text-[13.5px]' : 'text-[11.5px]')}>
           {e.runSheet.team.map((id, i) => {
             const cs = e.crewStatus[id]
             const first = (staffNames[id] ?? '').split(' ')[0] || '?'
             // First name for everyone; staff with a photo on their profile get it shown beside the name.
             return (
               <span key={id} title={`${staffNames[id] ?? ''}${cs ? ` · ${cs}` : ''}`} className={cx('inline-flex items-center gap-1 font-medium', cs === 'confirmed' ? 'text-ok-ink' : cs === 'declined' ? 'text-muted line-through' : 'text-ink')}>
-                {staffPhotos[id] && <Avatar name={staffNames[id] ?? first} src={staffPhotos[id]} size={26} />}
+                {staffPhotos[id] && <Avatar name={staffNames[id] ?? first} src={staffPhotos[id]} size={big ? 30 : 26} />}
                 {first}{i < e.runSheet.team.length - 1 && <span className="font-normal text-faint"> ·</span>}
               </span>
             )
