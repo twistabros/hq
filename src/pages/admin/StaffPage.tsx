@@ -7,6 +7,7 @@ import { Avatar, Button, CardHeader, Field, Tag, cx, inputCls } from '../../comp
 import { AddressInput } from '../../components/AddressInput'
 import { XIcon } from '../../components/icons'
 import { uploadStaffPhoto } from '../../lib/staffApi'
+import { PhotoCropper } from '../../components/PhotoCropper'
 import { slotLong } from '../../lib/avail'
 import { StaffChatSection, useWaitingChats } from '../../components/StaffChat'
 
@@ -442,6 +443,7 @@ function EditForm({ s, onChange, onAddressChange }: { s: Staff; onChange: (p: Pa
 function StaffPhoto({ s, onSet }: { s: Staff; onSet: (url: string | null) => void }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  const [picked, setPicked] = useState<File | null>(null)
   return (
     <span className="relative shrink-0">
       <label className={cx('group relative block cursor-pointer rounded-full', busy && 'pointer-events-none opacity-60')} title={s.photoUrl ? 'Change photo' : 'Add photo'}>
@@ -457,21 +459,30 @@ function StaffPhoto({ s, onSet }: { s: Staff; onSet: (url: string | null) => voi
           accept="image/*"
           className="sr-only"
           aria-label={s.photoUrl ? `Change ${s.name}'s photo` : `Add a photo of ${s.name}`}
-          onChange={async (e) => {
+          onChange={(e) => {
             const f = e.target.files?.[0]
             e.target.value = ''
             if (!f) return
-            setBusy(true)
             setErr(null)
-            try {
-              onSet(await uploadStaffPhoto(s.id, f))
-            } catch (x) {
-              setErr((x as Error).message)
-            }
-            setBusy(false)
+            setPicked(f) // opens the adjust-photo step; nothing is uploaded until Save
           }}
         />
       </label>
+      {picked && (
+        <PhotoCropper
+          file={picked}
+          onCancel={() => setPicked(null)}
+          onSave={async (photo) => {
+            setBusy(true)
+            try {
+              onSet(await uploadStaffPhoto(s.id, photo))
+              setPicked(null)
+            } finally {
+              setBusy(false)
+            }
+          }}
+        />
+      )}
       {s.photoUrl && (
         <button
           type="button"
