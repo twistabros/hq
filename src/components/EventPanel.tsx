@@ -5,7 +5,7 @@ import { EventForm } from './EventForm'
 import { DraftInput, DraftTextarea } from './DraftInput'
 import type { CrewStatus, Event } from '../data/types'
 import { byDayOrder, carClashes, isPermanentSite, carLabel, eventStatus, findGenerator, fixedTrailer, isCustom, setTrailerSlot, trailerClashes, trailerLabel, trailerSlots, useStore } from '../store/useStore'
-import { NOW, TODAY, dayFull, stamp, toMin, fmtRange } from '../lib/date'
+import { TODAY, dayFull, stamp, fmtRange } from '../lib/date'
 import { Avatar, Button, Chip, Kbd, cx, inputCls, type Tone } from './ui'
 import { ExternalIcon, PinIcon, XIcon } from './icons'
 
