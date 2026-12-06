@@ -458,7 +458,7 @@ export function EventPanel({
               <span aria-hidden className="shrink-0 text-muted">›</span>
             </button>
           )}
-          {event.rosterSentAt && <p className={cx('text-[11px] text-muted', inline ? 'col-span-2 -mt-0.5' : 'mt-1.5')}>Roster first sent {stamp12(event.rosterSentAt)}</p>}
+          {event.rosterSentAt && <p className={cx('text-[11px] text-muted', inline ? 'col-span-2 -mt-1' : 'mt-1.5')}>Roster first sent {stamp12(event.rosterSentAt)}</p>}
         </div>
         {/* management notes: in the day view they open in a sheet over the page; in the side panel they are written out */}
         {inline ? null : (
@@ -510,7 +510,7 @@ export function EventPanel({
         )}
 
         {/* delete: takes the event off the roster only. Google Calendar is never touched, and the sync leaves a deleted event hidden. */}
-        <div className={cx('px-4', inline ? 'pb-2.5' : 'border-t border-line-2', confirmDelete ? (inline ? 'pt-1' : 'py-3') : inline ? '' : 'py-1.5', card)}>
+        <div className={cx('px-4', inline ? '-mt-1.5 pb-1.5' : 'border-t border-line-2', confirmDelete ? (inline ? 'pt-1' : 'py-3') : inline ? '' : 'py-1.5', card)}>
           {confirmDelete ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#f1b5b5] bg-bad-tint px-3.5 py-3">
               <span className="text-[13px] font-medium text-bad-ink">Delete this event from the roster?</span>
@@ -611,15 +611,23 @@ function HoldButton({ onHold, disabled, title, className, children }: { onHold: 
       onPointerDown={(e) => {
         if (disabled || (e.pointerType === 'mouse' && e.button !== 0)) return
         end()
-        e.currentTarget.setPointerCapture(e.pointerId)
         press.current = { x: e.clientX, y: e.clientY, t: window.setTimeout(() => { press.current = null; setHolding(false); onHold() }, 2000) }
         setHolding(true)
+        try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* best effort */ }
       }}
+      onTouchStart={(e) => {
+        if (disabled || press.current) return
+        const t = e.touches[0]
+        if (!t) return
+        press.current = { x: t.clientX, y: t.clientY, t: window.setTimeout(() => { press.current = null; setHolding(false); onHold() }, 2000) }
+        setHolding(true)
+      }}
+      onTouchEnd={end}
       onPointerMove={(e) => { if (press.current && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > 8) end() }}
       onPointerUp={end}
       onPointerCancel={end}
       onContextMenu={(e) => e.preventDefault()}
-      className={cx(className, 'select-none [-webkit-touch-callout:none] [-webkit-user-select:none] transition-[transform,box-shadow]', holding && 'scale-[.98] ring-2 ring-ok/40', disabled && 'cursor-default')}
+      className={cx(className, 'select-none [-webkit-touch-callout:none] [-webkit-user-drag:none] [-webkit-user-select:none] transition-[transform,box-shadow]', holding && 'scale-[.98] ring-2 ring-ok/40', disabled && 'cursor-default')}
     >
       {children}
     </button>
@@ -660,13 +668,26 @@ function TeamSlots({ event, staff, onRemove, onReorder, onHold, pending, onFill 
     return el ? Number(el.dataset.slot) : null
   }
   const endPress = () => { if (press.current) window.clearTimeout(press.current.t); press.current = null; setHolding(null) }
+  const begin = (id: string, x: number, y: number) => {
+    endPress()
+    press.current = { id, x, y, drag: false, t: window.setTimeout(() => { press.current = null; setHolding(null); onHold(id) }, 2000) }
+    setHolding(id)
+  }
   const onDown = (id: string, e: React.PointerEvent<HTMLSpanElement>) => {
     if (pending || (e.target as HTMLElement).closest('button')) return
     if (e.pointerType === 'mouse' && e.button !== 0) return
-    endPress()
-    if (COARSE) e.currentTarget.setPointerCapture(e.pointerId)
-    press.current = { id, x: e.clientX, y: e.clientY, drag: false, t: window.setTimeout(() => { press.current = null; setHolding(null); onHold(id) }, 2000) }
-    setHolding(id)
+    begin(id, e.clientX, e.clientY)
+    if (COARSE) { try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* some Safari builds refuse; the hold still runs */ } }
+  }
+  // Fallback for a touch that never arrives as a pointer event: start the same timer from touchstart.
+  const onTouchStartFallback = (id: string, e: React.TouchEvent<HTMLSpanElement>) => {
+    if (press.current?.id === id || pending || (e.target as HTMLElement).closest('button')) return
+    const t = e.touches[0]
+    if (t) begin(id, t.clientX, t.clientY)
+  }
+  const onTouchMoveFallback = (e: React.TouchEvent<HTMLSpanElement>) => {
+    const p = press.current; const t = e.touches[0]
+    if (p && !p.drag && t && Math.hypot(t.clientX - p.x, t.clientY - p.y) > 8) endPress()
   }
   const onMove = (e: React.PointerEvent<HTMLSpanElement>) => {
     const p = press.current
@@ -718,6 +739,9 @@ function TeamSlots({ event, staff, onRemove, onReorder, onHold, pending, onFill 
               onPointerMove={onMove}
               onPointerUp={onUp}
               onPointerCancel={onUp}
+              onTouchStart={(e) => onTouchStartFallback(id, e)}
+              onTouchMove={onTouchMoveFallback}
+              onTouchEnd={() => { if (!press.current?.drag) endPress() }}
               onContextMenu={(e) => e.preventDefault()}
               onKeyDown={(e) => {
                 if (e.key === 'ArrowLeft' && i > 0) { e.preventDefault(); moveTo(id, i - 1) }
@@ -726,9 +750,9 @@ function TeamSlots({ event, staff, onRemove, onReorder, onHold, pending, onFill 
               }}
               tabIndex={0}
               title={`${s.name} · ${crewMeta[cs].label.toLowerCase()} · hold 2 s to send their roster · drag to move`}
-              style={COARSE ? { touchAction: 'none' } : undefined}
+              style={COARSE ? { touchAction: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' } as React.CSSProperties : undefined}
               className={cx(
-                'inline-flex cursor-grab items-center gap-1.5 rounded-md border py-[3px] pr-1.5 pl-[3px] text-[13px] font-medium transition-[transform,background-color,box-shadow] select-none [-webkit-touch-callout:none] [-webkit-user-select:none] active:cursor-grabbing',
+                'inline-flex cursor-grab items-center gap-1.5 rounded-md border py-[3px] pr-1.5 pl-[3px] text-[13px] font-medium transition-[transform,background-color,box-shadow] select-none [-webkit-touch-callout:none] [-webkit-user-drag:none] [-webkit-user-select:none] active:cursor-grabbing',
                 cs === 'confirmed' ? 'border-[#9fd9b3] bg-ok-tint text-ok-ink' : cs === 'sent' ? 'border-[#f0d27a] bg-warn-tint text-warn-ink' : cs === 'declined' ? 'border-[#f0b3b3] bg-bad-tint text-bad-ink' : 'border-[#dcdcd9] bg-surface',
                 dragging === id && 'opacity-40',
                 holding === id && 'scale-95 ring-2 ring-ink/30',

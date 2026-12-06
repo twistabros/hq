@@ -111,7 +111,7 @@ export function Avatar({
         className,
       )}
     >
-      {src ? <img src={src} alt="" className={cx('size-full rounded-full object-cover', tone === 'unconfirmed' && 'opacity-60', tone === 'declined' && 'opacity-40 grayscale')} /> : initials(name)}
+      {src ? <img src={src} alt="" draggable={false} className={cx('pointer-events-none size-full rounded-full object-cover select-none [-webkit-touch-callout:none] [-webkit-user-drag:none]', tone === 'unconfirmed' && 'opacity-60', tone === 'declined' && 'opacity-40 grayscale')} /> : initials(name)}
     </span>
   )
 }
