@@ -81,9 +81,15 @@ export type CrewStatus = 'unsent' | 'sent' | 'confirmed' | 'declined'
 export interface Report {
   start: string
   end: string
+  /** cash + EFT */
   sales: number
   notes: string
   submittedAt: string
+  /** End-of-day report from the first name on the roster: trailer taken, cash and EFT takings. */
+  trailer?: string | null
+  cash?: number | null
+  eft?: number | null
+  eodAt?: string | null
 }
 
 export interface RunSheet {

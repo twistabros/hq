@@ -5,7 +5,8 @@ import { CHECKLIST } from '../../../data/types'
 import { dayFull, dayLong, toLocal, toMin, weekLabel } from '../../../lib/date'
 import { getFix, staffApi, t12, t5, uploadSlotPhoto, type Fix, type HomeShift } from '../../../lib/staffApi'
 import { OnClock, useStaff } from './StaffApp'
-import { count, distLabel, far, hm, hours, hoursOwed, isLead, minutesOf, stepOf, toConfirm, todayShift } from './shift'
+import { count, distLabel, eodList, eodOwed, far, hm, hours, hoursOwed, minutesOf, stepOf, toConfirm, todayShift } from './shift'
+import { EodForm } from '../EodForm'
 import { Btn, Card, DayBox, Face, Label, Pill, Spinner, Stepper } from './ui'
 
 const PinI = () => (
@@ -130,7 +131,8 @@ function ShiftDay({ s }: { s: HomeShift }) {
               <ClockOffStep s={s} />
             </>
           )}
-          {step === 6 && <DoneCard s={s} />}
+          {step === 6 && eodOwed(s, home.today) && <EodCard s={s} />}
+          {step === 6 && !eodOwed(s, home.today) && <DoneCard s={s} />}
         </div>
         <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-3.5 lg:gap-5">
           <ShiftDetails s={s} />
@@ -439,38 +441,29 @@ function PhotoStep({ s, stage }: { s: HomeShift; stage: 'setup' | 'packup' }) {
 /* ---------- step 5: clock off ---------- */
 
 function ClockOffStep({ s }: { s: HomeShift }) {
-  const { home } = useStaff()
-  const lead = isLead(home.me.id, home.me.roles, s)
   const hasGen = !!s.generator && !/^no\b/i.test(s.generator)
-  const [sales, setSales] = useState(s.report_sales != null ? String(s.report_sales) : '')
   const [notes, setNotes] = useState('')
   const [gen, setGen] = useState(false)
   const ready = count(s.packup_urls) >= 2
-  const { busy, err, noFix, go, start, cancel, count: countdown } = useClock(s, 'off', () => ({ sales: lead && sales !== '' ? Number(sales) : null, notes, generatorBack: hasGen ? gen : null }))
+  // The first name on the roster writes their notes in the end-of-day report that follows, so no notes box here for them.
+  const { busy, err, noFix, go, start, cancel, count: countdown } = useClock(s, 'off', () => ({ notes: s.eod_required ? '' : notes, generatorBack: hasGen ? gen : null }))
   const field = 'h-[52px] w-full rounded-xl border border-[#d6d6d2] bg-surface px-3.5 text-[16px] outline-none focus:border-ink'
 
   return (
     <Card label="Clock off">
       <Label right={<span className="tracking-normal normal-case">Step 5</span>}>Clock off at the warehouse</Label>
-      {lead && (
-        <label className="flex flex-col gap-1 text-xs font-semibold text-muted">
-          Today's sales · Eftpos + cash
-          <span className="flex h-[52px] items-center gap-2 rounded-xl border border-[#d6d6d2] px-3.5 focus-within:border-ink">
-            <span className="text-lg text-muted">$</span>
-            <input inputMode="decimal" placeholder="0" value={sales} onChange={(e) => setSales(e.target.value.replace(/[^\d.]/g, ''))} className="min-w-0 flex-1 bg-transparent text-[18px] font-bold text-ink outline-none" />
-          </span>
-        </label>
-      )}
       {hasGen && (
         <label className="flex min-h-12 items-center gap-3 rounded-xl bg-surface-3 px-3 text-[15px]">
           <input type="checkbox" className="size-5 accent-ink" checked={gen} onChange={(e) => setGen(e.target.checked)} />
           {s.generator} is back in the warehouse
         </label>
       )}
-      <label className="flex flex-col gap-1 text-xs font-semibold text-muted">
-        Notes (optional)
-        <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ran low on anything? Trailer problems?" className={cx(field, 'h-auto resize-none py-2.5 text-[15px] text-ink')} />
-      </label>
+      {!s.eod_required && (
+        <label className="flex flex-col gap-1 text-xs font-semibold text-muted">
+          Notes (optional)
+          <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ran low on anything? Trailer problems?" className={cx(field, 'h-auto resize-none py-2.5 text-[15px] text-ink')} />
+        </label>
+      )}
       {countdown != null ? (
         <Countdown n={countdown} what="Clocking off" onCancel={cancel} />
       ) : (
@@ -484,8 +477,25 @@ function ClockOffStep({ s }: { s: HomeShift }) {
   )
 }
 
+/* ---------- after clock-off: the end-of-day report, first name on the roster only ---------- */
+
+function EodCard({ s }: { s: HomeShift }) {
+  const { refresh } = useStaff()
+  return (
+    <Card label="End of day" className="border-ink">
+      <Label right={<span className="rounded-full bg-brand px-2 py-0.5 tracking-normal text-white normal-case">To do</span>}>End of day</Label>
+      <div>
+        <p className="text-[18px] font-extrabold">Shift done. One last thing.</p>
+        <p className="mt-0.5 text-[14px] text-muted">How did {s.title} go? Takes 30 seconds.</p>
+      </div>
+      <EodForm token={s.token} trailer={s.trailer_name} cash={s.report_cash} eft={s.report_eft} notes={s.report_notes} onDone={() => void refresh()} />
+    </Card>
+  )
+}
+
 function DoneCard({ s }: { s: HomeShift }) {
   const m = minutesOf(s)
+  const money = (n: number) => '$' + n.toLocaleString(undefined, { maximumFractionDigits: 2 })
   return (
     <Card className="border-[#b9e6c6] bg-ok-tint" label="Shift done">
       <div className="flex items-center gap-3">
@@ -498,6 +508,11 @@ function DoneCard({ s }: { s: HomeShift }) {
         </span>
       </div>
       {far(s.clock_off_distance_m) && <p className="text-[13px] text-warn-ink">Clocked off {distLabel(s.clock_off_distance_m!)} from the warehouse.</p>}
+      {s.report_eod_at && s.report_cash != null && s.report_eft != null && (
+        <p className="rounded-xl bg-surface/70 px-3 py-2 text-[13.5px] text-ok-ink">
+          Report sent · {s.report_trailer ? s.report_trailer + ' · ' : ''}cash {money(s.report_cash)} · EFT {money(s.report_eft)}
+        </p>
+      )}
       <div className="grid grid-cols-4 gap-2">
         {[...s.setup_urls, ...s.packup_urls].filter((u) => u?.startsWith('http')).map((u) => (
           <a key={u} href={u} target="_blank" rel="noreferrer" className="block aspect-square overflow-hidden rounded-lg">
@@ -596,13 +611,24 @@ export function NeedsYou({ exclude }: { exclude?: string }) {
   const { home, token, refresh } = useStaff()
   const confirm = toConfirm(home).filter((x) => x.event_id !== exclude)
   const owed = hoursOwed(home)
+  const eod = eodList(home).filter((x) => x.event_id !== exclude)
   const avail = home.next_week.asked && !home.next_week.replied
-  const n = confirm.length + owed.length + (avail ? 1 : 0)
+  const n = confirm.length + owed.length + eod.length + (avail ? 1 : 0)
   if (!n) return null
   const respond = (t: string, a: 'confirmed' | 'declined') => void staffApi.respond(t, a).then(refresh)
   return (
     <Card label="Needs you">
       <Label right={<span className="rounded-full bg-brand px-2 py-0.5 tracking-normal text-white">{n}</span>}>Needs you</Label>
+      {eod.map((x) => (
+        <div key={x.event_id} className="flex items-center gap-3">
+          <DayBox date={x.date} tone="bad" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[15px] font-semibold">{x.title}</span>
+            <span className="text-[13px] text-bad-ink">End-of-day report not sent</span>
+          </span>
+          <Btn to={'/r/' + x.token} variant="dark" className="h-10 text-[13.5px]">Send</Btn>
+        </div>
+      ))}
       {owed.map((x) => (
         <div key={x.event_id} className="flex items-center gap-3">
           <DayBox date={x.date} tone="bad" />

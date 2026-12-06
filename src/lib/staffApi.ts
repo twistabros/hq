@@ -10,7 +10,7 @@ export interface ShiftView {
     potato: number | null; price: string | null; lights: string | null; generator: string | null; priority_notes: string; map_url: string | null; day_index: number
   }
   me: { id: string; name: string; roles: string[]; min_to_warehouse: number; link_token: string; photo_url?: string | null }
-  crew: { status: 'unsent' | 'sent' | 'confirmed' | 'declined'; checklist: string[]; photo_urls: string[]; report_start: string | null; report_end: string | null; report_sales: number | null; report_notes: string | null; report_submitted_at: string | null; left_at: string | null }
+  crew: { status: 'unsent' | 'sent' | 'confirmed' | 'declined'; checklist: string[]; photo_urls: string[]; report_start: string | null; report_end: string | null; report_sales: number | null; report_notes: string | null; report_submitted_at: string | null; left_at: string | null; clock_off_at?: string | null; report_trailer?: string | null; report_cash?: number | null; report_eft?: number | null; report_eod_at?: string | null; eod_required?: boolean }
   team: { id: string; name: string; phone: string; roles: string[]; status: string; photo_url?: string | null }[]
 }
 
@@ -27,7 +27,9 @@ export interface HomeShift {
   potato: number | null; generator: string | null; priority_notes: string; map_url: string | null
   status: 'unsent' | 'sent' | 'confirmed' | 'declined'; token: string; checklist: string[]; setup_urls: string[]; packup_urls: string[]; left_at: string | null
   clock_on_at: string | null; clock_on_distance_m: number | null; clock_off_at: string | null; clock_off_distance_m: number | null
-  report_start: string | null; report_end: string | null; report_sales: number | null; report_submitted_at: string | null
+  report_start: string | null; report_end: string | null; report_sales: number | null; report_submitted_at: string | null; report_notes?: string | null
+  /** End-of-day report (trailer, cash, EFT): required from the first name on the roster, sent at report_eod_at. */
+  eod_required?: boolean; report_trailer?: string | null; report_cash?: number | null; report_eft?: number | null; report_eod_at?: string | null
   team: Team
 }
 
@@ -67,6 +69,9 @@ export const staffApi = {
   left: (token: string) => rpc<void>('shift_left', { p_token: token }),
   report: (token: string, r: { start: string; end: string; sales: number; notes: string; generatorBack: boolean | null }) =>
     rpc<void>('shift_report', { p_token: token, p_start: r.start, p_end: r.end, p_sales: r.sales, p_notes: r.notes, p_generator_back: r.generatorBack }),
+  /** End-of-day report from the first name on the roster. Hours only matter when the shift wasn't clocked. */
+  eod: (token: string, r: { trailer: string; cash: number; eft: number; notes: string; start?: string | null; end?: string | null }) =>
+    rpc<{ at: string; sales: number }>('shift_eod', { p_token: token, p_trailer: r.trailer, p_cash: r.cash, p_eft: r.eft, p_notes: r.notes, p_start: r.start ?? null, p_end: r.end ?? null }),
   myShifts: (staffToken: string) => rpc<MyShifts>('my_shifts', { p_staff_token: staffToken }),
   home: (staffToken: string) => rpc<StaffHome>('staff_home', { p_staff_token: staffToken }),
   clock: (token: string, action: 'on' | 'off', fix: Fix | null, extra?: { sales?: number | null; notes?: string; generatorBack?: boolean | null }) =>

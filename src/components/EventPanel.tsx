@@ -63,7 +63,6 @@ export function EventPanel({
   }, [event.id, event.neededCrew, teamSize]) // eslint-disable-line react-hooks/exhaustive-deps
   // Side panel on the phone: each section is its own rounded card. Day view (inline): one box per event, sections split by thin lines only.
   const card = inline ? '' :'max-md:mx-3 max-md:mt-3 max-md:rounded-2xl max-md:border max-md:border-line max-md:bg-surface max-md:shadow-[0_1px_2px_rgba(0,0,0,.05)]'
-  const nudgeCrew = useStore((s) => s.nudgeCrew)
   const unassignStaff = useStore((s) => s.unassignStaff)
   const reorderTeam = useStore((s) => s.reorderTeam)
 
@@ -71,14 +70,6 @@ export function EventPanel({
   // Send roster waits 6 s so an accidental click can be cancelled before anything goes to staff.
   const [countdown, setCountdown] = useState<number | null>(null)
   const [justSent, setJustSent] = useState(false) // green 'sent' state for 6 s after a send
-  const [copied, setCopied] = useState<string | null>(null)
-  const copyLink = (staffId: string) => {
-    // Use the address this site is actually open on, so the link opens even if the custom domain isn't live yet.
-    const url = `${window.location.origin}/s/${event.crewTokens?.[staffId] ?? ''}`
-    const done = () => { setCopied(staffId); window.setTimeout(() => setCopied((c) => (c === staffId ? null : c)), 2000) }
-    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(done, () => window.prompt('Copy this link', url))
-    else window.prompt('Copy this link', url)
-  }
   const timerRef = useRef<number | null>(null)
   const cancelSend = () => {
     if (timerRef.current != null) window.clearInterval(timerRef.current)
@@ -193,6 +184,7 @@ export function EventPanel({
                 staff={staff}
                 onRemove={(id) => unassignStaff(event.id, id)}
                 onReorder={(order) => reorderTeam(event.id, order)}
+                onSend={(id) => sendRoster(event.id, [id])}
                 onFill={() => onAssign('staff')}
               />
             </div>
@@ -356,7 +348,7 @@ export function EventPanel({
               {gen && !gen.returned && <span className="col-span-2 text-[11px] text-bad-ink">Generator not back in warehouse · {gen.where}</span>}
             </div>
             )}
-            <p className={cx('text-right text-[11px] leading-none', filled === 7 ? 'text-ok-ink' : 'text-warn-ink')}>{filled} of 7 filled</p>
+            <p className="text-right text-[11px] leading-none"><span className="inline-block rounded-md bg-[#e3efff] px-1.5 py-1 font-medium text-[#143d7a]">{filled} of 7 filled</span></p>
           </div>
         </div>
 
@@ -375,58 +367,21 @@ export function EventPanel({
         {/* crew status */}
         {event.runSheet.team.length > 0 && (
           <div className={cx('border-t border-line-2 px-4 py-3', card)}>
-            <p className="pb-1.5 text-[11.5px] font-semibold tracking-[.05em] text-muted uppercase">Team status</p>
-            <div className="flex flex-col gap-1.5">
-              {event.runSheet.team.map((id) => {
-                const s = staff.find((x) => x.id === id)
-                if (!s) return null
-                const cs = event.crewStatus[id]
-                const checked = event.checklist[id]?.length ?? 0
-                const photos = event.photos[id] ?? 0
-                return (
-                  <div key={id} className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-2.5 text-xs">
-                    <Avatar name={s.name} src={s.photoUrl} size={28} />
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium">{s.name}</span>
-                      <span className="block truncate text-[11px] text-muted">
-                        {s.suburb}
-                        {(event.date <= TODAY || checked > 0 || photos > 0) && cs === 'confirmed' && ` · check ${checked}/9 · photos ${photos}/2`}
-                        {(() => {
-                          const left = event.leftAt?.[id]
-                          if (!left) return event.date === TODAY && cs === 'confirmed' && event.runSheet.leave && NOW.slice(11) > event.runSheet.leave ? <span className="text-bad-ink"> · no leave check-in yet</span> : null
-                          const t = left.slice(11, 16)
-                          const late = event.runSheet.leave ? toMin(t) - toMin(event.runSheet.leave) : 0
-                          return late > 5 ? <span className="font-semibold text-bad-ink"> · left {t} ({late} min late)</span> : <span className="text-ok-ink"> · left {t}</span>
-                        })()}
-                        {(() => {
-                          const c = event.clock?.[id]
-                          if (!c) return null
-                          const far = (m: number | null) => (m != null && m > 300 ? <span className="font-semibold text-warn-ink"> ({m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${m} m`} from warehouse)</span> : null)
-                          return (
-                            <span className="text-ink-2">
-                              {' · on '}{c.on?.slice(11)}{far(c.onM)}
-                              {c.off ? <>{' · off '}{c.off.slice(11)}{far(c.offM)}</> : <span className="text-ok-ink"> · on the clock</span>}
-                            </span>
-                          )
-                        })()}
-                      </span>
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <Chip tone={crewMeta[cs].tone}>{crewMeta[cs].label}</Chip>
-                      {event.crewTokens?.[id] && (
-                        <Button size="sm" title="Copy this person's roster link" onClick={() => copyLink(id)}>{copied === id ? 'Copied ✓' : 'Link'}</Button>
-                      )}
-                      {cs === 'sent' && (
-                        <Button size="sm" onClick={() => nudgeCrew(event.id, id)}>Nudge</Button>
-                      )}
-                      {cs === 'declined' && (
-                        <Button size="sm" onClick={() => unassignStaff(event.id, id)}>Replace</Button>
-                      )}
-                    </span>
-                  </div>
-                )
-              })}
-            </div>
+            {/* The end-of-day report (trailer, cash, EFT, notes) from the first name on the roster, once it's in. */}
+            {(() => {
+              const first = event.runSheet.team.find((id) => event.crewStatus[id] !== 'declined')
+              const r = first ? event.reports[first] : undefined
+              if (!r?.eodAt || r.cash == null || r.eft == null) return null
+              const money = (n: number) => '$' + n.toLocaleString(undefined, { maximumFractionDigits: 2 })
+              return (
+                <div className="mb-2.5 rounded-lg border border-[#b9e6c6] bg-ok-tint px-3 py-2 text-[12.5px] text-ok-ink">
+                  <p className="font-semibold">
+                    End of day · {r.trailer ? r.trailer + ' · ' : ''}cash {money(r.cash)} · EFT {money(r.eft)} · total {money(r.cash + r.eft)}
+                  </p>
+                  {r.notes && <p className="mt-1 whitespace-pre-line text-ink-2">“{r.notes}”</p>}
+                </div>
+              )
+            })()}
             {([['Setup photos', event.photoUrls], ['Pack-up photos', event.packupUrls]] as const).map(([title, urls]) => {
               const pics = event.runSheet.team.flatMap((id) => (urls?.[id] ?? []).filter((u) => u.startsWith('http')).map((u) => ({ id, u })))
               return pics.length > 0 ? (
@@ -621,11 +576,43 @@ function HoldRemove({ enabled = true, label, onRemove, children }: { enabled?: b
   )
 }
 
-function TeamSlots({ event, staff, onRemove, onReorder, onFill }: { event: Event; staff: Staff[]; onRemove: (id: string) => void; onReorder: (order: string[]) => void; onFill: () => void }) {
+/**
+ * Team slots: numbered, drag a name to any slot, × to remove.
+ * Each chip is coloured by that person's reply: plain = not sent yet, yellow = sent and awaiting their reply (the same
+ * yellow as the event's "Awaiting reply" badge), green = confirmed, red = declined.
+ * Press and hold a chip for two seconds to text that one person their roster; a six-second countdown lets you cancel.
+ */
+function TeamSlots({ event, staff, onRemove, onReorder, onSend, onFill }: { event: Event; staff: Staff[]; onRemove: (id: string) => void; onReorder: (order: string[]) => void; onSend: (id: string) => void; onFill: () => void }) {
   const [dragging, setDragging] = useState<string | null>(null)
   const [over, setOver] = useState<number | null>(null)
   const team = event.runSheet.team
-  // No empty circles: the row is just the people on the event, then one Add button. Add as many as you like.
+  // No empty circles: the row is just the people on the event, then one + button. Add as many as you like.
+
+  // hold-to-send: the press timer, then the cancel countdown, for one chip at a time
+  const hold = useRef<{ id: string; t: number; x: number; y: number } | null>(null)
+  const [holding, setHolding] = useState<string | null>(null)
+  const [sending, setSending] = useState<{ id: string; left: number } | null>(null)
+  const tick = useRef<number | null>(null)
+  const cancelSending = () => { if (tick.current != null) window.clearInterval(tick.current); tick.current = null; setSending(null) }
+  const beginCountdown = (id: string) => {
+    cancelSending()
+    let left = 6
+    setSending({ id, left })
+    tick.current = window.setInterval(() => {
+      left -= 1
+      if (left <= 0) { cancelSending(); onSend(id) } else setSending({ id, left })
+    }, 1000)
+  }
+  const pressStart = (id: string, e: React.PointerEvent) => {
+    if (sending || (e.target as HTMLElement).closest('button')) return
+    endPress()
+    hold.current = { id, x: e.clientX, y: e.clientY, t: window.setTimeout(() => { hold.current = null; setHolding(null); beginCountdown(id) }, 2000) }
+    setHolding(id)
+  }
+  const endPress = () => { if (hold.current) window.clearTimeout(hold.current.t); hold.current = null; setHolding(null) }
+  const pressMove = (e: React.PointerEvent) => { if (hold.current && Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > 8) endPress() }
+  useEffect(() => () => { endPress(); cancelSending() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { endPress(); cancelSending() }, [event.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const moveTo = (id: string, index: number) => {
     const from = team.indexOf(id)
@@ -650,19 +637,35 @@ function TeamSlots({ event, staff, onRemove, onReorder, onFill }: { event: Event
             onDrop={(e) => { e.preventDefault(); const d = e.dataTransfer.getData('text/staff') || dragging; if (d) moveTo(d, i); setDragging(null); setOver(null) }}
             className={cx('inline-flex items-center rounded-md transition-shadow', isOver && 'ring-2 ring-ink ring-offset-1')}
           >
-            {(
+            {sending?.id === id ? (
+              <span className="inline-flex h-[34px] items-center gap-1.5 rounded-md border border-[#f5d58a] bg-[#fff4d6] py-[3px] pr-1 pl-2.5 text-[12.5px] font-semibold text-[#5a3d00] select-none">
+                Sending {s.name.split(' ')[0]} {sending.left}…
+                <button type="button" onClick={cancelSending} className="rounded border border-[#5a3d00]/30 bg-white px-1.5 py-0.5 text-[11.5px] font-semibold hover:bg-[#fff8e6]">Cancel</button>
+              </span>
+            ) : (
               <span
                 draggable
-                onDragStart={(e) => { e.dataTransfer.setData('text/staff', id); e.dataTransfer.effectAllowed = 'move'; setDragging(id) }}
+                onDragStart={(e) => { endPress(); e.dataTransfer.setData('text/staff', id); e.dataTransfer.effectAllowed = 'move'; setDragging(id) }}
                 onDragEnd={() => { setDragging(null); setOver(null) }}
+                onPointerDown={(e) => pressStart(id, e)}
+                onPointerMove={pressMove}
+                onPointerUp={endPress}
+                onPointerCancel={endPress}
+                onPointerLeave={endPress}
+                onContextMenu={(e) => e.preventDefault()}
                 onKeyDown={(e) => {
                   if (e.key === 'ArrowLeft' && i > 0) { e.preventDefault(); moveTo(id, i - 1) }
                   if (e.key === 'ArrowRight' && i < team.length - 1) { e.preventDefault(); moveTo(id, i + 1) }
                   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); onRemove(id) }
                 }}
                 tabIndex={0}
-                title={`${s.name} · drag to move, ← → to reorder`}
-                className={cx('inline-flex cursor-grab items-center gap-1.5 rounded-md border border-[#dcdcd9] bg-surface py-[3px] pr-1.5 pl-[3px] text-[13px] font-medium select-none active:cursor-grabbing', dragging === id && 'opacity-40')}
+                title={`${s.name} · ${crewMeta[cs].label.toLowerCase()} · hold 2 s to send their roster · drag to move`}
+                className={cx(
+                  'inline-flex cursor-grab items-center gap-1.5 rounded-md border py-[3px] pr-1.5 pl-[3px] text-[13px] font-medium transition-[transform,background-color] select-none [-webkit-touch-callout:none] active:cursor-grabbing',
+                  cs === 'confirmed' ? 'border-[#9fd9b3] bg-ok-tint text-ok-ink' : cs === 'sent' ? 'border-[#f0d27a] bg-warn-tint text-warn-ink' : cs === 'declined' ? 'border-[#f0b3b3] bg-bad-tint text-bad-ink' : 'border-[#dcdcd9] bg-surface',
+                  dragging === id && 'opacity-40',
+                  holding === id && 'scale-95 ring-2 ring-ink/30',
+                )}
               >
                 <span className="ml-1 w-3 text-center text-[10px] text-faint tabular-nums">{i + 1}</span>
                 <Avatar name={s.name} src={s.photoUrl} size={26} tone={s.photoUrl || cs === 'confirmed' ? undefined : cs === 'declined' ? 'declined' : 'unconfirmed'} />
@@ -681,8 +684,8 @@ function TeamSlots({ event, staff, onRemove, onReorder, onFill }: { event: Event
           </span>
         )
       })}
-      <button type="button" onClick={onFill} className="inline-flex h-8 items-center rounded-full border border-[#dcdcd9] bg-surface px-3 text-[12.5px] font-semibold hover:border-ink">
-        + Add
+      <button type="button" onClick={onFill} aria-label="Add someone to the team" title="Add someone" className="inline-flex size-8 items-center justify-center rounded-full border border-[#dcdcd9] bg-surface text-[16px] leading-none font-semibold hover:border-ink">
+        +
       </button>
     </span>
   )

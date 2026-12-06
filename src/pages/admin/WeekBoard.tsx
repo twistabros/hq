@@ -262,9 +262,10 @@ export function WeekBoard() {
     for (const e of ordered) {
       const want = fixedTrailer(e, trailers)
       if (want && (e.runSheet.trailerId !== want || (e.runSheet.trailerExtra ?? []).length > 0)) setRunSheet(e.id, { trailerId: want, trailerExtra: [] })
-      // ...and its arrive time: 9:30 am Tue/Fri, 9:00 am Sat/Sun.
+      // ...and its arrive time: 9:30 am Tue/Fri, 9:00 am Sat/Sun. Only filled in while the box is empty, so a time
+      // typed by hand for one day stays as typed.
       const arrive = fixedArrive(e)
-      if (arrive && e.runSheet.leave !== arrive) setRunSheet(e.id, { leave: arrive })
+      if (arrive && !e.runSheet.leave) setRunSheet(e.id, { leave: arrive })
       // ...and its price: always $10.50.
       if (want && e.runSheet.price !== DANDENONG_PRICE) setRunSheet(e.id, { price: DANDENONG_PRICE })
     }

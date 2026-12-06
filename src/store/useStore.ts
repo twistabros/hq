@@ -174,7 +174,8 @@ function mapEvent(r: Row, crew: Row[]): Event {
     crewTokens[c.staff_id] = c.token
     if (c.left_at) leftAt[c.staff_id] = toLocal(c.left_at) as string
     reports[c.staff_id] = c.report_submitted_at
-      ? { start: t5(c.report_start) ?? '', end: t5(c.report_end) ?? '', sales: Number(c.report_sales ?? 0), notes: c.report_notes ?? '', submittedAt: toLocal(c.report_submitted_at) as string }
+      ? { start: t5(c.report_start) ?? '', end: t5(c.report_end) ?? '', sales: Number(c.report_sales ?? 0), notes: c.report_notes ?? '', submittedAt: toLocal(c.report_submitted_at) as string,
+          trailer: c.report_trailer ?? null, cash: c.report_cash != null ? Number(c.report_cash) : null, eft: c.report_eft != null ? Number(c.report_eft) : null, eodAt: toLocal(c.report_eod_at) }
       : undefined
   }
   return {

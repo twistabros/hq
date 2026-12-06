@@ -89,11 +89,11 @@ export function ReportsPage() {
         <div className="flex gap-2">
           <Button
             onClick={() => {
-              const rows = [['Date', 'Event', 'Trailer', 'Staff', 'Start', 'End', 'Hours', 'Sales', 'Notes', 'Submitted']]
+              const rows = [['Date', 'Event', 'Trailer', 'Staff', 'Start', 'End', 'Hours', 'Cash', 'EFT', 'Sales', 'Trailer reported', 'Notes', 'Submitted']]
               for (const e of weekEvents)
                 for (const sid of e.runSheet.team) {
                   const r = e.reports[sid]
-                  rows.push([e.date, e.title, tname(e.runSheet.trailerId), name(sid), r?.start ?? '', r?.end ?? '', r ? ((toMin(r.end) - toMin(r.start)) / 60).toFixed(2) : '', r?.sales != null ? String(r.sales) : '', r?.notes ?? '', r?.submittedAt ?? ''])
+                  rows.push([e.date, e.title, tname(e.runSheet.trailerId), name(sid), r?.start ?? '', r?.end ?? '', r ? ((toMin(r.end) - toMin(r.start)) / 60).toFixed(2) : '', r?.cash != null ? String(r.cash) : '', r?.eft != null ? String(r.eft) : '', r?.sales != null ? String(r.sales) : '', r?.trailer ?? '', r?.notes ?? '', r?.submittedAt ?? ''])
                 }
               const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')
               const a = document.createElement('a')
@@ -189,7 +189,9 @@ export function ReportsPage() {
                           <span className="hidden tabular-nums text-muted md:block">{r ? fmtRange(r.start, r.end) : 'No report'}</span>
                           <span className="hidden tabular-nums md:block">{r ? `${((toMin(r.end) - toMin(r.start)) / 60).toFixed(1)} h` : '—'}</span>
                           <span className={cx('hidden truncate md:block', r ? 'text-[#1f7a3e]' : 'text-[#8a5a00]')}>
-                            {r ? `Submitted ${stamp(r.submittedAt)}${r.sales ? ` · $${r.sales.toLocaleString()}` : ''}${r.notes ? ` · "${r.notes}"` : ''}` : chased.length ? `Chased ${chased.join(', ')}` : 'Not chased yet'}
+                            {r
+                              ? `Submitted ${stamp(r.submittedAt)}${r.cash != null && r.eft != null ? ` · cash $${r.cash.toLocaleString()} · EFT $${r.eft.toLocaleString()}` : r.sales ? ` · $${r.sales.toLocaleString()}` : ''}${r.trailer ? ` · ${r.trailer}` : ''}${r.notes ? ` · "${r.notes}"` : ''}`
+                              : chased.length ? `Chased ${chased.join(', ')}` : 'Not chased yet'}
                           </span>
                           <span className="flex justify-end gap-1.5">
                             {!r && (

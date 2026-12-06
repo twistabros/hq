@@ -53,7 +53,14 @@ export const toConfirm = (h: StaffHome) => h.shifts.filter((s) => s.date >= h.to
 
 /** Past shifts with no clock-off and no report. */
 export const hoursOwed = (h: StaffHome) =>
-  h.shifts.filter((s) => s.date < h.today && s.status === 'confirmed' && !s.clock_off_at && !s.report_submitted_at && !(s.clock_on_at && !s.clock_off_at && s.date >= addDay(h.today, -1)))
+  h.shifts.filter((s) => s.date < h.today && s.status === 'confirmed' && !s.clock_off_at && !s.report_submitted_at && !eodOwed(s, h.today) && !(s.clock_on_at && !s.clock_off_at && s.date >= addDay(h.today, -1)))
+
+/** The end-of-day report (trailer, cash, EFT) is still to come from this person: they're first on the roster and the shift is over. */
+export const eodOwed = (s: HomeShift, today: string) =>
+  !!s.eod_required && !s.report_eod_at && s.status !== 'declined' && s.date >= addDay(today, -14) &&
+  (!!s.clock_off_at || s.date < today || (s.date === today && toMin(s.end_time.slice(0, 5)) + 30 <= toMin(toLocal(new Date())!.slice(11, 16))))
+
+export const eodList = (h: StaffHome) => h.shifts.filter((s) => eodOwed(s, h.today))
 
 export const far = (m: number | null | undefined) => m != null && m > 300
 
