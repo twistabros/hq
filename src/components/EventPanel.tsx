@@ -5,7 +5,7 @@ import { EventForm } from './EventForm'
 import { DraftInput, DraftTextarea } from './DraftInput'
 import type { CrewStatus, Event } from '../data/types'
 import { byDayOrder, carClashes, isPermanentSite, carLabel, eventStatus, findGenerator, fixedTrailer, isCustom, setTrailerSlot, trailerClashes, trailerLabel, trailerSlots, useStore } from '../store/useStore'
-import { TODAY, dayFull, stamp, fmtRange } from '../lib/date'
+import { TODAY, dayFull, dayShort, fmtRange, t12 } from '../lib/date'
 import { Avatar, Button, Chip, Kbd, cx, inputCls, type Tone } from './ui'
 import { ExternalIcon, PinIcon, XIcon } from './icons'
 
@@ -69,23 +69,27 @@ export function EventPanel({
   const [editing, setEditing] = useState(false)
   // Send roster waits 6 s so an accidental click can be cancelled before anything goes to staff.
   const [countdown, setCountdown] = useState<number | null>(null)
+  const [target, setTarget] = useState<string | null>(null) // one person's id when a held chip started the countdown
   const [justSent, setJustSent] = useState(false) // green 'sent' state for 6 s after a send
   const timerRef = useRef<number | null>(null)
   const cancelSend = () => {
     if (timerRef.current != null) window.clearInterval(timerRef.current)
     timerRef.current = null
     setCountdown(null)
+    setTarget(null)
   }
-  const startSend = () => {
+  /** Six-second countdown, then the roster goes out: to one person (a held team chip) or to the team (the button). */
+  const startSend = (to?: string | 'all') => {
     if (countdown != null) return
     let left = 6
     setCountdown(left)
+    setTarget(to ?? null)
     timerRef.current = window.setInterval(() => {
       left -= 1
       if (left <= 0) {
         cancelSend()
-        // Unsent people first; if everyone has already had it, resend to the whole team.
-        sendRoster(event.id, unsent.length > 0 ? undefined : event.runSheet.team)
+        // One person; otherwise unsent people first, and if everyone has already had it, resend to the whole team.
+        sendRoster(event.id, to === 'all' ? event.runSheet.team : to ? [to] : unsent.length > 0 ? undefined : event.runSheet.team)
         setJustSent(true)
         window.setTimeout(() => setJustSent(false), 6000)
       } else setCountdown(left)
@@ -108,6 +112,15 @@ export function EventPanel({
     event.runSheet.lights !== null,
     event.runSheet.generatorId !== null,
   ].filter(Boolean).length
+
+  const eodReport = (() => {
+    const first = event.runSheet.team.find((id) => event.crewStatus[id] !== 'declined')
+    const r = first ? event.reports[first] : undefined
+    return r?.eodAt && r.cash != null && r.eft != null ? r : null
+  })()
+  const anyPhotos = event.runSheet.team.some((id) => [...(event.photoUrls?.[id] ?? []), ...(event.packupUrls?.[id] ?? [])].some((u) => u.startsWith('http')))
+  /** "Sat 5th 2:49 pm" */
+  const stamp12 = (dt: string) => `${dayShort(dt.slice(0, 10))} ${t12(dt.slice(11, 16))}`
 
   const row = 'grid grid-cols-[88px_minmax(0,1fr)] items-center gap-2 border-t border-line-2 py-2 first:border-t-0'
   const lbl = 'text-[11.5px] font-semibold tracking-[.03em] text-ink-2 uppercase'
@@ -184,7 +197,8 @@ export function EventPanel({
                 staff={staff}
                 onRemove={(id) => unassignStaff(event.id, id)}
                 onReorder={(order) => reorderTeam(event.id, order)}
-                onSend={(id) => sendRoster(event.id, [id])}
+                onHold={(id) => startSend(id)}
+                pending={countdown != null ? target : null}
                 onFill={() => onAssign('staff')}
               />
             </div>
@@ -364,14 +378,13 @@ export function EventPanel({
             className="w-full resize-none overflow-hidden rounded-md border border-[#9cc3ff] bg-[#e3efff] px-2.5 py-2 text-[13px] leading-relaxed outline-none focus:border-ink"
           />
         </div>
-        {/* crew status */}
-        {event.runSheet.team.length > 0 && (
+        {/* after the event: the end-of-day report and the photos. Nothing shows until there is something. */}
+        {(eodReport || anyPhotos) && (
           <div className={cx('border-t border-line-2 px-4 py-3', card)}>
             {/* The end-of-day report (trailer, cash, EFT, notes) from the first name on the roster, once it's in. */}
             {(() => {
-              const first = event.runSheet.team.find((id) => event.crewStatus[id] !== 'declined')
-              const r = first ? event.reports[first] : undefined
-              if (!r?.eodAt || r.cash == null || r.eft == null) return null
+              const r = eodReport
+              if (!r || r.cash == null || r.eft == null) return null
               const money = (n: number) => '$' + n.toLocaleString(undefined, { maximumFractionDigits: 2 })
               return (
                 <div className="mb-2.5 rounded-lg border border-[#b9e6c6] bg-ok-tint px-3 py-2 text-[12.5px] text-ok-ink">
@@ -397,7 +410,6 @@ export function EventPanel({
                 </div>
               ) : null
             })}
-            {event.rosterSentAt && <p className="mt-2 text-[11px] text-muted">Roster first sent {stamp(event.rosterSentAt)}</p>}
           </div>
         )}
 
@@ -410,24 +422,31 @@ export function EventPanel({
             const base = inline
               ? 'flex w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border px-2.5 py-2 text-left text-[12.5px] leading-tight font-semibold transition-colors'
               : 'flex w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-3 text-left text-[13.5px] font-semibold transition-colors'
-            if (countdown != null)
+            if (countdown != null) {
+              const who = target === 'all' ? 'everyone' : target ? staff.find((x) => x.id === target)?.name.split(' ')[0] : null
               return (
                 <div className={cx(base, 'border-[#f5d58a] bg-[#fff4d6] text-[#5a3d00]')}>
-                  <span>Sending in {countdown}…{!inline && <span className="font-normal"> to {going} staff</span>}</span>
+                  <span>
+                    {who ? `Sending to ${who} in ${countdown}…` : <>Sending in {countdown}…{!inline && <span className="font-normal"> to {going} staff</span>}</>}
+                  </span>
                   <button type="button" onClick={cancelSend} className={cx('shrink-0 rounded-md border border-[#5a3d00]/30 bg-white font-semibold hover:bg-[#fff8e6]', inline ? 'px-2 py-1 text-[11.5px]' : 'px-3 py-1.5 text-[12.5px]')}>Cancel</button>
                 </div>
               )
+            }
             if (justSent || allSent)
               return (
-                <div className={cx(base, 'border-[#9fdcb5] bg-ok-tint text-ok-ink')}>
-                  <span>✓ Roster sent{inline || justSent ? '' : ' to everyone'}{!inline && event.rosterSentAt && !justSent ? <span className="font-normal"> · first sent {stamp(event.rosterSentAt)}</span> : null}</span>
-                  {!justSent && (
-                    <button type="button" onClick={startSend} className={cx('shrink-0 rounded-md border border-ok-ink/30 bg-white font-semibold hover:bg-[#f1fbf4]', inline ? 'px-2 py-1 text-[11.5px]' : 'px-3 py-1.5 text-[12.5px]')}>Resend</button>
-                  )}
-                </div>
+                <HoldButton
+                  onHold={() => startSend('all')}
+                  disabled={justSent}
+                  title="Hold for 2 seconds to send the roster to everyone again"
+                  className={cx(base, 'border-[#9fdcb5] bg-ok-tint text-ok-ink')}
+                >
+                  <span>✓ Roster sent{inline || justSent ? '' : ' to everyone'}</span>
+                  {!justSent && <span className={cx('shrink-0 font-normal', inline ? 'text-[10.5px]' : 'text-[11.5px]')}>hold to resend to all</span>}
+                </HoldButton>
               )
             return (
-              <button type="button" disabled={team === 0} onClick={startSend} className={cx(base, 'border-[#9cc3ff] bg-[#e3efff] text-[#143d7a] hover:bg-[#d4e6ff] disabled:cursor-not-allowed disabled:opacity-50')}>
+              <button type="button" disabled={team === 0} onClick={() => startSend()} className={cx(base, 'border-[#9cc3ff] bg-[#e3efff] text-[#143d7a] hover:bg-[#d4e6ff] disabled:cursor-not-allowed disabled:opacity-50')}>
                 <span>Send roster{team > 0 && <span className="font-normal"> · {going} staff</span>}</span>
                 {!inline && <span className="text-[11.5px] font-normal">{team === 0 ? 'Assign staff first' : '6 s to cancel after you press'}</span>}
               </button>
@@ -439,6 +458,7 @@ export function EventPanel({
               <span aria-hidden className="shrink-0 text-muted">›</span>
             </button>
           )}
+          {event.rosterSentAt && <p className={cx('text-[11px] text-muted', inline ? 'col-span-2 -mt-0.5' : 'mt-1.5')}>Roster first sent {stamp12(event.rosterSentAt)}</p>}
         </div>
         {/* management notes: in the day view they open in a sheet over the page; in the side panel they are written out */}
         {inline ? null : (
@@ -576,43 +596,51 @@ function HoldRemove({ enabled = true, label, onRemove, children }: { enabled?: b
   )
 }
 
+/** A bar you press and hold for two seconds. Lifting early, or moving more than 8 px, cancels. Mouse and touch. */
+function HoldButton({ onHold, disabled, title, className, children }: { onHold: () => void; disabled?: boolean; title?: string; className?: string; children: ReactNode }) {
+  const press = useRef<{ t: number; x: number; y: number } | null>(null)
+  const [holding, setHolding] = useState(false)
+  const end = () => { if (press.current) window.clearTimeout(press.current.t); press.current = null; setHolding(false) }
+  useEffect(() => end, [])
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      title={title}
+      style={{ touchAction: 'none' }}
+      onPointerDown={(e) => {
+        if (disabled || (e.pointerType === 'mouse' && e.button !== 0)) return
+        end()
+        e.currentTarget.setPointerCapture(e.pointerId)
+        press.current = { x: e.clientX, y: e.clientY, t: window.setTimeout(() => { press.current = null; setHolding(false); onHold() }, 2000) }
+        setHolding(true)
+      }}
+      onPointerMove={(e) => { if (press.current && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > 8) end() }}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onContextMenu={(e) => e.preventDefault()}
+      className={cx(className, 'select-none [-webkit-touch-callout:none] [-webkit-user-select:none] transition-[transform,box-shadow]', holding && 'scale-[.98] ring-2 ring-ok/40', disabled && 'cursor-default')}
+    >
+      {children}
+    </button>
+  )
+}
+
 /**
  * Team slots: numbered, drag a name to any slot, × to remove.
  * Each chip is coloured by that person's reply: plain = not sent yet, yellow = sent and awaiting their reply (the same
  * yellow as the event's "Awaiting reply" badge), green = confirmed, red = declined.
- * Press and hold a chip for two seconds to text that one person their roster; a six-second countdown lets you cancel.
+ * Press and hold a chip for two seconds to text that one person their roster: the Send roster bar at the bottom of the
+ * panel counts down six seconds, with Cancel, exactly like sending to the whole team.
+ * On a touch screen (phone, iPad) the chip is moved with our own pointer handling rather than the browser's drag and
+ * drop: iOS starts a native drag after half a second, which would swallow the two-second hold.
  */
-function TeamSlots({ event, staff, onRemove, onReorder, onSend, onFill }: { event: Event; staff: Staff[]; onRemove: (id: string) => void; onReorder: (order: string[]) => void; onSend: (id: string) => void; onFill: () => void }) {
+const COARSE = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches
+function TeamSlots({ event, staff, onRemove, onReorder, onHold, pending, onFill }: { event: Event; staff: Staff[]; onRemove: (id: string) => void; onReorder: (order: string[]) => void; onHold: (id: string) => void; pending: string | null; onFill: () => void }) {
   const [dragging, setDragging] = useState<string | null>(null)
   const [over, setOver] = useState<number | null>(null)
   const team = event.runSheet.team
   // No empty circles: the row is just the people on the event, then one + button. Add as many as you like.
-
-  // hold-to-send: the press timer, then the cancel countdown, for one chip at a time
-  const hold = useRef<{ id: string; t: number; x: number; y: number } | null>(null)
-  const [holding, setHolding] = useState<string | null>(null)
-  const [sending, setSending] = useState<{ id: string; left: number } | null>(null)
-  const tick = useRef<number | null>(null)
-  const cancelSending = () => { if (tick.current != null) window.clearInterval(tick.current); tick.current = null; setSending(null) }
-  const beginCountdown = (id: string) => {
-    cancelSending()
-    let left = 6
-    setSending({ id, left })
-    tick.current = window.setInterval(() => {
-      left -= 1
-      if (left <= 0) { cancelSending(); onSend(id) } else setSending({ id, left })
-    }, 1000)
-  }
-  const pressStart = (id: string, e: React.PointerEvent) => {
-    if (sending || (e.target as HTMLElement).closest('button')) return
-    endPress()
-    hold.current = { id, x: e.clientX, y: e.clientY, t: window.setTimeout(() => { hold.current = null; setHolding(null); beginCountdown(id) }, 2000) }
-    setHolding(id)
-  }
-  const endPress = () => { if (hold.current) window.clearTimeout(hold.current.t); hold.current = null; setHolding(null) }
-  const pressMove = (e: React.PointerEvent) => { if (hold.current && Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > 8) endPress() }
-  useEffect(() => () => { endPress(); cancelSending() }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { endPress(); cancelSending() }, [event.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const moveTo = (id: string, index: number) => {
     const from = team.indexOf(id)
@@ -622,8 +650,52 @@ function TeamSlots({ event, staff, onRemove, onReorder, onSend, onFill }: { even
     if (next.join() !== team.join()) onReorder(next)
   }
 
+  // Press: a 2 s timer for hold-to-send, cancelled by lifting the finger or moving more than 8 px.
+  // On touch, moving instead becomes a drag: the chip follows the finger and lands on the slot it's over.
+  const press = useRef<{ id: string; t: number; x: number; y: number; drag: boolean } | null>(null)
+  const [holding, setHolding] = useState<string | null>(null)
+  const rowRef = useRef<HTMLSpanElement>(null)
+  const slotAt = (x: number, y: number): number | null => {
+    const el = document.elementFromPoint(x, y)?.closest('[data-slot]') as HTMLElement | null
+    return el ? Number(el.dataset.slot) : null
+  }
+  const endPress = () => { if (press.current) window.clearTimeout(press.current.t); press.current = null; setHolding(null) }
+  const onDown = (id: string, e: React.PointerEvent<HTMLSpanElement>) => {
+    if (pending || (e.target as HTMLElement).closest('button')) return
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    endPress()
+    if (COARSE) e.currentTarget.setPointerCapture(e.pointerId)
+    press.current = { id, x: e.clientX, y: e.clientY, drag: false, t: window.setTimeout(() => { press.current = null; setHolding(null); onHold(id) }, 2000) }
+    setHolding(id)
+  }
+  const onMove = (e: React.PointerEvent<HTMLSpanElement>) => {
+    const p = press.current
+    if (!p) return
+    if (!p.drag) {
+      if (Math.hypot(e.clientX - p.x, e.clientY - p.y) <= 8) return
+      window.clearTimeout(p.t)
+      setHolding(null)
+      if (!COARSE) { press.current = null; return } // the mouse uses the browser's own drag and drop
+      p.drag = true
+      setDragging(p.id)
+    }
+    setOver(slotAt(e.clientX, e.clientY))
+  }
+  const onUp = (e: React.PointerEvent<HTMLSpanElement>) => {
+    const p = press.current
+    if (p?.drag) {
+      const at = slotAt(e.clientX, e.clientY)
+      if (at != null) moveTo(p.id, at)
+    }
+    endPress()
+    setDragging(null)
+    setOver(null)
+  }
+  useEffect(() => endPress, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { endPress(); setDragging(null); setOver(null) }, [event.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
-    <span className="flex flex-wrap items-center gap-1.5">
+    <span ref={rowRef} className="flex flex-wrap items-center gap-1.5">
       {team.map((id, i) => {
         const s = staff.find((x) => x.id === id)
         const cs = event.crewStatus[id]
@@ -632,59 +704,53 @@ function TeamSlots({ event, staff, onRemove, onReorder, onSend, onFill }: { even
         return (
           <span
             key={id}
+            data-slot={i}
             onDragOver={(e) => { e.preventDefault(); setOver(i) }}
             onDragLeave={() => setOver((o) => (o === i ? null : o))}
             onDrop={(e) => { e.preventDefault(); const d = e.dataTransfer.getData('text/staff') || dragging; if (d) moveTo(d, i); setDragging(null); setOver(null) }}
             className={cx('inline-flex items-center rounded-md transition-shadow', isOver && 'ring-2 ring-ink ring-offset-1')}
           >
-            {sending?.id === id ? (
-              <span className="inline-flex h-[34px] items-center gap-1.5 rounded-md border border-[#f5d58a] bg-[#fff4d6] py-[3px] pr-1 pl-2.5 text-[12.5px] font-semibold text-[#5a3d00] select-none">
-                Sending {s.name.split(' ')[0]} {sending.left}…
-                <button type="button" onClick={cancelSending} className="rounded border border-[#5a3d00]/30 bg-white px-1.5 py-0.5 text-[11.5px] font-semibold hover:bg-[#fff8e6]">Cancel</button>
-              </span>
-            ) : (
-              <span
-                draggable
-                onDragStart={(e) => { endPress(); e.dataTransfer.setData('text/staff', id); e.dataTransfer.effectAllowed = 'move'; setDragging(id) }}
-                onDragEnd={() => { setDragging(null); setOver(null) }}
-                onPointerDown={(e) => pressStart(id, e)}
-                onPointerMove={pressMove}
-                onPointerUp={endPress}
-                onPointerCancel={endPress}
-                onPointerLeave={endPress}
-                onContextMenu={(e) => e.preventDefault()}
-                onKeyDown={(e) => {
-                  if (e.key === 'ArrowLeft' && i > 0) { e.preventDefault(); moveTo(id, i - 1) }
-                  if (e.key === 'ArrowRight' && i < team.length - 1) { e.preventDefault(); moveTo(id, i + 1) }
-                  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); onRemove(id) }
-                }}
-                tabIndex={0}
-                title={`${s.name} · ${crewMeta[cs].label.toLowerCase()} · hold 2 s to send their roster · drag to move`}
-                className={cx(
-                  'inline-flex cursor-grab items-center gap-1.5 rounded-md border py-[3px] pr-1.5 pl-[3px] text-[13px] font-medium transition-[transform,background-color] select-none [-webkit-touch-callout:none] active:cursor-grabbing',
-                  cs === 'confirmed' ? 'border-[#9fd9b3] bg-ok-tint text-ok-ink' : cs === 'sent' ? 'border-[#f0d27a] bg-warn-tint text-warn-ink' : cs === 'declined' ? 'border-[#f0b3b3] bg-bad-tint text-bad-ink' : 'border-[#dcdcd9] bg-surface',
-                  dragging === id && 'opacity-40',
-                  holding === id && 'scale-95 ring-2 ring-ink/30',
-                )}
+            <span
+              draggable={!COARSE}
+              onDragStart={(e) => { endPress(); e.dataTransfer.setData('text/staff', id); e.dataTransfer.effectAllowed = 'move'; setDragging(id) }}
+              onDragEnd={() => { setDragging(null); setOver(null) }}
+              onPointerDown={(e) => onDown(id, e)}
+              onPointerMove={onMove}
+              onPointerUp={onUp}
+              onPointerCancel={onUp}
+              onContextMenu={(e) => e.preventDefault()}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowLeft' && i > 0) { e.preventDefault(); moveTo(id, i - 1) }
+                if (e.key === 'ArrowRight' && i < team.length - 1) { e.preventDefault(); moveTo(id, i + 1) }
+                if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); onRemove(id) }
+              }}
+              tabIndex={0}
+              title={`${s.name} · ${crewMeta[cs].label.toLowerCase()} · hold 2 s to send their roster · drag to move`}
+              style={COARSE ? { touchAction: 'none' } : undefined}
+              className={cx(
+                'inline-flex cursor-grab items-center gap-1.5 rounded-md border py-[3px] pr-1.5 pl-[3px] text-[13px] font-medium transition-[transform,background-color,box-shadow] select-none [-webkit-touch-callout:none] [-webkit-user-select:none] active:cursor-grabbing',
+                cs === 'confirmed' ? 'border-[#9fd9b3] bg-ok-tint text-ok-ink' : cs === 'sent' ? 'border-[#f0d27a] bg-warn-tint text-warn-ink' : cs === 'declined' ? 'border-[#f0b3b3] bg-bad-tint text-bad-ink' : 'border-[#dcdcd9] bg-surface',
+                dragging === id && 'opacity-40',
+                holding === id && 'scale-95 ring-2 ring-ink/30',
+                pending === id && 'border-[#f5d58a] bg-[#fff4d6] text-[#5a3d00] ring-2 ring-[#f5d58a] animate-pulse',
+              )}
+            >
+              <span className="ml-1 w-3 text-center text-[10px] text-faint tabular-nums">{i + 1}</span>
+              <Avatar name={s.name} src={s.photoUrl} size={26} tone={s.photoUrl || cs === 'confirmed' ? undefined : cs === 'declined' ? 'declined' : 'unconfirmed'} />
+              {s.name.split(' ')[0]}
+              <button
+                type="button"
+                aria-label={`Remove ${s.name} from this event`}
+                onClick={(e) => { e.stopPropagation(); onRemove(id) }}
+                className="ml-0.5 inline-flex size-5 items-center justify-center rounded text-[13px] leading-none text-muted hover:bg-bad-tint hover:text-bad-ink"
               >
-                <span className="ml-1 w-3 text-center text-[10px] text-faint tabular-nums">{i + 1}</span>
-                <Avatar name={s.name} src={s.photoUrl} size={26} tone={s.photoUrl || cs === 'confirmed' ? undefined : cs === 'declined' ? 'declined' : 'unconfirmed'} />
-                {s.name.split(' ')[0]}
-                {s.roles.includes('drive') && <span className="text-[10px] text-muted">drives</span>}
-                <button
-                  type="button"
-                  aria-label={`Remove ${s.name} from this event`}
-                  onClick={(e) => { e.stopPropagation(); onRemove(id) }}
-                  className="ml-0.5 inline-flex size-5 items-center justify-center rounded text-[13px] leading-none text-muted hover:bg-bad-tint hover:text-bad-ink"
-                >
-                  ×
-                </button>
-              </span>
-            )}
+                ×
+              </button>
+            </span>
           </span>
         )
       })}
-      <button type="button" onClick={onFill} aria-label="Add someone to the team" title="Add someone" className="inline-flex size-8 items-center justify-center rounded-full border border-[#dcdcd9] bg-surface text-[16px] leading-none font-semibold hover:border-ink">
+      <button type="button" data-slot={team.length} onClick={onFill} aria-label="Add someone to the team" title="Add someone" className="inline-flex size-8 items-center justify-center rounded-full border border-[#dcdcd9] bg-surface text-[16px] leading-none font-semibold hover:border-ink">
         +
       </button>
     </span>
