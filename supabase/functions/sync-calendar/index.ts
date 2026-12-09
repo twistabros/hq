@@ -128,7 +128,7 @@ function parseHints(title: string, trailers: { id: string; name: string }[]): { 
 }
 
 function stripHtml(s: string): string {
-  return s.replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim()
+  return s.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|h[1-6])>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim()
 }
 
 async function driveFromWarehouse(origin: string, dest: string): Promise<{ km: number; mins: number } | null> {
@@ -330,7 +330,7 @@ Deno.serve(async (req) => {
     const cars = (carRows ?? []) as { id: string; name: string; tows: 'large' | 'small' | 'none' }[]
     const { data: lightRows } = await db.from('equipment').select('id, name').eq('kind', 'lights').order('name')
     const lightsKit = (lightRows ?? []) as { id: string; name: string }[]
-    const { data: existing } = await db.from('events').select('id, gcal_id, title, date, start_time, end_time, venue, address, km, mins, cancelled, removed_at, trailer_id, trailer_custom, car_id, car_custom, crowd, arrival, leave_time, lights, priority_notes, needed_crew, auto_plan').not('gcal_id', 'is', null)
+    const { data: existing } = await db.from('events').select('id, gcal_id, title, date, start_time, end_time, venue, address, km, mins, cancelled, removed_at, trailer_id, trailer_custom, car_id, car_custom, crowd, arrival, leave_time, lights, priority_notes, management_notes, needed_crew, auto_plan').not('gcal_id', 'is', null)
     const byG = new Map((existing ?? []).map((e: any) => [e.gcal_id, e]))
 
     // what each day already has booked, so auto-picks never double up (manual events count too)
@@ -451,7 +451,7 @@ Deno.serve(async (req) => {
         if (error) throw new Error(`insert ${row.title}: ${error.message}`)
         state.added++
       } else {
-        const changed = prev.title !== row.title || prev.date !== row.date || String(prev.start_time).slice(0, 5) !== row.start_time || String(prev.end_time).slice(0, 5) !== row.end_time || prev.address !== row.address || prev.cancelled !== hints.cancelled || (!prev.trailer_id && !prev.trailer_custom && hints.trailerIds.length > 0) || (hints.vans > 1 && (prev.needed_crew ?? 3) === 3)
+        const changed = prev.title !== row.title || prev.date !== row.date || String(prev.start_time).slice(0, 5) !== row.start_time || String(prev.end_time).slice(0, 5) !== row.end_time || prev.address !== row.address || String(prev.management_notes ?? '') !== String(row.management_notes ?? '') || prev.cancelled !== hints.cancelled || (!prev.trailer_id && !prev.trailer_custom && hints.trailerIds.length > 0) || (hints.vans > 1 && (prev.needed_crew ?? 3) === 3)
         const filled = plan(prev, { ...row, mins: prev.mins }, String(row.management_notes ?? ''))
         if (dry) { if (Object.keys(filled).length) { state.planned++; state.preview.push({ title: row.title, date: row.date, ...filled }) } continue }
         if (!changed && Object.keys(filled).length) {
@@ -461,7 +461,7 @@ Deno.serve(async (req) => {
         }
         if (changed) {
           // never touch the run sheet; refresh what the calendar owns (auto-plan only fills empty fields)
-          const patch: Record<string, unknown> = { title: row.title, date: row.date, start_time: row.start_time, end_time: row.end_time, venue: row.venue, address: row.address, suburb: row.suburb, cancelled: hints.cancelled }
+          const patch: Record<string, unknown> = { title: row.title, date: row.date, start_time: row.start_time, end_time: row.end_time, venue: row.venue, address: row.address, suburb: row.suburb, management_notes: row.management_notes, cancelled: hints.cancelled }
           if (!prev.trailer_id && !prev.trailer_custom && hints.trailerIds.length) { patch.trailer_id = hints.trailerIds[0]; patch.trailer_extra = hints.trailerIds.slice(1) }
           if (!prev.priority_notes && row.priority_notes) patch.priority_notes = row.priority_notes
           if (row.needed_crew && (prev.needed_crew ?? 2) === 2) patch.needed_crew = row.needed_crew
