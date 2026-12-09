@@ -204,20 +204,17 @@ export function EventPanel({
                 onFill={() => onAssign('staff')}
               />
             </div>
+            {/* Leave: the time box is the same 88px as the Potato / Price boxes; the reminder stays on one line and shrinks to fit */}
             <div className={row}>
               <span className={permanent ? lbl : lbl.replace('text-ink-2', 'text-[#b42318]')}>{permanent ? 'Arrive' : 'Leave'}</span>
-              <span className="flex items-center gap-2">
+              <span className="flex min-w-0 items-center gap-2">
                 <DraftInput
                   type="time"
                   value={event.runSheet.leave ?? ''}
                   onCommit={(v) => setRunSheet(event.id, { leave: v || null })}
-                  className={cx(inputCls, 'h-7 w-[114px] min-w-0 shrink-0 appearance-none px-1.5 text-[12.5px] font-semibold', !permanent && 'text-[#b42318] [&::-webkit-datetime-edit]:text-[#b42318]')}
+                  className={cx(inputCls, 'w-[88px] min-w-0 shrink-0 appearance-none px-1.5 text-center text-[12.5px] font-semibold [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-date-and-time-value]:text-center', !permanent && 'text-[#b42318] [&::-webkit-datetime-edit]:text-[#b42318]')}
                 />
-                {!permanent && (
-                  <span className="min-w-0 text-[10.5px] leading-tight text-muted">
-                    Exit warehouse · 5 min late = 1 hr unpaid
-                  </span>
-                )}
+                {!permanent && <FitText text="5 min late = 1 hr unpaid" min={9} className="flex-1 text-[10.5px] text-muted" />}
               </span>
             </div>
             {/* Trailer and Car on one line. Each side takes only the room it needs; when the two don't fit, the names shrink (FitText) rather than wrap. */}
@@ -335,22 +332,22 @@ export function EventPanel({
             </div>
             {/* Lights and Generator side by side, each with its label on top and the box underneath */}
             {!permanent && (
-            <div className="grid grid-cols-2 gap-3 border-t border-line-2 pt-2 pb-1">
-              <label className="flex min-w-0 flex-col gap-1">
+            <div className="flex flex-wrap items-end gap-x-3 gap-y-1 border-t border-line-2 pt-2 pb-1">
+              <label className="flex flex-col gap-1">
                 <span className={lbl}>Lights</span>
                 <DraftInput
                   type="text"
                   value={event.runSheet.lights ?? ''}
                   onCommit={(v) => setRunSheet(event.id, { lights: v === '' ? null : v })}
-                  className={cx(inputCls, 'h-7 w-full min-w-0')}
+                  className={cx(inputCls, 'w-[88px] min-w-0')}
                 />
               </label>
-              <label className="flex min-w-0 flex-col gap-1">
+              <label className="flex flex-col gap-1">
                 <span className={lbl}>Generator</span>
                 {!genNeeded && event.runSheet.generatorId === null ? (
                   <button
                     type="button"
-                    className="inline-flex h-7 w-full items-center rounded-md bg-surface-3 px-2 text-[11.5px] font-medium whitespace-nowrap text-muted hover:text-ink"
+                    className="inline-flex h-8 w-[88px] items-center rounded-md bg-surface-3 px-2 text-[11.5px] font-medium whitespace-nowrap text-muted hover:text-ink"
                     title="These trailers run without power. Tap to type a generator anyway."
                     onClick={() => setRunSheet(event.id, { generatorId: '' })}
                   >
@@ -363,7 +360,7 @@ export function EventPanel({
                     value={event.runSheet.generatorId ?? ''}
                     placeholder={genNeeded ? 'Which one?' : 'Not needed'}
                     onCommit={(v) => setRunSheet(event.id, { generatorId: v === '' ? null : v })}
-                    className={cx(inputCls, 'h-7 w-full min-w-0', event.runSheet.generatorId && NO_GENERATOR.test(event.runSheet.generatorId) && 'text-muted')}
+                    className={cx(inputCls, 'w-[88px] min-w-0', event.runSheet.generatorId && NO_GENERATOR.test(event.runSheet.generatorId) && 'text-muted')}
                   />
                 )}
                 <datalist id={`gen-options-${event.id}`}>
@@ -371,10 +368,12 @@ export function EventPanel({
                   <option value="Venue power" />
                 </datalist>
               </label>
-              {gen && !gen.returned && <span className="col-span-2 text-[11px] text-bad-ink">Generator not back in warehouse · {gen.where}</span>}
+              {/* the filled count shares the line, bottom-right */}
+              <span className="ml-auto self-end pb-1.5 text-[11px] leading-none font-medium text-muted">{filled} of 7 filled</span>
+              {gen && !gen.returned && <span className="basis-full text-[11px] text-bad-ink">Generator not back in warehouse · {gen.where}</span>}
             </div>
             )}
-            <p className="text-right text-[11px] leading-none"><span className="inline-block py-1 font-medium text-muted">{filled} of 7 filled</span></p>
+            {permanent && <p className="text-right text-[11px] leading-none"><span className="inline-block py-1 font-medium text-muted">{filled} of 7 filled</span></p>}
           </div>
         </div>
 
@@ -863,7 +862,7 @@ function NotesView({ text, onEdit, fromCalendar }: { text: string; onEdit: () =>
 }
 
 /** The full name, always: when the box is too narrow the text shrinks (down to 8.5px) instead of being cut off. */
-function FitText({ text, className }: { text: string; className?: string }) {
+function FitText({ text, className, min = 8.5 }: { text: string; className?: string; min?: number }) {
   const ref = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
     const el = ref.current
@@ -873,7 +872,7 @@ function FitText({ text, className }: { text: string; className?: string }) {
       el.style.fontSize = ''
       let size = parseFloat(getComputedStyle(el).fontSize) || 12
       // a hair of slack so sub-pixel rounding never leaves the last letter clipped
-      while (el.scrollWidth > el.clientWidth + 0.5 && size > 8.5) {
+      while (el.scrollWidth > el.clientWidth + 0.5 && size > min) {
         size -= 0.5
         el.style.fontSize = `${size}px`
       }
@@ -883,6 +882,6 @@ function FitText({ text, className }: { text: string; className?: string }) {
     ro.observe(el)
     if (el.parentElement) ro.observe(el.parentElement)
     return () => { ro.disconnect(); cancelAnimationFrame(raf) }
-  }, [text])
+  }, [text, min])
   return <span ref={ref} className={cx('block min-w-0 truncate leading-[1.35]', className)}>{text}</span>
 }
