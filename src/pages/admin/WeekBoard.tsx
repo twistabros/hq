@@ -461,7 +461,7 @@ export function WeekBoard() {
               {days.map((d) => {
                 const weekend = parse(d).getDay() === 0 || parse(d).getDay() === 6
                 return (
-                  <div key={d} className={cx('@container flex min-w-0 flex-col border-l border-line-2 first:border-l-0', view === 'days' && span === 1 ? 'w-full gap-10 pt-8 pb-6' : 'gap-2 p-2', weekend && !(view === 'days' && span === 1) && 'bg-[#fcfcfa]')}>
+                  <div key={d} className={cx('@container flex min-w-0 flex-col border-l border-line-2 first:border-l-0', view === 'days' && span === 1 ? 'w-full gap-10 pt-10 pb-6' : 'gap-2 p-2', weekend && !(view === 'days' && span === 1) && 'bg-[#fcfcfa]')}>
                     {byDay[d].length === 0 && <p className="mt-6 text-center text-[11.5px] text-faint">No events</p>}
                     {view === 'days' && span === 1
                       ? /* Day view: every event written out in full, one after another. Nothing to tap into. */
