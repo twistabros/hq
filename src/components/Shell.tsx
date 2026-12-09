@@ -73,11 +73,11 @@ export function Shell() {
           menu ? 'flex' : 'hidden',
         )}
       >
-        <div className="hidden items-center gap-2.5 px-2 pt-1 pb-3.5 md:flex">
+        <div className="-mx-2.5 -mt-3.5 mb-2.5 hidden items-center gap-2.5 border-b border-[#e6e600] bg-[#FFFF00] px-4 py-3 text-[#111111] md:flex">
           <img src="/logo.png" alt="Twista Bro’s" className="size-8 object-contain" />
           <div className="flex flex-col leading-tight">
-            <span className="text-[13px] font-bold tracking-tight">Twista Bro’s</span>
-            <span className="text-[11px] text-muted">HQ · Melbourne</span>
+            <span className="text-[13px] font-bold tracking-tight">Twista Bro’s HQ</span>
+            <span className="text-[11px] text-[#5a5a00]">Melbourne</span>
           </div>
         </div>
 
