@@ -211,7 +211,7 @@ export function EventPanel({
                 />
                 {!permanent && (
                   <span className="min-w-0 text-[10.5px] leading-tight text-muted">
-                    Exit warehouse · 5 min late = 1 h unpaid
+                    Exit warehouse · 5 min late = 1 hr unpaid
                   </span>
                 )}
               </span>
