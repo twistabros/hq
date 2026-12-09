@@ -831,13 +831,16 @@ export function fixedArrive(e: Pick<Event, 'title' | 'date'>): string | null {
   return null
 }
 
-/** Permanent sites are pinned to the top of their day. Dandenong Market is always event number 1. */
+/** A permanent site (Dandenong Market) goes first when it shares a start time with another event. */
 export const isPermanentSite = (e: Pick<Event, 'title'>) => /dandenong\s+market/i.test(e.title)
 /** Order of events within a day: permanent site first, then by start time. Used everywhere events are listed or numbered. */
-export function byDayOrder(a: Pick<Event, 'title' | 'start'>, b: Pick<Event, 'title' | 'start'>): number {
+export function byDayOrder(a: Pick<Event, 'id' | 'title' | 'start' | 'end'>, b: Pick<Event, 'id' | 'title' | 'start' | 'end'>): number {
+  // Earliest start first: that event is number 1, the latest start is last. A permanent site (Dandenong Market)
+  // only wins a tie. Ties are broken all the way down to the id, so two events starting at the same time keep the
+  // same order on every refresh instead of swapping places.
   const pa = isPermanentSite(a) ? 0 : 1
   const pb = isPermanentSite(b) ? 0 : 1
-  return pa - pb || a.start.localeCompare(b.start)
+  return a.start.localeCompare(b.start) || pa - pb || a.end.localeCompare(b.end) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id)
 }
 
 export function isCustom(id: string | null | undefined): boolean {

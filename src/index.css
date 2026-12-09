@@ -66,3 +66,21 @@ textarea {
 
 /* iPhone: Safari used to zoom the whole page in when a small text box was tapped. That is now stopped by
    maximum-scale=1 on the viewport (index.html), so boxes can keep their normal, smaller text. */
+
+/* Phones and tablets: a long press on the run sheet never selects text or pops a sheet, so press-and-hold
+   (send a roster) is never hijacked. Boxes you type in still select text normally. */
+@media (pointer: coarse) {
+  aside,
+  aside * {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  aside input,
+  aside textarea,
+  aside input *,
+  aside textarea * {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}

@@ -344,7 +344,7 @@ export function WeekBoard() {
 
         <section
           className="min-h-0 flex-1 overflow-auto px-4 pt-3 pb-6 md:px-6"
-          onTouchStart={(e) => { boardTouch.current = null; if (view === 'days' && !(e.target as HTMLElement).closest('input, textarea, select, button, a, [draggable="true"]')) { const t = e.touches[0]; boardTouch.current = { x: t.clientX, y: t.clientY } } }}
+          onTouchStart={(e) => { boardTouch.current = null; if (view === 'days' && !(e.target as HTMLElement).closest('input, textarea, select, button, a, [draggable="true"], [data-chip], [data-bubble]')) { const t = e.touches[0]; boardTouch.current = { x: t.clientX, y: t.clientY } } }}
           onTouchEnd={(e) => {
             const s0 = boardTouch.current
             boardTouch.current = null

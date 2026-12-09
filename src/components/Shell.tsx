@@ -151,7 +151,7 @@ export function Shell() {
             )}
           </div>
           <div className={cx('px-2.5 pb-1 text-[10.5px]', storeError ? 'text-bad-ink' : 'text-faint')} title={storeError ?? ''}>
-            {storeError ? 'Save failed · check connection' : lastSync ? `Live · synced ${lastSync.slice(11)}` : ''}
+            {storeError ? 'Save failed · check connection' : lastSync ? `Live · synced ${lastSync.slice(11)}` : ''}{` · v${__BUILD__}`}
           </div>
         </div>
       </aside>
