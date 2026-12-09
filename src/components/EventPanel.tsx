@@ -378,7 +378,7 @@ export function EventPanel({
               {gen && !gen.returned && <span className="col-span-2 text-[11px] text-bad-ink">Generator not back in warehouse · {gen.where}</span>}
             </div>
             )}
-            <p className="text-right text-[11px] leading-none"><span className="inline-block rounded-md bg-[#e3efff] px-1.5 py-1 font-medium text-[#143d7a]">{filled} of 7 filled</span></p>
+            <p className="text-right text-[11px] leading-none"><span className="inline-block rounded-md bg-surface-3 px-1.5 py-1 font-medium text-ink-2">{filled} of 7 filled</span></p>
           </div>
         </div>
 
