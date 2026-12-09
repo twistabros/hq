@@ -375,15 +375,6 @@ export function EventPanel({
                   <option value="Venue power" />
                 </datalist>
               </label>
-              {genNeeded && event.runSheet.generatorId === null && (
-                <span className="col-span-2 -mt-1 flex flex-wrap gap-1.5">
-                  {[...genUnits, 'Venue power'].map((n) => (
-                    <button key={n} type="button" onClick={() => setRunSheet(event.id, { generatorId: n })} className={cx('h-6 rounded-full px-2.5 text-[11px] font-medium', n === 'Venue power' ? 'bg-surface-3 text-ink-2 hover:bg-[#e8e8e4]' : 'bg-yellow/40 text-ink hover:bg-yellow/70')}>
-                      {n}
-                    </button>
-                  ))}
-                </span>
-              )}
               {gen && !gen.returned && <span className="col-span-2 text-[11px] text-bad-ink">Generator not back in warehouse · {gen.where}</span>}
             </div>
             )}
