@@ -333,24 +333,24 @@ export function EventPanel({
                 </span>
               </span>
             </div>
-            {/* Lights and Generator share one line to save space */}
+            {/* Lights and Generator side by side, each with its label on top and the box underneath */}
             {!permanent && (
             <div className="grid grid-cols-2 gap-3 border-t border-line-2 pt-2 pb-1">
-              <label className="flex min-w-0 items-center gap-2">
+              <label className="flex min-w-0 flex-col gap-1">
                 <span className={lbl}>Lights</span>
                 <DraftInput
                   type="text"
                   value={event.runSheet.lights ?? ''}
                   onCommit={(v) => setRunSheet(event.id, { lights: v === '' ? null : v })}
-                  className={cx(inputCls, 'h-7 min-w-0 flex-1')}
+                  className={cx(inputCls, 'h-7 w-full min-w-0')}
                 />
               </label>
-              <label className="flex min-w-0 items-center gap-2">
+              <label className="flex min-w-0 flex-col gap-1">
                 <span className={lbl}>Generator</span>
                 {!genNeeded && event.runSheet.generatorId === null ? (
                   <button
                     type="button"
-                    className="inline-flex h-7 shrink-0 items-center rounded-md bg-surface-3 px-2 text-[11.5px] font-medium whitespace-nowrap text-muted hover:text-ink"
+                    className="inline-flex h-7 w-full items-center rounded-md bg-surface-3 px-2 text-[11.5px] font-medium whitespace-nowrap text-muted hover:text-ink"
                     title="These trailers run without power. Tap to type a generator anyway."
                     onClick={() => setRunSheet(event.id, { generatorId: '' })}
                   >
@@ -363,7 +363,7 @@ export function EventPanel({
                     value={event.runSheet.generatorId ?? ''}
                     placeholder={genNeeded ? 'Which one?' : 'Not needed'}
                     onCommit={(v) => setRunSheet(event.id, { generatorId: v === '' ? null : v })}
-                    className={cx(inputCls, 'h-7 min-w-0 flex-1', event.runSheet.generatorId && NO_GENERATOR.test(event.runSheet.generatorId) && 'text-muted')}
+                    className={cx(inputCls, 'h-7 w-full min-w-0', event.runSheet.generatorId && NO_GENERATOR.test(event.runSheet.generatorId) && 'text-muted')}
                   />
                 )}
                 <datalist id={`gen-options-${event.id}`}>
