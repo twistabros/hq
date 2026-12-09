@@ -222,7 +222,7 @@ export function EventPanel({
             </div>
             {/* Trailer and Car on one line. Each side takes only the room it needs; when the two don't fit, the names shrink (FitText) rather than wrap. */}
             <div className={cx('flex items-center gap-4 border-t border-line-2 py-2', !permanent && 'justify-between')}>
-              <div className="flex min-w-0 items-center gap-2">
+              <div className="flex min-w-0 max-w-max flex-[1_1_0] items-center gap-2">
               <span className={cx(lbl, 'shrink-0')}>Trailer</span>
               {fixedTrailer(event, trailers) ? (
                 <span className="flex flex-wrap items-center gap-2">
@@ -269,7 +269,7 @@ export function EventPanel({
               </div>
             {/* A permanent site (Dandenong Market) has no car, lights or generator to organise. */}
             {!permanent && (
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 max-w-max flex-[1_1_0] items-center gap-2">
               <span className={cx(lbl, 'shrink-0')}>Car</span>
               <span className={cx('flex min-w-0 items-center gap-1.5', (event.extraCars ?? []).length > 0 && 'flex-wrap')}>
                 <HoldRemove
@@ -693,7 +693,7 @@ function TeamSlots({ event, staff, onRemove, onReorder, onSend, onFill }: { even
             onDragOver={(e) => { e.preventDefault(); setOver(i) }}
             onDragLeave={() => setOver((o) => (o === i ? null : o))}
             onDrop={(e) => { e.preventDefault(); const d = e.dataTransfer.getData('text/staff') || dragging; if (d) moveTo(d, i); setDragging(null); setOver(null) }}
-            className={cx('relative flex min-w-0 items-center rounded-md transition-shadow', isOver && 'ring-2 ring-ink ring-offset-1')}
+            className={cx('relative flex min-w-0 max-w-max flex-[1_1_0] items-center rounded-md transition-shadow', isOver && 'ring-2 ring-ink ring-offset-1')}
           >
             <TeamChip
               id={id}
@@ -752,9 +752,9 @@ function TeamSlots({ event, staff, onRemove, onReorder, onSend, onFill }: { even
   const lines: ReactNode[][] = []
   slots.forEach((el, i) => { if (i % 2 === 0) lines.push([el]); else lines[lines.length - 1].push(el) })
   return (
-    <span className="flex max-w-full flex-col items-start gap-1.5">
+    <span className="flex w-full min-w-0 flex-col items-start gap-2.5 pt-1">
       {lines.map((line, k) => (
-        <span key={k} className="flex max-w-full min-w-0 items-center gap-1.5">
+        <span key={k} className="flex w-full min-w-0 items-center gap-1.5">
           {line}
           {k === lines.length - 1 && addBtn}
         </span>
@@ -803,18 +803,16 @@ function TeamChip({ id, index, name, photo, status, open, counting, dimmed, onTa
       title={`${name} · ${crewMeta[status].label.toLowerCase()} · tap to send their roster · drag to move`}
       style={CHIP_CSS}
       className={cx(
-        'flex min-w-0 cursor-pointer items-center gap-1 rounded-md border py-[3px] pr-1 pl-[3px] text-[13px] font-medium transition-[transform,background-color,box-shadow] select-none [-webkit-touch-callout:none] [-webkit-user-drag:none] [-webkit-user-select:none]',
+        'relative flex min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-md border py-[3px] pr-1 pl-[3px] text-[13px] font-medium transition-[transform,background-color,box-shadow] select-none [-webkit-touch-callout:none] [-webkit-user-drag:none] [-webkit-user-select:none]',
         status === 'confirmed' ? 'border-[#9fd9b3] bg-ok-tint text-ok-ink' : status === 'sent' ? 'border-[#f0d27a] bg-warn-tint text-warn-ink' : status === 'declined' ? 'border-[#f0b3b3] bg-bad-tint text-bad-ink' : 'border-[#dcdcd9] bg-surface',
         dimmed && 'opacity-40',
         open && !counting && 'ring-2 ring-ink/40',
         counting && 'border-[#9fd9b3] bg-ok-tint text-ok-ink ring-2 ring-ok/40 animate-pulse',
       )}
     >
-      {/* the order number rides on the photo's corner, so it costs no width: two names always fit on one line */}
-      <span className="relative shrink-0">
-        <Avatar name={name} src={photo} size={26} tone={photo || status === 'confirmed' ? undefined : status === 'declined' ? 'declined' : 'unconfirmed'} />
-        <span className="absolute -bottom-0.5 -left-0.5 inline-flex size-3.5 items-center justify-center rounded-full border border-white bg-surface-3 text-[8.5px] leading-none font-semibold text-ink-2 tabular-nums">{index + 1}</span>
-      </span>
+      {/* the order number sits on the box's top edge, centred, so it costs no width: two names always fit on one line */}
+      <span className="absolute -top-[7px] left-1/2 inline-flex h-[13px] min-w-[15px] -translate-x-1/2 items-center justify-center rounded-full border border-[#dcdcd9] bg-surface px-1 text-[8.5px] leading-none font-semibold text-ink-2 tabular-nums">{index + 1}</span>
+      <span className="shrink-0"><Avatar name={name} src={photo} size={26} tone={photo || status === 'confirmed' ? undefined : status === 'declined' ? 'declined' : 'unconfirmed'} /></span>
       <FitText text={name.split(' ')[0]} />
       <button
         type="button"
@@ -882,6 +880,7 @@ function FitText({ text, className }: { text: string; className?: string }) {
     }
     fit()
     const ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fit) })
+    ro.observe(el)
     if (el.parentElement) ro.observe(el.parentElement)
     return () => { ro.disconnect(); cancelAnimationFrame(raf) }
   }, [text])
