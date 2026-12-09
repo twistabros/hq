@@ -23,7 +23,7 @@ function StageChip({ stage }: { stage: LeadStage }) {
     </span>
   )
 }
-const sourceLabel: Record<LeadSource, string> = { agent: 'via agent', csv: 'CSV', manual: 'typed in' }
+const sourceLabel: Record<LeadSource, string> = { agent: 'via agent', csv: 'CSV', manual: 'typed in', email: 'from inbox' }
 function SourceTag({ source, detail }: { source: LeadSource; detail?: string | null }) {
   return (
     <Tag className={source === 'agent' ? 'bg-[#ede7fb] text-[#4b2a99]' : undefined}>

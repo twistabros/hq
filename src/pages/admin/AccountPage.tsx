@@ -6,6 +6,7 @@ import { Button, Card, CardHeader, Chip, Field, inputCls } from '../../component
 import { AgentKeysCard } from '../../components/AgentKeysCard'
 import { StaffMessagesCard } from '../../components/StaffChat'
 import { EmailSetupCard } from '../../components/EmailSetupCard'
+import { InboxSetupCard } from '../../components/InboxSetupCard'
 
 type Msg = { ok: boolean; text: string } | null
 
@@ -164,6 +165,7 @@ export function AccountPage() {
           </div>
         </Card>
 
+        <InboxSetupCard />
         <EmailSetupCard />
         <StaffMessagesCard />
         <AgentKeysCard />

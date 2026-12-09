@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Event, EventType } from '../data/types'
-import { useStore } from '../store/useStore'
+import { useStore, type EventInput } from '../store/useStore'
 import { TODAY } from '../lib/date'
 import { Button, Field, cx, inputCls } from './ui'
 import { AddressInput } from './AddressInput'
@@ -9,24 +9,24 @@ import { XIcon } from './icons'
 const TYPES: EventType[] = ['Market', 'School', 'Festival', 'Council', 'Corporate', 'Private', 'Cultural']
 
 /** Add or edit an event by hand. Calendar events keep their title/time from Google; everything else is editable. */
-export function EventForm({ event, onClose, onSaved }: { event?: Event; onClose: () => void; onSaved?: (id: string) => void }) {
+export function EventForm({ event, initial, onClose, onSaved }: { event?: Event; /** prefill for a new event (e.g. from an enquiry email) */ initial?: Partial<EventInput>; onClose: () => void; onSaved?: (id: string) => void }) {
   const createEvent = useStore((s) => s.createEvent)
   const updateEvent = useStore((s) => s.updateEvent)
   const deleteEvent = useStore((s) => s.deleteEvent)
   const fromCalendar = event?.source === 'gcal'
   const [f, setF] = useState({
-    title: event?.title ?? '',
-    date: event?.date ?? TODAY,
-    start: event?.start ?? '10:00',
-    end: event?.end ?? '16:00',
-    venue: event?.venue ?? '',
-    address: event?.address ?? '',
-    suburb: event?.suburb ?? '',
-    type: (event?.type ?? 'Market') as EventType,
-    crowd: event?.crowd != null ? String(event.crowd) : '',
+    title: event?.title ?? initial?.title ?? '',
+    date: event?.date ?? initial?.date ?? TODAY,
+    start: event?.start ?? initial?.start ?? '10:00',
+    end: event?.end ?? initial?.end ?? '16:00',
+    venue: event?.venue ?? initial?.venue ?? '',
+    address: event?.address ?? initial?.address ?? '',
+    suburb: event?.suburb ?? initial?.suburb ?? '',
+    type: (event?.type ?? initial?.type ?? 'Market') as EventType,
+    crowd: event?.crowd != null ? String(event.crowd) : initial?.crowd != null ? String(initial.crowd) : '',
     arrival: event?.arrival ?? '',
     closing: event?.closing ?? '',
-    neededCrew: String(event?.neededCrew ?? 2),
+    neededCrew: String(event?.neededCrew ?? initial?.neededCrew ?? 2),
     km: String(event?.km ?? ''),
     mins: String(event?.mins ?? ''),
   })

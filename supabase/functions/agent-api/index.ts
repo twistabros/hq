@@ -215,7 +215,9 @@ const TABLE_COLUMNS: Record<string, string> = {
   settings: 'key, value (json). Keys include automations and warehouse. admin_emails, site_url and agent_inbox are admin-only.',
   staff_chat: 'id, staff_id, at, sender (staff | agent | admin), sender_name, body, handled_at (staff messages: when answered), seen_at (replies: when the staff member saw it). Staff-app chat; prefer get_staff_inbox / reply_to_staff.',
   companies: 'id, name, domain (unique, e.g. example.com.au; filled from website), website, type, suburb, phone, notes, stage (new | contacted | replied | won | lost), source (manual | agent | csv), source_detail, created_at, updated_at. Sales leads; prefer find_leads / upsert_leads.',
-  people: 'id, company_id, first_name, last_name, email (unique, lower-case), phone, role (job title), notes, stage (new | contacted | replied | won | lost), do_not_email, source (manual | agent | csv), source_detail, created_at, updated_at. Sales leads; prefer find_leads / upsert_leads.',
+  people: 'id, company_id, first_name, last_name, email (unique, lower-case), phone, role (job title), notes, stage (new | contacted | replied | won | lost), do_not_email, source (manual | agent | csv | email), source_detail, created_at, updated_at. Sales leads; prefer find_leads / upsert_leads.',
+  mail_threads: 'id (Gmail thread id), subject, snippet, first_at, last_at, last_from, last_from_name, last_direction (in | out), last_inbound_at, last_outbound_at, contact_email, contact_name, person_id, company_id, stage (new | replied | quoted | booked | done | ignore), stage_set_by, event_id, enquiry (json: name, phone, email, date, suburb, crowd, org, details, call), notes, message_count, unread, labels. The business inbox; prefer get_inbox / get_thread / update_thread.',
+  mail_messages: 'id (Gmail message id), thread_id, at, direction (in = from a customer, out = sent by Twista Bro’s or its bots), from_email, from_name, to_emails, cc_emails, subject, snippet, body (plain text, quoted history removed), has_attachments, labels. Read-only copy of email.',
 }
 const TABLES = Object.keys(TABLE_COLUMNS)
 const TABLE_DOC = 'Tables and columns:\n' + TABLES.map((t) => `- ${t}: ${TABLE_COLUMNS[t]}`).join('\n')
@@ -749,6 +751,66 @@ const tools: Tool[] = [
     },
   },
 
+  // ----- inbox (copy of the business mailbox) -----
+  {
+    name: 'get_inbox', scope: 'read',
+    description: 'Conversations from the business inbox (hello@ copied to Gmail), newest first, with the parsed enquiry, the matched person / company and any linked event. filter "needs_you" = a customer wrote and nobody has replied for 2+ hours; "new" = latest message is from the customer; "replied" = latest is ours. Threads sync in every 2 minutes; HQ never sends email itself.',
+    parameters: { type: 'object', properties: {
+      filter: { type: 'string', enum: ['needs_you', 'new', 'replied', 'quoted', 'booked', 'done', 'all'], description: 'Default needs_you.' },
+      search: { type: 'string', description: 'Part of a subject, name, email, school or suburb.' },
+      since: { ...DATE, description: 'Only threads with activity on/after this date.' },
+      limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Default 50.' },
+    } },
+    async run(a, { db }) {
+      const f = a.filter ?? 'needs_you'
+      let q = db.from('mail_threads').select('*, person:people(id, first_name, last_name, phone), company:companies(id, name, type, suburb), event:events(id, title, date, start_time, suburb)').order('last_at', { ascending: false })
+      if (f === 'needs_you') q = q.eq('stage', 'new').eq('last_direction', 'in').lt('last_inbound_at', new Date(Date.now() - 2 * 3600e3).toISOString())
+      else if (f !== 'all') q = q.eq('stage', f)
+      else q = q.neq('stage', 'ignore')
+      if (a.since) q = q.gte('last_at', `${a.since}T00:00:00+10:00`)
+      const s = (a.search ?? '').replace(/[,()%*]/g, ' ').trim().toLowerCase()
+      if (s) q = q.or(`subject.ilike.*${s}*,contact_name.ilike.*${s}*,contact_email.ilike.*${s}*,snippet.ilike.*${s}*`)
+      const rows = must(await q.limit(a.limit ?? 50)) as any[]
+      return { count: rows.length, filter: f, threads: rows.map(({ labels: _l, ...t }) => t) }
+    },
+  },
+  {
+    name: 'get_thread', scope: 'read',
+    description: 'One inbox conversation in full: the thread (enquiry, stage, notes, links) and every message with its text, oldest first.',
+    parameters: { type: 'object', properties: { thread_id: { type: 'string' } }, required: ['thread_id'] },
+    async run(a, { db }) {
+      const t = must(await db.from('mail_threads').select('*, person:people(id, first_name, last_name, phone, email), company:companies(id, name, type, suburb, phone), event:events(id, title, date, start_time, end_time, suburb)').eq('id', a.thread_id).maybeSingle()) ?? fail('no such thread')
+      const messages = must(await db.from('mail_messages').select('id, at, direction, from_email, from_name, to_emails, cc_emails, subject, body, has_attachments').eq('thread_id', a.thread_id).order('at'))
+      return { thread: t, messages }
+    },
+  },
+  {
+    name: 'update_thread', scope: 'write',
+    description: 'Update an inbox conversation: set its stage (quoted / booked / done / ignore…), add notes, link it to an event (event_id, e.g. one you just created with create_event), correct the parsed enquiry, or mark it read. Only the fields you pass change.',
+    parameters: { type: 'object', properties: {
+      thread_id: { type: 'string' },
+      stage: { type: 'string', enum: ['new', 'replied', 'quoted', 'booked', 'done', 'ignore'] },
+      notes: { type: 'string', description: 'Replaces the notes.' },
+      event_id: { type: 'string', description: 'Link to this event; pass "" to unlink.' },
+      enquiry: { type: 'object', description: 'Merged into the parsed enquiry: {name, phone, email, date (YYYY-MM-DD), suburb, crowd, org, details}.' },
+      unread: { type: 'boolean' },
+    }, required: ['thread_id'] },
+    async run(a, c) {
+      const cur = must(await c.db.from('mail_threads').select('id, enquiry').eq('id', a.thread_id).maybeSingle()) ?? fail('no such thread')
+      const patch: Args = {}
+      if (a.stage) { patch.stage = a.stage; patch.stage_set_by = `agent:${c.key.name}` }
+      if (a.notes !== undefined) patch.notes = String(a.notes)
+      if (a.event_id !== undefined) {
+        if (a.event_id) await getEvent(c.db, a.event_id)
+        patch.event_id = a.event_id || null
+      }
+      if (a.enquiry && typeof a.enquiry === 'object') patch.enquiry = { ...(cur.enquiry ?? {}), ...a.enquiry, manual: true }
+      if (a.unread !== undefined) patch.unread = !!a.unread
+      if (!Object.keys(patch).length) fail('nothing to change')
+      return { thread: must(await c.db.from('mail_threads').update(patch).eq('id', a.thread_id).select('*').single()) }
+    },
+  },
+
   // ----- any table, any column -----
   {
     name: 'query_records', scope: 'read',
@@ -903,7 +965,7 @@ async function mcp(c: Ctx, msg: any): Promise<unknown | null> {
         protocolVersion: MCP_VERSIONS.includes(v) ? v : MCP_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER,
-        instructions: 'Twista Bro’s HQ: rostering for a hot-chip food-truck business in Melbourne. Dates are YYYY-MM-DD, times HH:MM, Melbourne local. Use the specific tools for everyday rostering; query_records / create_records / update_records / delete_records reach every table and column (staff, trailers, cars, equipment, events, crew, availability, messages, maintenance, settings). Messaging tools and new messages rows text real staff. Staff message Twista Bro’s from the staff app: check get_staff_inbox and answer each person with reply_to_staff (it appears in their app). For anything you cannot sort out (pay, complaints, emergencies, injuries), tell them a manager will be in touch and reply with keep_open: true so the admins follow up.',
+        instructions: 'Twista Bro’s HQ: rostering for a hot-chip food-truck business in Melbourne. Dates are YYYY-MM-DD, times HH:MM, Melbourne local. Use the specific tools for everyday rostering; query_records / create_records / update_records / delete_records reach every table and column (staff, trailers, cars, equipment, events, crew, availability, messages, maintenance, settings). Messaging tools and new messages rows text real staff. Customer email lives in the Inbox (get_inbox / get_thread / update_thread): HQ only reads it, so reply through your own email channel, then set the thread’s stage and link the event. Staff message Twista Bro’s from the staff app: check get_staff_inbox and answer each person with reply_to_staff (it appears in their app). For anything you cannot sort out (pay, complaints, emergencies, injuries), tell them a manager will be in touch and reply with keep_open: true so the admins follow up.',
       })
     }
     case 'ping': return ok({})

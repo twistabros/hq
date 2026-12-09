@@ -163,3 +163,9 @@ export const LeadsIcon = (p: P) => (
     <path d="M2.5 20c.7-3.6 3.3-5.8 6.5-5.8s5.8 2.2 6.5 5.8M16 4.6a3.5 3.5 0 010 6.8M18 14.6c1.9.8 3.1 2.7 3.5 5.4" />
   </svg>
 )
+export const MailIcon = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="m3.5 7 8.5 6.5L20.5 7" />
+  </svg>
+)

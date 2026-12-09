@@ -209,7 +209,7 @@ export const WAREHOUSE = {
 
 export type LeadStage = 'new' | 'contacted' | 'replied' | 'won' | 'lost'
 export const LEAD_STAGES: LeadStage[] = ['new', 'contacted', 'replied', 'won', 'lost']
-export type LeadSource = 'manual' | 'agent' | 'csv'
+export type LeadSource = 'manual' | 'agent' | 'csv' | 'email'
 
 export interface Company {
   id: string
@@ -240,4 +240,50 @@ export interface Person {
   source: LeadSource
   sourceDetail: string | null
   createdAt: string
+}
+
+/* ---------- Inbox (Gmail copy of the business mailbox) ---------- */
+export type MailStage = 'new' | 'replied' | 'quoted' | 'booked' | 'done' | 'ignore'
+export const MAIL_STAGES: MailStage[] = ['new', 'replied', 'quoted', 'booked', 'done', 'ignore']
+export interface Enquiry {
+  name?: string; phone?: string; email?: string; date?: string; date_text?: string; suburb?: string; crowd?: number; org?: string; details?: string; call?: string
+  /** edited by hand in HQ: the sync leaves it alone */
+  manual?: boolean
+}
+export interface MailThread {
+  id: string
+  subject: string
+  snippet: string
+  firstAt: string | null
+  lastAt: string
+  lastFrom: string | null
+  lastFromName: string | null
+  lastDirection: 'in' | 'out' | null
+  lastInboundAt: string | null
+  lastOutboundAt: string | null
+  contactEmail: string | null
+  contactName: string | null
+  personId: string | null
+  companyId: string | null
+  stage: MailStage
+  stageSetBy: string | null
+  eventId: string | null
+  enquiry: Enquiry
+  notes: string
+  messageCount: number
+  unread: boolean
+  labels: string[]
+}
+export interface MailMessage {
+  id: string
+  threadId: string
+  at: string
+  direction: 'in' | 'out'
+  fromEmail: string | null
+  fromName: string | null
+  to: string[]
+  cc: string[]
+  subject: string
+  body: string
+  hasAttachments: boolean
 }

@@ -5,7 +5,7 @@ import { useAuth } from '../store/useAuth'
 import { OPEN_ACCESS } from '../lib/supabase'
 import { TODAY } from '../lib/date'
 import { Button, Kbd, cx } from './ui'
-import { CalendarIcon, CheckIcon, GearIcon, InboxIcon, LeadsIcon, ListIcon, PersonIcon, SearchIcon, TrailerIcon } from './icons'
+import { CalendarIcon, CheckIcon, GearIcon, InboxIcon, LeadsIcon, MailIcon, ListIcon, PersonIcon, SearchIcon, TrailerIcon } from './icons'
 import { CommandBar } from './CommandBar'
 
 type NavItem = { to: string; label: string; icon: typeof CalendarIcon; end?: boolean; badge?: boolean }
@@ -23,7 +23,10 @@ const sections: { title: string; items: NavItem[] }[] = [
   },
   {
     title: 'Sales',
-    items: [{ to: '/sales/leads', label: 'Leads', icon: LeadsIcon }],
+    items: [
+      { to: '/sales/inbox', label: 'Inbox', icon: MailIcon },
+      { to: '/sales/leads', label: 'Leads', icon: LeadsIcon },
+    ],
   },
 ]
 
