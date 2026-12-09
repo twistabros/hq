@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Staff } from '../data/types'
 import { Link } from 'react-router-dom'
 import { EventForm } from './EventForm'
@@ -123,6 +123,9 @@ export function EventPanel({
   const stamp12 = (dt: string) => `${dayShort(dt.slice(0, 10))} ${t12(dt.slice(11, 16))}`
 
   const row = 'grid grid-cols-[88px_minmax(0,1fr)] items-center gap-2 border-t border-line-2 py-2 first:border-t-0'
+  // trailer / car name box: fixed height so a name that had to shrink still sits level with the others
+  const chip = 'flex h-[26px] max-w-full min-w-0 items-center rounded-md border px-2 text-xs font-medium'
+  const plus = 'inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-[#dcdcd9] text-[14px] leading-none text-muted hover:border-ink hover:text-ink'
   const lbl = 'text-[11.5px] font-semibold tracking-[.03em] text-ink-2 uppercase'
 
   return (
@@ -217,18 +220,16 @@ export function EventPanel({
                 )}
               </span>
             </div>
-            {/* Trailer and Car share one line, with a clear gap between them */}
-            {/* Each side keeps to its own column, so a second trailer or car wraps underneath its own side and never runs into the other. */}
-            <div className={cx('grid items-start gap-x-3 border-t border-line-2 py-2', permanent ? 'grid-cols-1' : 'grid-cols-[minmax(0,3fr)_minmax(0,2fr)]')}>
-              <div className="flex min-w-0 items-start gap-2">
-              <span className={cx(lbl, 'mt-1.5 shrink-0')}>Trailer</span>
+            {/* Trailer, then Car, each on its own row so the full names always show and the + sits right after the last one */}
+            <div className={row}>
+              <span className={lbl}>Trailer</span>
               {fixedTrailer(event, trailers) ? (
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="rounded-md border border-[#dcdcd9] bg-surface-2 px-2 py-1 text-xs font-semibold">{trailerLabel(trailers, fixedTrailer(event, trailers))}</span>
                   <span className="text-[11px] text-muted">Permanent site</span>
                 </span>
               ) : (
-              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
+              <span className="flex min-w-0 flex-wrap items-center gap-1.5">
                 {trailerSlots(event).map((val, i) => {
                   const t = val && !isCustom(val) ? trailers.find((x) => x.id === val) : undefined
                   const name = trailerLabel(trailers, val)
@@ -247,11 +248,10 @@ export function EventPanel({
                         type="button"
                         onClick={() => onAssign('trailer', i)}
                         title={t && t.status !== 'ready' ? (t.status === 'gas-due' ? 'gas check due' : 'in service') : isCustom(val) ? 'custom · this event only' : undefined}
-                        className={cx('max-w-full truncate rounded-md border px-2 py-1 text-xs font-medium', name ? (clash ? 'border-brand bg-brand-tint text-bad-ink' : 'border-[#dcdcd9]') : 'border-dashed border-[#b8b8b4] text-muted')}
+                        className={cx(chip, name ? (clash ? 'border-brand bg-brand-tint text-bad-ink' : 'border-[#dcdcd9]') : 'border-dashed border-[#b8b8b4] text-muted')}
                       >
-                        {name ?? '+ pick a trailer'}
-                        {clash && ' · clash'}
-                        {t && t.status !== 'ready' && <span className="ml-1 text-warn-ink">⚠</span>}
+                        {name ? <FitText text={name + (clash ? ' · clash' : '')} /> : '+ pick a trailer'}
+                        {t && t.status !== 'ready' && <span className="ml-1 shrink-0 text-warn-ink">⚠</span>}
                       </button>
                       </HoldRemove>
                       {i > 0 && (
@@ -262,18 +262,14 @@ export function EventPanel({
                     </span>
                   )
                 })}
+                <button type="button" onClick={() => onAssign('trailer', trailerSlots(event).length)} aria-label="Add another trailer" title="Add another trailer" className={plus}>+</button>
               </span>
               )}
-              {!fixedTrailer(event, trailers) && (
-                <button type="button" onClick={() => onAssign('trailer', trailerSlots(event).length)} aria-label="Add another" title="Add another" className="ml-auto inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-[#dcdcd9] text-[15px] leading-none text-muted hover:border-ink hover:text-ink">
-                  +
-                </button>
-              )}
-              </div>
+            </div>
             {/* A permanent site (Dandenong Market) has no car, lights or generator to organise. */}
             {!permanent && (
-            <div className="flex min-w-0 items-start gap-2">
-              <span className={cx(lbl, 'mt-1.5 shrink-0')}>Car</span>
+            <div className={row}>
+              <span className={lbl}>Car</span>
               <span className="flex min-w-0 flex-wrap items-center gap-1.5">
                 <HoldRemove
                   enabled={!!event.runSheet.carId}
@@ -285,32 +281,27 @@ export function EventPanel({
                     if (rest.length) setExtraCars(event.id, rest.slice(1))
                   }}
                 >
-                <button type="button" onClick={() => onAssign('car', 0)} className={cx('max-w-full truncate rounded-md border px-2 py-1 text-xs font-medium', carName ? (event.runSheet.carId && cClash.has(event.runSheet.carId) ? 'border-brand bg-brand-tint text-bad-ink' : 'border-[#dcdcd9]') : 'border-dashed border-[#b8b8b4] text-muted')}>
-                  {carName ?? '+ pick a car'}
-                  {event.runSheet.carId && cClash.has(event.runSheet.carId) && ' · clash'}
+                <button type="button" onClick={() => onAssign('car', 0)} className={cx(chip, carName ? (event.runSheet.carId && cClash.has(event.runSheet.carId) ? 'border-brand bg-brand-tint text-bad-ink' : 'border-[#dcdcd9]') : 'border-dashed border-[#b8b8b4] text-muted')}>
+                  {carName ? <FitText text={carName + (event.runSheet.carId && cClash.has(event.runSheet.carId) ? ' · clash' : '')} /> : '+ pick a car'}
                 </button>
                 </HoldRemove>
                 {/* second, third… car */}
                 {(event.extraCars ?? []).map((v, i) => (
                   <span key={v + i} className="inline-flex max-w-full min-w-0 items-center gap-0.5">
-                    <button type="button" onClick={() => onAssign('car', i + 1)} className="max-w-full truncate rounded-md border border-[#dcdcd9] px-2 py-1 text-xs font-medium">
-                      {carLabel(cars, v) ?? 'Car'}
+                    <button type="button" onClick={() => onAssign('car', i + 1)} className={cx(chip, 'border-[#dcdcd9]')}>
+                      <FitText text={carLabel(cars, v) ?? 'Car'} />
                     </button>
                     <button type="button" aria-label="Remove this car" onClick={() => setExtraCars(event.id, (event.extraCars ?? []).filter((_, k) => k !== i))} className="inline-flex size-5 items-center justify-center rounded text-[13px] leading-none text-muted hover:bg-bad-tint hover:text-bad-ink">
                       ×
                     </button>
                   </span>
                 ))}
+                {event.runSheet.carId && (
+                  <button type="button" onClick={() => onAssign('car', (event.extraCars ?? []).length + 1)} aria-label="Add another car" title="Add another car" className={plus}>+</button>
+                )}
               </span>
-              {/* "+ add" sits at the right end of the Car line, so a second car never pushes the row taller than it needs to be */}
-              {event.runSheet.carId && (
-                <button type="button" onClick={() => onAssign('car', (event.extraCars ?? []).length + 1)} aria-label="Add another" title="Add another" className="ml-auto inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-[#dcdcd9] text-[15px] leading-none text-muted hover:border-ink hover:text-ink">
-                  +
-                </button>
-              )}
             </div>
             )}
-            </div>
             <div className={row}>
               <span className={cx(lbl, 'text-[#8a5a00]')}>Potato / Price</span>
               <span className="flex flex-wrap items-center gap-2">
@@ -681,6 +672,12 @@ function TeamSlots({ event, staff, onRemove, onReorder, onSend, onFill }: { even
     return el ? Number(el.dataset.slot) : null
   }
 
+  // same small round + as the trailer and car rows
+  const addBtn = (
+    <button type="button" data-slot={team.length} onClick={onFill} aria-label="Add someone to the team" title="Add someone" className="inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-[#dcdcd9] bg-surface text-[14px] leading-none text-muted hover:border-ink hover:text-ink">
+      +
+    </button>
+  )
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       {team.map((id, i) => {
@@ -689,7 +686,7 @@ function TeamSlots({ event, staff, onRemove, onReorder, onSend, onFill }: { even
         if (!s) return null
         const isOver = over === i && dragging !== null && dragging !== id
         const bb = bubble?.id === id ? bubble : null
-        return (
+        const slot = (
           <span
             key={id}
             data-slot={i}
@@ -749,10 +746,10 @@ function TeamSlots({ event, staff, onRemove, onReorder, onSend, onFill }: { even
             )}
           </span>
         )
+        // the + stays glued to the last name, so it never drops to a line of its own
+        return i === team.length - 1 ? <span key={id} className="inline-flex items-center gap-1.5">{slot}{addBtn}</span> : slot
       })}
-      <button type="button" data-slot={team.length} onClick={onFill} aria-label="Add someone to the team" title="Add someone" className="inline-flex size-8 items-center justify-center rounded-full border border-[#dcdcd9] bg-surface text-[16px] leading-none font-semibold hover:border-ink">
-        +
-      </button>
+      {team.length === 0 && addBtn}
     </span>
   )
 }
@@ -852,4 +849,28 @@ function NotesView({ text, onEdit, fromCalendar }: { text: string; onEdit: () =>
       </p>
     </div>
   )
+}
+
+/** The full name, always: when the box is too narrow the text shrinks (down to 8.5px) instead of being cut off. */
+function FitText({ text, className }: { text: string; className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    let raf = 0
+    const fit = () => {
+      el.style.fontSize = ''
+      let size = parseFloat(getComputedStyle(el).fontSize) || 12
+      // a hair of slack so sub-pixel rounding never leaves the last letter clipped
+      while (el.scrollWidth > el.clientWidth + 0.5 && size > 8.5) {
+        size -= 0.5
+        el.style.fontSize = `${size}px`
+      }
+    }
+    fit()
+    const ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fit) })
+    if (el.parentElement) ro.observe(el.parentElement)
+    return () => { ro.disconnect(); cancelAnimationFrame(raf) }
+  }, [text])
+  return <span ref={ref} className={cx('block min-w-0 truncate leading-[1.35]', className)}>{text}</span>
 }
