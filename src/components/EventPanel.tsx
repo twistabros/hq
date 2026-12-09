@@ -221,7 +221,7 @@ export function EventPanel({
             {/* Each side keeps to its own column, so a second trailer or car wraps underneath its own side and never runs into the other. */}
             <div className={cx('grid items-start gap-x-3 border-t border-line-2 py-2', permanent ? 'grid-cols-1' : 'grid-cols-[minmax(0,3fr)_minmax(0,2fr)]')}>
               <div className="flex min-w-0 items-start gap-2">
-              <span className={cx(lbl, 'mt-1.5 w-[88px] shrink-0')}>Trailer</span>
+              <span className={cx(lbl, 'mt-1.5 shrink-0')}>Trailer</span>
               {fixedTrailer(event, trailers) ? (
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="rounded-md border border-[#dcdcd9] bg-surface-2 px-2 py-1 text-xs font-semibold">{trailerLabel(trailers, fixedTrailer(event, trailers))}</span>
@@ -262,10 +262,12 @@ export function EventPanel({
                     </span>
                   )
                 })}
-                <button type="button" onClick={() => onAssign('trailer', trailerSlots(event).length)} className="text-[11px] text-muted hover:text-ink">
-                  + add
-                </button>
               </span>
+              )}
+              {!fixedTrailer(event, trailers) && (
+                <button type="button" onClick={() => onAssign('trailer', trailerSlots(event).length)} aria-label="Add another" title="Add another" className="ml-auto inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-[#dcdcd9] text-[15px] leading-none text-muted hover:border-ink hover:text-ink">
+                  +
+                </button>
               )}
               </div>
             {/* A permanent site (Dandenong Market) has no car, lights or generator to organise. */}
@@ -299,12 +301,13 @@ export function EventPanel({
                     </button>
                   </span>
                 ))}
-                {event.runSheet.carId && (
-                  <button type="button" onClick={() => onAssign('car', (event.extraCars ?? []).length + 1)} className="text-[11px] text-muted hover:text-ink">
-                    + add
-                  </button>
-                )}
               </span>
+              {/* "+ add" sits at the right end of the Car line, so a second car never pushes the row taller than it needs to be */}
+              {event.runSheet.carId && (
+                <button type="button" onClick={() => onAssign('car', (event.extraCars ?? []).length + 1)} aria-label="Add another" title="Add another" className="ml-auto inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-[#dcdcd9] text-[15px] leading-none text-muted hover:border-ink hover:text-ink">
+                  +
+                </button>
+              )}
             </div>
             )}
             </div>
@@ -431,8 +434,8 @@ export function EventPanel({
 
         {inline ? (
           /* day view: rosters go out from the name bubbles in the Team row, so there is no send bar here */
-          <div className="flex flex-col items-center gap-1.5 border-t border-line-2 px-4 py-2.5">
-            <button type="button" onClick={() => setNotesOpen(true)} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#dcdcd9] bg-surface px-4 py-2 text-[12.5px] leading-tight font-semibold hover:border-ink">
+          <div className="flex flex-col items-center gap-1 border-t border-line-2 px-4 pt-2 pb-1">
+            <button type="button" onClick={() => setNotesOpen(true)} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#dcdcd9] bg-surface px-4 py-1.5 text-[12.5px] leading-tight font-semibold hover:border-ink">
               Management notes - please read
               <span aria-hidden className="text-muted">›</span>
             </button>
@@ -531,7 +534,7 @@ export function EventPanel({
         )}
 
         {/* delete: takes the event off the roster only. Google Calendar is never touched, and the sync leaves a deleted event hidden. */}
-        <div className={cx('px-4', inline ? '-mt-1.5 pb-1.5' : 'border-t border-line-2', confirmDelete ? (inline ? 'pt-1' : 'py-3') : inline ? '' : 'py-1.5', card)}>
+        <div className={cx('px-4', inline ? '-mt-3 pb-1' : 'border-t border-line-2', confirmDelete ? (inline ? 'pt-3' : 'py-3') : inline ? '' : 'py-1.5', card)}>
           {confirmDelete ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#f1b5b5] bg-bad-tint px-3.5 py-3">
               <span className="text-[13px] font-medium text-bad-ink">Delete this event from the roster?</span>
@@ -552,7 +555,7 @@ export function EventPanel({
           ) : (
             /* just a small Delete button, tucked to the right */
             <div className="flex justify-end">
-              <button type="button" onClick={() => setConfirmDelete(true)} className="rounded-md border border-[#e4e4e1] px-2 py-0.5 text-[11px] font-medium text-bad-ink hover:border-bad hover:bg-bad-tint">
+              <button type="button" onClick={() => setConfirmDelete(true)} className="rounded px-1.5 py-0.5 text-[10px] font-medium text-bad-ink/80 hover:bg-bad-tint hover:text-bad-ink">
                 Delete event
               </button>
             </div>
