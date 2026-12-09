@@ -134,10 +134,8 @@ export function EventPanel({
       {inline && (
         /* day view header: number, name, status and Edit on one line, the date and time underneath */
         <div className="border-b border-line-2 px-4 pt-3 pb-2.5">
-          <div className="flex items-start gap-2">
-            <h2 className="min-w-0 flex-1 text-[16px] leading-snug font-semibold tracking-tight">{event.title}</h2>
-            <span className="shrink-0"><Chip tone={meta.tone}>{meta.label}</Chip></span>
-          </div>
+          {/* the status chip sits above the card next to the day number, so the name has the whole line */}
+          <h2 className="min-w-0 text-[16px] leading-snug font-semibold tracking-tight">{event.title}</h2>
           <p className="mt-1 text-[12.5px] text-ink-2">
             {dayFull(event.date)} · {fmtRange(event.start, event.end)}
           </p>
