@@ -220,22 +220,23 @@ export function EventPanel({
                 )}
               </span>
             </div>
-            {/* Trailer, then Car, each on its own row so the full names always show and the + sits right after the last one */}
-            <div className={row}>
-              <span className={lbl}>Trailer</span>
+            {/* Trailer and Car on one line. Each side takes only the room it needs; when the two don't fit, the names shrink (FitText) rather than wrap. */}
+            <div className={cx('flex items-center gap-4 border-t border-line-2 py-2', !permanent && 'justify-between')}>
+              <div className="flex min-w-0 items-center gap-2">
+              <span className={cx(lbl, 'shrink-0')}>Trailer</span>
               {fixedTrailer(event, trailers) ? (
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="rounded-md border border-[#dcdcd9] bg-surface-2 px-2 py-1 text-xs font-semibold">{trailerLabel(trailers, fixedTrailer(event, trailers))}</span>
                   <span className="text-[11px] text-muted">Permanent site</span>
                 </span>
               ) : (
-              <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className={cx('flex min-w-0 items-center gap-1.5', trailerSlots(event).length > 1 && 'flex-wrap')}>
                 {trailerSlots(event).map((val, i) => {
                   const t = val && !isCustom(val) ? trailers.find((x) => x.id === val) : undefined
                   const name = trailerLabel(trailers, val)
                   const clash = !!t && tClash.has(t.id)
                   return (
-                    <span key={i} className="inline-flex max-w-full min-w-0 items-center gap-1">
+                    <span key={i} className="flex max-w-full min-w-0 items-center gap-1">
                       <HoldRemove
                         enabled={!!name}
                         label={`Remove ${name ?? 'trailer'}`}
@@ -265,12 +266,12 @@ export function EventPanel({
                 <button type="button" onClick={() => onAssign('trailer', trailerSlots(event).length)} aria-label="Add another trailer" title="Add another trailer" className={plus}>+</button>
               </span>
               )}
-            </div>
+              </div>
             {/* A permanent site (Dandenong Market) has no car, lights or generator to organise. */}
             {!permanent && (
-            <div className={row}>
-              <span className={lbl}>Car</span>
-              <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className={cx(lbl, 'shrink-0')}>Car</span>
+              <span className={cx('flex min-w-0 items-center gap-1.5', (event.extraCars ?? []).length > 0 && 'flex-wrap')}>
                 <HoldRemove
                   enabled={!!event.runSheet.carId}
                   label={`Remove ${carName ?? 'car'}`}
@@ -287,7 +288,7 @@ export function EventPanel({
                 </HoldRemove>
                 {/* second, third… car */}
                 {(event.extraCars ?? []).map((v, i) => (
-                  <span key={v + i} className="inline-flex max-w-full min-w-0 items-center gap-0.5">
+                  <span key={v + i} className="flex max-w-full min-w-0 items-center gap-0.5">
                     <button type="button" onClick={() => onAssign('car', i + 1)} className={cx(chip, 'border-[#dcdcd9]')}>
                       <FitText text={carLabel(cars, v) ?? 'Car'} />
                     </button>
@@ -302,6 +303,7 @@ export function EventPanel({
               </span>
             </div>
             )}
+            </div>
             <div className={row}>
               <span className={cx(lbl, 'text-[#8a5a00]')}>Potato / Price</span>
               <span className="flex flex-wrap items-center gap-2">
@@ -525,7 +527,7 @@ export function EventPanel({
         )}
 
         {/* delete: takes the event off the roster only. Google Calendar is never touched, and the sync leaves a deleted event hidden. */}
-        <div className={cx('px-4', inline ? '-mt-3 pb-1' : 'border-t border-line-2', confirmDelete ? (inline ? 'pt-3' : 'py-3') : inline ? '' : 'py-1.5', card)}>
+        <div className={cx('px-4', inline ? (event.rosterSentAt ? '-mt-3 pb-1' : 'pb-1') : 'border-t border-line-2', confirmDelete ? (inline ? 'pt-3' : 'py-3') : inline ? '' : 'py-1.5', card)}>
           {confirmDelete ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#f1b5b5] bg-bad-tint px-3.5 py-3">
               <span className="text-[13px] font-medium text-bad-ink">Delete this event from the roster?</span>
@@ -583,7 +585,7 @@ function HoldRemove({ enabled = true, label, onRemove, children }: { enabled?: b
   }, [armed])
   return (
     <span
-      className="inline-flex max-w-full min-w-0 items-center gap-1 select-none [-webkit-touch-callout:none]"
+      className="flex max-w-full min-w-0 items-center gap-1 select-none [-webkit-touch-callout:none]"
       onPointerDown={start}
       onPointerUp={end}
       onPointerCancel={end}
@@ -678,9 +680,7 @@ function TeamSlots({ event, staff, onRemove, onReorder, onSend, onFill }: { even
       +
     </button>
   )
-  return (
-    <span className="flex flex-wrap items-center gap-1.5">
-      {team.map((id, i) => {
+  const slots = team.map((id, i) => {
         const s = staff.find((x) => x.id === id)
         const cs = event.crewStatus[id]
         if (!s) return null
@@ -693,7 +693,7 @@ function TeamSlots({ event, staff, onRemove, onReorder, onSend, onFill }: { even
             onDragOver={(e) => { e.preventDefault(); setOver(i) }}
             onDragLeave={() => setOver((o) => (o === i ? null : o))}
             onDrop={(e) => { e.preventDefault(); const d = e.dataTransfer.getData('text/staff') || dragging; if (d) moveTo(d, i); setDragging(null); setOver(null) }}
-            className={cx('relative inline-flex items-center rounded-md transition-shadow', isOver && 'ring-2 ring-ink ring-offset-1')}
+            className={cx('relative flex min-w-0 items-center rounded-md transition-shadow', isOver && 'ring-2 ring-ink ring-offset-1')}
           >
             <TeamChip
               id={id}
@@ -746,10 +746,20 @@ function TeamSlots({ event, staff, onRemove, onReorder, onSend, onFill }: { even
             )}
           </span>
         )
-        // the + stays glued to the last name, so it never drops to a line of its own
-        return i === team.length - 1 ? <span key={id} className="inline-flex items-center gap-1.5">{slot}{addBtn}</span> : slot
-      })}
-      {team.length === 0 && addBtn}
+        return slot
+      }).filter(Boolean)
+  // two names per line, always (they shrink to fit); the + sits after the last name, on whichever line that is
+  const lines: ReactNode[][] = []
+  slots.forEach((el, i) => { if (i % 2 === 0) lines.push([el]); else lines[lines.length - 1].push(el) })
+  return (
+    <span className="flex max-w-full flex-col items-start gap-1.5">
+      {lines.map((line, k) => (
+        <span key={k} className="flex max-w-full min-w-0 items-center gap-1.5">
+          {line}
+          {k === lines.length - 1 && addBtn}
+        </span>
+      ))}
+      {lines.length === 0 && addBtn}
     </span>
   )
 }
@@ -793,21 +803,24 @@ function TeamChip({ id, index, name, photo, status, open, counting, dimmed, onTa
       title={`${name} · ${crewMeta[status].label.toLowerCase()} · tap to send their roster · drag to move`}
       style={CHIP_CSS}
       className={cx(
-        'inline-flex cursor-pointer items-center gap-1.5 rounded-md border py-[3px] pr-1.5 pl-[3px] text-[13px] font-medium transition-[transform,background-color,box-shadow] select-none [-webkit-touch-callout:none] [-webkit-user-drag:none] [-webkit-user-select:none]',
+        'flex min-w-0 cursor-pointer items-center gap-1 rounded-md border py-[3px] pr-1 pl-[3px] text-[13px] font-medium transition-[transform,background-color,box-shadow] select-none [-webkit-touch-callout:none] [-webkit-user-drag:none] [-webkit-user-select:none]',
         status === 'confirmed' ? 'border-[#9fd9b3] bg-ok-tint text-ok-ink' : status === 'sent' ? 'border-[#f0d27a] bg-warn-tint text-warn-ink' : status === 'declined' ? 'border-[#f0b3b3] bg-bad-tint text-bad-ink' : 'border-[#dcdcd9] bg-surface',
         dimmed && 'opacity-40',
         open && !counting && 'ring-2 ring-ink/40',
         counting && 'border-[#9fd9b3] bg-ok-tint text-ok-ink ring-2 ring-ok/40 animate-pulse',
       )}
     >
-      <span className="ml-1 w-3 text-center text-[10px] text-faint tabular-nums">{index + 1}</span>
-      <Avatar name={name} src={photo} size={26} tone={photo || status === 'confirmed' ? undefined : status === 'declined' ? 'declined' : 'unconfirmed'} />
-      {name.split(' ')[0]}
+      {/* the order number rides on the photo's corner, so it costs no width: two names always fit on one line */}
+      <span className="relative shrink-0">
+        <Avatar name={name} src={photo} size={26} tone={photo || status === 'confirmed' ? undefined : status === 'declined' ? 'declined' : 'unconfirmed'} />
+        <span className="absolute -bottom-0.5 -left-0.5 inline-flex size-3.5 items-center justify-center rounded-full border border-white bg-surface-3 text-[8.5px] leading-none font-semibold text-ink-2 tabular-nums">{index + 1}</span>
+      </span>
+      <FitText text={name.split(' ')[0]} />
       <button
         type="button"
         aria-label={`Remove ${name} from this event`}
         onClick={(e) => { e.stopPropagation(); onRemove() }}
-        className="ml-0.5 inline-flex size-5 items-center justify-center rounded text-[13px] leading-none text-muted hover:bg-bad-tint hover:text-bad-ink"
+        className="inline-flex size-4 shrink-0 items-center justify-center rounded text-[13px] leading-none text-muted hover:bg-bad-tint hover:text-bad-ink"
       >
         ×
       </button>
