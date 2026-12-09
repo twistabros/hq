@@ -468,7 +468,7 @@ export function WeekBoard() {
                         byDay[d].map((e, i) => (
                           /* the event's number for the day sits above its card, centred */
                           <div key={e.id} className="flex flex-col items-center gap-1">
-                            <span className="inline-flex size-6 items-center justify-center rounded-full bg-yellow text-[13px] font-bold text-ink tabular-nums" aria-label={`Event ${i + 1} of the day`}>{i + 1}</span>
+                            <span className="inline-flex size-6 items-center justify-center rounded-full border border-ink bg-yellow text-[13px] font-bold text-ink tabular-nums" aria-label={`Event ${i + 1} of the day`}>{i + 1}</span>
                           <div className="w-full overflow-hidden rounded-[28px] border border-line bg-surface shadow-[0_1px_3px_rgba(0,0,0,.07)]">
                             <EventPanel
                               event={e}
