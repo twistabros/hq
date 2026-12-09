@@ -577,7 +577,7 @@ export const useStore = create<Store>()((set, get) => ({
     void (async () => {
       fail('send roster')(await db.from('event_crew').update({ status: 'sent' }).eq('event_id', eventId).in('staff_id', ids).eq('status', 'unsent'))
       if (!ev.rosterSentAt) fail('send roster')(await db.from('events').update({ roster_sent_at: nowIso() }).eq('id', eventId))
-      fail('send roster')(await db.from('messages').insert(msgs.map((m) => ({ to_staff: m.to, kind: m.kind, body: m.text, event_id: eventId, status: 'simulated' }))))
+      fail('send roster')(await db.from('messages').insert(msgs.map((m) => ({ to_staff: m.to, kind: m.kind, body: m.text, event_id: eventId, status: 'queued' }))))
     })()
   },
 
@@ -586,7 +586,7 @@ export const useStore = create<Store>()((set, get) => ({
     if (!ev) return
     const m: Message = { id: localId('m'), at: localNow(), to: staffId, kind: 'nudge', eventId, text: `Reminder: can you confirm ${ev.title}? Tap: ${SITE}/s/${ev.crewTokens?.[staffId] ?? '…'}` }
     set((s) => ({ messages: [...s.messages, m] }))
-    void db.from('messages').insert({ to_staff: staffId, kind: 'nudge', body: m.text, event_id: eventId, status: 'simulated' }).then(fail('nudge'))
+    void db.from('messages').insert({ to_staff: staffId, kind: 'nudge', body: m.text, event_id: eventId, status: 'queued' }).then(fail('nudge'))
   },
 
   respondToRoster: (eventId, staffId, answer) => {
@@ -619,7 +619,7 @@ export const useStore = create<Store>()((set, get) => ({
     if (!ev) return
     const m: Message = { id: localId('m'), at: localNow(), to: staffId, kind: 'nudge', eventId, text: `Still need your report for ${ev.title}. 30 seconds: ${SITE}/r/${ev.crewTokens?.[staffId] ?? '…'}` }
     set((s) => ({ messages: [...s.messages, m] }))
-    void db.from('messages').insert({ to_staff: staffId, kind: 'nudge', body: m.text, event_id: eventId, status: 'simulated' }).then(fail('chase'))
+    void db.from('messages').insert({ to_staff: staffId, kind: 'nudge', body: m.text, event_id: eventId, status: 'queued' }).then(fail('chase'))
   },
 
   requestAvailability: (weekStartDate, staffIds) => {
@@ -634,7 +634,7 @@ export const useStore = create<Store>()((set, get) => ({
     })
     void (async () => {
       fail('availability')(await db.from('availability_requests').upsert({ week_start: ws, requested_at: nowIso() }))
-      fail('availability')(await db.from('messages').insert(msgs.map((m) => ({ to_staff: m.to, kind: 'availability', body: m.text, status: 'simulated' }))))
+      fail('availability')(await db.from('messages').insert(msgs.map((m) => ({ to_staff: m.to, kind: 'availability', body: m.text, status: 'queued' }))))
     })()
   },
 
@@ -653,7 +653,7 @@ export const useStore = create<Store>()((set, get) => ({
     const tok = get().staff.find((s) => s.id === staffId)?.linkToken ?? '…'
     const m: Message = { id: localId('m'), at: localNow(), to: staffId, kind: 'nudge', text: `Quick one — when can you work the week of ${weekStartDate}? ${SITE}/a/${weekStartDate}/${tok}` }
     set((s) => ({ messages: [...s.messages, m] }))
-    void db.from('messages').insert({ to_staff: staffId, kind: 'nudge', body: m.text, status: 'simulated' }).then(fail('nudge'))
+    void db.from('messages').insert({ to_staff: staffId, kind: 'nudge', body: m.text, status: 'queued' }).then(fail('nudge'))
   },
 
   logMaintenance: (entry) => {

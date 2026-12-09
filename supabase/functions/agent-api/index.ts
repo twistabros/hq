@@ -210,7 +210,7 @@ const TABLE_COLUMNS: Record<string, string> = {
   event_crew: 'event_id + staff_id (key), status (unsent | sent | confirmed | declined), position, checklist (text[]), photo_urls, packup_urls, report_start, report_end, report_sales, report_notes, report_submitted_at, left_at, clock_on_at, clock_off_at',
   availability: 'week_start (Monday) + staff_id (key), days (json: {"YYYY-MM-DD": "yes" | "no" | list of "morning" / "afternoon" / "evening" or {"slot":"afternoon","from":"12:00","to":"15:00"} for exact times}), replied_at',
   availability_requests: 'week_start (key), requested_at',
-  messages: 'id, at, to_staff, to_all, kind (roster | availability | reminder | nudge | report | other), body, event_id, channel, status (queued | sent | failed | simulated), sent_by. New rows are queued to send as SMS.',
+  messages: 'id, at, to_staff, to_all, kind (roster | availability | reminder | nudge | report | eod | other), body, event_id, channel, status (queued | sent | failed | expired), sent_by, sent_at, error, claimed_at, claimed_by. The outbox: new rows are queued; a delivery bot takes them with get_outbox and reports back with mark_sent.',
   maintenance_log: 'id, at (date), what, target, by, cost, note',
   settings: 'key, value (json). Keys include automations and warehouse. admin_emails, site_url and agent_inbox are admin-only.',
   staff_chat: 'id, staff_id, at, sender (staff | agent | admin), sender_name, body, handled_at (staff messages: when answered), seen_at (replies: when the staff member saw it). Staff-app chat; prefer get_staff_inbox / reply_to_staff.',
@@ -632,6 +632,59 @@ const tools: Tool[] = [
     },
   },
 
+  // ----- outbox: a bot with a WhatsApp / SMS channel delivers HQ's messages -----
+  {
+    name: 'get_outbox', scope: 'message',
+    description: 'Messages HQ wants delivered to staff (rosters, reminders, nudges, availability requests, end-of-day prompts) that no one has sent yet, oldest first, each with the person\'s name and phone in +61 format. Calling this CLAIMS the rows for 10 minutes so two pollers don\'t both send; deliver each one on your channel (WhatsApp, SMS…) exactly as written, then report with mark_sent. Poll every minute. Messages older than max_age_hours are skipped (they expire).',
+    parameters: { type: 'object', properties: {
+      limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Default 50.' },
+      max_age_hours: { type: 'number', minimum: 1, maximum: 168, description: 'Default 24: anything queued longer ago is marked expired instead of handed out.' },
+      peek: { type: 'boolean', description: 'true = look without claiming.' },
+    } },
+    async run(a, c) {
+      const hours = a.max_age_hours ?? 24
+      const cutoff = new Date(Date.now() - hours * 3600e3).toISOString()
+      await c.db.from('messages').update({ status: 'expired', error: `not delivered within ${hours} h` }).eq('status', 'queued').lt('at', cutoff)
+      const freeBefore = new Date(Date.now() - 10 * 60e3).toISOString()
+      const rows = must(await c.db.from('messages')
+        .select('id, at, to_staff, kind, body, event_id, channel, claimed_at, claimed_by, staff:staff(name, phone), event:events(title, date)')
+        .eq('status', 'queued').gte('at', cutoff).not('to_staff', 'is', null)
+        .or(`claimed_at.is.null,claimed_at.lt.${freeBefore},claimed_by.eq."${c.key.name.replace(/["\\]/g, '')}"`)
+        .order('at').limit(a.limit ?? 50)) as any[]
+      if (rows.length && !a.peek) must(await c.db.from('messages').update({ claimed_at: new Date().toISOString(), claimed_by: c.key.name }).in('id', rows.map((r) => r.id)))
+      const e164 = (p: string | null) => { const d = (p ?? '').replace(/[^\d+]/g, ''); return /^\+/.test(d) ? d : d.startsWith('61') && d.length === 11 ? `+${d}` : d.startsWith('0') ? `+61${d.slice(1)}` : d ? `+61${d}` : null }
+      return {
+        count: rows.length,
+        messages: rows.map((r) => ({ id: r.id, queued_at: r.at, kind: r.kind, to_staff: r.to_staff, to_name: r.staff?.name ?? null, to_phone: e164(r.staff?.phone ?? null), body: r.body, event: r.event ? `${r.event.title} · ${r.event.date}` : null })),
+        how_to_finish: 'Send each body to to_phone, then call mark_sent with [{id, status: "sent"}] or [{id, status: "failed", error}].',
+      }
+    },
+  },
+  {
+    name: 'mark_sent', scope: 'message',
+    description: 'Report what happened to messages taken from get_outbox: sent, failed (with the error), or queued again to retry later.',
+    parameters: { type: 'object', properties: {
+      results: { type: 'array', items: { type: 'object', properties: {
+        id: { type: 'string' }, status: { type: 'string', enum: ['sent', 'failed', 'queued'] }, error: { type: 'string' }, channel: { type: 'string', description: 'whatsapp, sms…' },
+      }, required: ['id', 'status'] } },
+    }, required: ['results'] },
+    async run(a, c) {
+      const results: Args[] = a.results ?? []
+      if (!results.length) fail('results is empty')
+      if (results.length > 500) fail('at most 500 per call')
+      let n = 0
+      for (const r of results) {
+        const patch: Args = { status: r.status, claimed_at: null, claimed_by: null }
+        if (r.status === 'sent') { patch.sent_at = new Date().toISOString(); patch.error = null; patch.sent_by = `agent:${c.key.name}` }
+        if (r.status === 'failed') patch.error = String(r.error ?? 'failed').slice(0, 500)
+        if (r.channel) patch.channel = String(r.channel).slice(0, 20)
+        const upd = must(await c.db.from('messages').update(patch).eq('id', r.id).select('id')) as any[]
+        n += upd.length
+      }
+      return { updated: n }
+    },
+  },
+
   // ----- staff chat ("Message Twista Bro’s" in the staff app) -----
   {
     name: 'get_staff_inbox', scope: 'message',
@@ -965,7 +1018,7 @@ async function mcp(c: Ctx, msg: any): Promise<unknown | null> {
         protocolVersion: MCP_VERSIONS.includes(v) ? v : MCP_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER,
-        instructions: 'Twista Bro’s HQ: rostering for a hot-chip food-truck business in Melbourne. Dates are YYYY-MM-DD, times HH:MM, Melbourne local. Use the specific tools for everyday rostering; query_records / create_records / update_records / delete_records reach every table and column (staff, trailers, cars, equipment, events, crew, availability, messages, maintenance, settings). Messaging tools and new messages rows text real staff. Customer email lives in the Inbox (get_inbox / get_thread / update_thread): HQ only reads it, so reply through your own email channel, then set the thread’s stage and link the event. Staff message Twista Bro’s from the staff app: check get_staff_inbox and answer each person with reply_to_staff (it appears in their app). For anything you cannot sort out (pay, complaints, emergencies, injuries), tell them a manager will be in touch and reply with keep_open: true so the admins follow up.',
+        instructions: 'Twista Bro’s HQ: rostering for a hot-chip food-truck business in Melbourne. Dates are YYYY-MM-DD, times HH:MM, Melbourne local. Use the specific tools for everyday rostering; query_records / create_records / update_records / delete_records reach every table and column (staff, trailers, cars, equipment, events, crew, availability, messages, maintenance, settings). Messaging tools and new messages rows queue texts for real staff; nothing is delivered until a bot with a WhatsApp or SMS channel takes them with get_outbox every minute and reports back with mark_sent. Customer email lives in the Inbox (get_inbox / get_thread / update_thread): HQ only reads it, so reply through your own email channel, then set the thread’s stage and link the event. Staff message Twista Bro’s from the staff app: check get_staff_inbox and answer each person with reply_to_staff (it appears in their app). For anything you cannot sort out (pay, complaints, emergencies, injuries), tell them a manager will be in touch and reply with keep_open: true so the admins follow up.',
       })
     }
     case 'ping': return ok({})

@@ -88,3 +88,13 @@ supabase functions deploy agent-api --no-verify-jwt   # the agent key is checked
 ```
 
 Adding a tool: add an entry to `tools` in `supabase/functions/agent-api/index.ts` (name, scope, description, JSON-schema parameters, `run`). It shows up in `/tools` and MCP automatically.
+
+## Delivering messages (outbox)
+
+HQ never sends texts itself. Anything it wants sent (rosters, reminders, nudges, availability requests, end-of-day prompts) sits in `messages` with `status = queued`. A bot with a WhatsApp or SMS channel delivers them:
+
+1. Every minute call `get_outbox` (scope `message`). It returns up to 50 queued messages, oldest first, each with `to_name`, `to_phone` (+61…), and the exact `body` to send. The rows are claimed for 10 minutes so a second poller won't double-send. Messages older than 24 h are expired, not handed out.
+2. Send each `body` to `to_phone` as written. Don't reword: the links inside are what staff tap to confirm, clock on and report.
+3. Call `mark_sent` with `[{ "id": …, "status": "sent", "channel": "whatsapp" }]` or `{ "status": "failed", "error": "…" }`. Failed or unreported rows show up again on the next poll once the claim lapses.
+
+The Inbox (`get_inbox`, `get_thread`, `update_thread`) is the other direction: customer email HQ has read from the business mailbox.
