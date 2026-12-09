@@ -135,7 +135,6 @@ export function EventPanel({
         /* day view header: number, name, status and Edit on one line, the date and time underneath */
         <div className="border-b border-line-2 px-4 pt-3 pb-2.5">
           <div className="flex items-start gap-2">
-            {dayNumber > 0 && <span className="mt-[1px] inline-flex size-[20px] shrink-0 items-center justify-center rounded-full bg-yellow text-[11px] font-bold text-ink tabular-nums" aria-label={`Event ${dayNumber} of the day`}>{dayNumber}</span>}
             <h2 className="min-w-0 flex-1 text-[16px] leading-snug font-semibold tracking-tight">{event.title}</h2>
             <span className="shrink-0"><Chip tone={meta.tone}>{meta.label}</Chip></span>
           </div>

@@ -461,12 +461,15 @@ export function WeekBoard() {
               {days.map((d) => {
                 const weekend = parse(d).getDay() === 0 || parse(d).getDay() === 6
                 return (
-                  <div key={d} className={cx('@container flex min-w-0 flex-col border-l border-line-2 first:border-l-0', view === 'days' && span === 1 ? 'w-full gap-10 pt-5 pb-6' : 'gap-2 p-2', weekend && !(view === 'days' && span === 1) && 'bg-[#fcfcfa]')}>
+                  <div key={d} className={cx('@container flex min-w-0 flex-col border-l border-line-2 first:border-l-0', view === 'days' && span === 1 ? 'w-full gap-10 pt-8 pb-6' : 'gap-2 p-2', weekend && !(view === 'days' && span === 1) && 'bg-[#fcfcfa]')}>
                     {byDay[d].length === 0 && <p className="mt-6 text-center text-[11.5px] text-faint">No events</p>}
                     {view === 'days' && span === 1
                       ? /* Day view: every event written out in full, one after another. Nothing to tap into. */
-                        byDay[d].map((e) => (
-                          <div key={e.id} className="overflow-hidden rounded-[28px] border border-line bg-surface shadow-[0_1px_3px_rgba(0,0,0,.07)]">
+                        byDay[d].map((e, i) => (
+                          /* the event's number for the day sits above its card, centred */
+                          <div key={e.id} className="flex flex-col items-center gap-2">
+                            <span className="inline-flex size-6 items-center justify-center rounded-full bg-yellow text-[13px] font-bold text-ink tabular-nums" aria-label={`Event ${i + 1} of the day`}>{i + 1}</span>
+                          <div className="w-full overflow-hidden rounded-[28px] border border-line bg-surface shadow-[0_1px_3px_rgba(0,0,0,.07)]">
                             <EventPanel
                               event={e}
                               inline
@@ -477,6 +480,7 @@ export function WeekBoard() {
                                 setPanel({ mode: 'assign', tab, trailerSlot })
                               }}
                             />
+                          </div>
                           </div>
                         ))
                       : null}
