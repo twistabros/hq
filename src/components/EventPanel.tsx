@@ -735,13 +735,13 @@ function TeamSlots({ event, staff, onRemove, onReorder, onSend, onFill }: { even
                   <span className="px-1">✓ Sent to {s.name.split(' ')[0]}</span>
                 ) : bb.left != null ? (
                   <>
-                    <span className="pl-1 tabular-nums">Sending in {bb.left}…</span>
                     <button type="button" onClick={closeBubble} className="rounded-lg bg-white/95 px-2.5 py-1 text-[12px] font-bold text-ok-ink hover:bg-white">Cancel</button>
+                    <span className="pr-1 tabular-nums">Sending in {bb.left}…</span>
                   </>
                 ) : (
                   <>
-                    <span className="pl-1 font-medium text-white/80">Roster to {s.name.split(' ')[0]}</span>
                     <button type="button" onClick={() => startCountdown(id)} className="rounded-lg bg-brand px-3 py-1 text-[12.5px] font-bold text-white hover:bg-brand-dark">Send</button>
+                    <span className="pr-1 font-medium text-white/80">Roster to {s.name.split(' ')[0]}</span>
                   </>
                 )}
               </span>
