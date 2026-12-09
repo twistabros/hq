@@ -138,8 +138,6 @@ export function EventPanel({
             {dayNumber > 0 && <span className="mt-[1px] inline-flex size-[20px] shrink-0 items-center justify-center rounded-full bg-yellow text-[11px] font-bold text-ink tabular-nums" aria-label={`Event ${dayNumber} of the day`}>{dayNumber}</span>}
             <h2 className="min-w-0 flex-1 text-[16px] leading-snug font-semibold tracking-tight">{event.title}</h2>
             <span className="shrink-0"><Chip tone={meta.tone}>{meta.label}</Chip></span>
-            {/* Edit is a pill the same height and shape as the status next to it */}
-            <button type="button" onClick={() => setEditing(true)} className="inline-flex h-[22px] shrink-0 items-center rounded-full border border-[#cfcfcb] bg-surface px-2.5 text-[11.5px] font-medium whitespace-nowrap hover:border-ink">Edit</button>
           </div>
           <p className="mt-1 text-[12.5px] text-ink-2">
             {dayFull(event.date)} · {fmtRange(event.start, event.end)}
@@ -545,8 +543,13 @@ export function EventPanel({
               </span>
             </div>
           ) : (
-            /* just a small Delete button, tucked to the right */
-            <div className="flex justify-end">
+            /* one quiet line: Edit event on the left, Delete event on the right (the side panel keeps Edit in its header) */
+            <div className={cx('flex items-center', inline ? 'justify-between' : 'justify-end')}>
+              {inline && (
+                <button type="button" onClick={() => setEditing(true)} className="rounded px-1.5 py-0.5 text-[10px] font-medium text-ink-2 hover:bg-surface-3 hover:text-ink">
+                  Edit event
+                </button>
+              )}
               <button type="button" onClick={() => setConfirmDelete(true)} className="rounded px-1.5 py-0.5 text-[10px] font-medium text-bad-ink/80 hover:bg-bad-tint hover:text-bad-ink">
                 Delete event
               </button>
