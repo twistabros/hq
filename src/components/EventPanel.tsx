@@ -207,7 +207,7 @@ export function EventPanel({
                   type="time"
                   value={event.runSheet.leave ?? ''}
                   onCommit={(v) => setRunSheet(event.id, { leave: v || null })}
-                  className={cx(inputCls, 'h-7 w-[114px] min-w-0 shrink-0 appearance-none px-1.5 text-[12.5px] font-semibold', !permanent && 'border-[#f0b5b0] text-[#b42318] [&::-webkit-datetime-edit]:text-[#b42318]')}
+                  className={cx(inputCls, 'h-7 w-[114px] min-w-0 shrink-0 appearance-none px-1.5 text-[12.5px] font-semibold', !permanent && 'text-[#b42318] [&::-webkit-datetime-edit]:text-[#b42318]')}
                 />
                 {!permanent && (
                   <span className="min-w-0 text-[10.5px] leading-tight text-muted">
