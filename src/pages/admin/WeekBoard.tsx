@@ -465,18 +465,23 @@ export function WeekBoard() {
                     {byDay[d].length === 0 && <p className="mt-6 text-center text-[11.5px] text-faint">No events</p>}
                     {view === 'days' && span === 1
                       ? /* Day view: every event written out in full, one after another. Nothing to tap into. */
-                        byDay[d].map((e, i) => (
+                        byDay[d].map((e, i) => {
+                          // TRIAL on the first two events only: timeline line between the numbers, deeper shadow + rounder corners, bold time
+                          const trial = i < 2
+                          return (
                           /* the event's number for the day sits above its card, centred */
-                          <div key={e.id} className="flex flex-col items-center gap-1">
+                          <div key={e.id} className="relative flex flex-col items-center gap-1">
+                            {trial && <span aria-hidden className={cx('absolute left-1/2 w-px -translate-x-1/2 bg-[#cfcfcb]', i > 0 ? '-top-7 h-[60px]' : 'top-0 h-8')} />}
                             {/* number centred, the status chip on the right of the same line */}
                             <div className="relative flex w-full items-center justify-center">
-                              <span className="inline-flex size-7 items-center justify-center rounded-full border border-ink bg-yellow text-[14px] font-bold text-ink tabular-nums" aria-label={`Event ${i + 1} of the day`}>{i + 1}</span>
+                              <span className="relative z-10 inline-flex size-7 items-center justify-center rounded-full border border-ink bg-yellow text-[14px] font-bold text-ink tabular-nums" aria-label={`Event ${i + 1} of the day`}>{i + 1}</span>
                               <span className="absolute right-0"><Chip tone={statusMeta[eventStatus(e, TODAY)].tone}>{statusMeta[eventStatus(e, TODAY)].label}</Chip></span>
                             </div>
-                          <div className="w-full overflow-hidden rounded-[28px] border border-line bg-surface shadow-[0_1px_3px_rgba(0,0,0,.07)]">
+                          <div className={cx('relative w-full overflow-hidden border border-line bg-surface', trial ? 'rounded-[32px] shadow-[0_8px_24px_rgba(0,0,0,.09)]' : 'rounded-[28px] shadow-[0_1px_3px_rgba(0,0,0,.07)]')}>
                             <EventPanel
                               event={e}
                               inline
+                              boldTime={trial}
                               onAssign={(tab = 'staff', trailerSlot) => {
                                 const next = new URLSearchParams(params)
                                 next.set('event', e.id)
@@ -486,7 +491,8 @@ export function WeekBoard() {
                             />
                           </div>
                           </div>
-                        ))
+                          )
+                        })
                       : null}
                     {!(view === 'days' && span === 1) && byDay[d].map((e, n) => (
                       <EventCard

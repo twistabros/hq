@@ -31,6 +31,7 @@ export function EventPanel({
   onAssign,
   wide,
   inline,
+  boldTime,
 }: {
   event: Event
   onClose?: () => void
@@ -38,6 +39,8 @@ export function EventPanel({
   wide?: boolean
   /** shown in full inside the day view, one event after another: no close button, no own scrolling */
   inline?: boolean
+  /** trial look: the event time in bold */
+  boldTime?: boolean
 }) {
   const staff = useStore((s) => s.staff)
   const trailers = useStore((s) => s.trailers)
@@ -137,7 +140,7 @@ export function EventPanel({
           {/* the status chip sits above the card next to the day number, so the name has the whole line */}
           <h2 className="min-w-0 text-[16px] leading-snug font-semibold tracking-tight">{event.title}</h2>
           <p className="mt-1 text-[12.5px] text-ink-2">
-            {dayFull(event.date)} · {fmtRange(event.start, event.end)}
+            {dayFull(event.date)} · {boldTime ? <span className="font-semibold text-ink">{fmtRange(event.start, event.end)}</span> : fmtRange(event.start, event.end)}
           </p>
         </div>
       )}
