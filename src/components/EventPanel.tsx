@@ -50,6 +50,7 @@ export function EventPanel({
   const deleteEvent = useStore((s) => s.deleteEvent)
   const setExtraCars = useStore((s) => s.setExtraCars)
   // The event's number for its day (1, 2, 3… in roster order), the same number its card shows on the roster.
+  const [editNotes, setEditNotes] = useState(false)
   const dayNumber = useStore((s) => s.events.filter((e) => e.date === event.date).sort(byDayOrder).findIndex((e) => e.id === event.id) + 1)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [notesOpen, setNotesOpen] = useState(false)
@@ -486,14 +487,20 @@ export function EventPanel({
               {event.mapAttached ? '🗺 map attached' : '+ attach map'}
             </button>
           </p>
-          <DraftTextarea
-            value={event.managementNotes}
-            onCommit={(v) => setEventField(event.id, { managementNotes: v })}
-            placeholder="Paste the organiser's email here…"
-            rows={5}
-            autoGrow
-            className="w-full resize-none overflow-hidden rounded-md border border-[#dcdcd9] px-2.5 py-2 text-[13px] leading-relaxed outline-none focus:border-ink"
-          />
+          {editNotes || !event.managementNotes.trim() ? (
+            <DraftTextarea
+              value={event.managementNotes}
+              onCommit={(v) => setEventField(event.id, { managementNotes: v })}
+              placeholder="Paste the organiser's email here…"
+              rows={5}
+              autoGrow
+              autoFocus={editNotes}
+              className="w-full resize-none overflow-hidden rounded-md border border-[#dcdcd9] px-2.5 py-2 text-[13px] leading-relaxed outline-none focus:border-ink"
+            />
+          ) : (
+            <NotesView text={event.managementNotes} onEdit={() => setEditNotes(true)} fromCalendar={event.source === 'gcal'} />
+          )}
+          {editNotes && <p className="mt-1 text-right"><button type="button" onClick={() => setEditNotes(false)} className="text-[11.5px] font-medium text-muted hover:text-ink">Done</button></p>}
           </div>
         )}
         {inline && notesOpen && (
@@ -513,14 +520,20 @@ export function EventPanel({
               {event.mapAttached ? '🗺 map attached' : '+ attach map'}
             </button>
           </p>
-          <DraftTextarea
-            value={event.managementNotes}
-            onCommit={(v) => setEventField(event.id, { managementNotes: v })}
-            placeholder="Paste the organiser's email here…"
-            rows={5}
-            autoGrow
-            className="w-full resize-none overflow-hidden rounded-md border border-[#dcdcd9] px-2.5 py-2 text-[13px] leading-relaxed outline-none focus:border-ink"
-          />
+          {editNotes || !event.managementNotes.trim() ? (
+            <DraftTextarea
+              value={event.managementNotes}
+              onCommit={(v) => setEventField(event.id, { managementNotes: v })}
+              placeholder="Paste the organiser's email here…"
+              rows={5}
+              autoGrow
+              autoFocus={editNotes}
+              className="w-full resize-none overflow-hidden rounded-md border border-[#dcdcd9] px-2.5 py-2 text-[13px] leading-relaxed outline-none focus:border-ink"
+            />
+          ) : (
+            <NotesView text={event.managementNotes} onEdit={() => setEditNotes(true)} fromCalendar={event.source === 'gcal'} />
+          )}
+          {editNotes && <p className="mt-1 text-right"><button type="button" onClick={() => setEditNotes(false)} className="text-[11.5px] font-medium text-muted hover:text-ink">Done</button></p>}
               </div>
             </div>
           </div>
@@ -808,5 +821,41 @@ function TeamChip({ id, index, name, photo, status, open, counting, dimmed, onTa
         ×
       </button>
     </span>
+  )
+}
+
+/* ---------- management notes, formatted ---------- */
+const FIELD_LINE = /^\s*([A-Za-z][A-Za-z0-9 /&'().-]{1,40}?)\s*[:：]\s*(.*)$/
+const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g
+const PHONE = /(?:\+?61|0)[ .-]?(?:4\d{2}|[2378]\d?)[ .-]?\d{3,4}[ .-]?\d{3,4}\b/g
+/** Email, phone numbers and web links become tappable. */
+function linkify(text: string): ReactNode[] {
+  const out: ReactNode[] = []
+  const re = new RegExp(`${EMAIL.source}|${PHONE.source}|https?://\\S+`, 'g')
+  let last = 0, m: RegExpExecArray | null, k = 0
+  while ((m = re.exec(text))) {
+    if (m.index > last) out.push(text.slice(last, m.index))
+    const v = m[0]
+    const href = /@/.test(v) ? `mailto:${v}` : /^https?:/.test(v) ? v : `tel:${v.replace(/[^\d+]/g, '')}`
+    out.push(<a key={k++} href={href} className="underline decoration-[#c9c9c4] underline-offset-2 hover:text-brand" target={/^https?:/.test(v) ? '_blank' : undefined} rel="noreferrer">{v}</a>)
+    last = m.index + v.length
+  }
+  if (last < text.length) out.push(text.slice(last))
+  return out
+}
+function NotesView({ text, onEdit, fromCalendar }: { text: string; onEdit: () => void; fromCalendar: boolean }) {
+  const lines = text.replace(/\r/g, '').split('\n')
+  return (
+    <div className="rounded-md border border-[#dcdcd9] px-2.5 py-2 text-[13px] leading-relaxed">
+      {lines.map((ln, i) => {
+        const m = ln.match(FIELD_LINE)
+        if (m) return <p key={i} className="min-h-[1.2em] break-words"><b className="font-semibold text-ink">{m[1]}:</b> {linkify(m[2])}</p>
+        return <p key={i} className="min-h-[1.2em] break-words whitespace-pre-wrap">{linkify(ln)}</p>
+      })}
+      <p className="mt-2 flex items-center justify-between text-[11px] text-muted">
+        <span>{fromCalendar ? 'From the Google Calendar description · edits there show up within 5 min' : 'Typed in HQ'}</span>
+        {!fromCalendar && <button type="button" onClick={onEdit} className="font-medium hover:text-ink">Edit</button>}
+      </p>
+    </div>
   )
 }
