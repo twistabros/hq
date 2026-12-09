@@ -29,7 +29,7 @@ export function FleetItemForm({ target, onClose }: { target: FleetTarget; onClos
         : 0
 
   const save = () => {
-    if (target.kind === 'trailer') updateTrailer(t.id, { name: t.name.trim(), otherBrand: t.otherBrand, status: t.status, note: t.note || undefined, gasChecked: t.gasChecked, oilChecked: t.oilChecked, tyresChecked: t.tyresChecked, regoDue: t.regoDue, gasCompliance: t.gasCompliance })
+    if (target.kind === 'trailer') updateTrailer(t.id, { name: t.name.trim(), otherBrand: t.otherBrand, needsGenerator: t.needsGenerator !== false, status: t.status, note: t.note || undefined, gasChecked: t.gasChecked, oilChecked: t.oilChecked, tyresChecked: t.tyresChecked, regoDue: t.regoDue, gasCompliance: t.gasCompliance })
     else if (target.kind === 'car') updateCar(c.id, { name: c.name.trim(), tows: c.tows, regoDue: c.regoDue, serviceKm: Number(c.serviceKm) || 0, odometer: Number(c.odometer) || 0, tyres: c.tyres, fuelCard: c.fuelCard })
     else updateEquipment(q.id, { name: q.name.trim(), detail: q.detail, where: q.where, returned: q.returned, fuel: q.fuel || undefined, service: q.service, note: q.note || undefined })
     onClose()
@@ -64,6 +64,7 @@ export function FleetItemForm({ target, onClose }: { target: FleetTarget; onClos
                 </select>
               </Field>
               <label className="flex h-8 items-center gap-2 self-end text-[13px]"><input type="checkbox" checked={!!t.otherBrand} onChange={(e) => setT({ ...t, otherBrand: e.target.checked })} />Other brand (Chubby, Alien, Juice)</label>
+              <label className="flex h-8 items-center gap-2 text-[13px] sm:col-span-2"><input type="checkbox" checked={t.needsGenerator !== false} onChange={(e) => setT({ ...t, needsGenerator: e.target.checked })} />Needs a generator <span className="text-muted">· untick for setups that run without power</span></label>
               {date('Gas bottle checked', t.gasChecked, (v) => setT({ ...t, gasChecked: v }))}
               {date('Fryer oil changed', t.oilChecked, (v) => setT({ ...t, oilChecked: v }))}
               {date('Tyres & bearings', t.tyresChecked, (v) => setT({ ...t, tyresChecked: v }))}

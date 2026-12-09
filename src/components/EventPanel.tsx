@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { EventForm } from './EventForm'
 import { DraftInput, DraftTextarea } from './DraftInput'
 import type { CrewStatus, Event } from '../data/types'
-import { byDayOrder, carClashes, isPermanentSite, carLabel, eventStatus, findGenerator, fixedTrailer, isCustom, setTrailerSlot, trailerClashes, trailerLabel, trailerSlots, useStore } from '../store/useStore'
+import { byDayOrder, carClashes, isPermanentSite, carLabel, eventStatus, findGenerator, fixedTrailer, generatorNeeded, NO_GENERATOR, isCustom, setTrailerSlot, trailerClashes, trailerLabel, trailerSlots, useStore } from '../store/useStore'
 import { TODAY, dayFull, dayShort, fmtRange, t12 } from '../lib/date'
 import { Avatar, Button, Chip, Kbd, cx, inputCls, type Tone } from './ui'
 import { ExternalIcon, PinIcon, XIcon } from './icons'
@@ -97,6 +97,8 @@ export function EventPanel({
   const meta = statusMeta[st]
   const carName = carLabel(cars, event.runSheet.carId)
   const gen = findGenerator(equipment, event.runSheet.generatorId)
+  const genNeeded = generatorNeeded(event, trailers)
+  const genUnits = equipment.filter((q) => q.kind === 'generator').map((q) => q.name)
   const tClash = trailerClashes(events, event.date)
   const cClash = carClashes(events, event.date)
   const unsent = event.runSheet.team.filter((id) => event.crewStatus[id] === 'unsent')
@@ -107,7 +109,7 @@ export function EventPanel({
     !!event.runSheet.carId,
     event.runSheet.potato != null,
     event.runSheet.lights !== null,
-    event.runSheet.generatorId !== null,
+    event.runSheet.generatorId !== null || !genNeeded,
   ].filter(Boolean).length
 
   const eodReport = (() => {
@@ -129,7 +131,7 @@ export function EventPanel({
         /* day view header: number, name, status and Edit on one line, the date and time underneath */
         <div className="border-b border-line-2 px-4 pt-3 pb-2.5">
           <div className="flex items-start gap-2">
-            {dayNumber > 0 && <span className="mt-[1px] inline-flex size-[20px] shrink-0 items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-white tabular-nums" aria-label={`Event ${dayNumber} of the day`}>{dayNumber}</span>}
+            {dayNumber > 0 && <span className="mt-[1px] inline-flex size-[20px] shrink-0 items-center justify-center rounded-full bg-yellow text-[11px] font-bold text-ink tabular-nums" aria-label={`Event ${dayNumber} of the day`}>{dayNumber}</span>}
             <h2 className="min-w-0 flex-1 text-[16px] leading-snug font-semibold tracking-tight">{event.title}</h2>
             <span className="shrink-0"><Chip tone={meta.tone}>{meta.label}</Chip></span>
             {/* Edit is a pill the same height and shape as the status next to it */}
@@ -145,7 +147,7 @@ export function EventPanel({
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0 flex-1">
               <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-                {dayNumber > 0 && <span className="inline-flex size-[20px] items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-white tabular-nums" aria-label={`Event ${dayNumber} of the day`}>{dayNumber}</span>}
+                {dayNumber > 0 && <span className="inline-flex size-[20px] items-center justify-center rounded-full bg-yellow text-[11px] font-bold text-ink tabular-nums" aria-label={`Event ${dayNumber} of the day`}>{dayNumber}</span>}
                 <Chip tone={meta.tone}>{meta.label}</Chip>
                 {/* day view: Edit sits up here in the top right corner, level with the status. Staff are added from the Team row. */}
                 {inline && <Button size="sm" className="ml-auto shrink-0" onClick={() => setEditing(true)}>Edit</Button>}
@@ -199,13 +201,13 @@ export function EventPanel({
               />
             </div>
             <div className={row}>
-              <span className={lbl}>{permanent ? 'Arrive' : 'Leave'}</span>
+              <span className={permanent ? lbl : lbl.replace('text-ink-2', 'text-[#b42318]')}>{permanent ? 'Arrive' : 'Leave'}</span>
               <span className="flex items-center gap-2">
                 <DraftInput
                   type="time"
                   value={event.runSheet.leave ?? ''}
                   onCommit={(v) => setRunSheet(event.id, { leave: v || null })}
-                  className={cx(inputCls, 'h-7 w-[88px] min-w-0 shrink-0 appearance-none px-2 text-[12.5px] font-semibold')}
+                  className={cx(inputCls, 'h-7 w-[114px] min-w-0 shrink-0 appearance-none px-1.5 text-[12.5px] font-semibold', !permanent && 'border-[#f0b5b0] text-[#b42318] [&::-webkit-datetime-edit]:text-[#b42318]')}
                 />
                 {!permanent && (
                   <span className="min-w-0 text-[10.5px] leading-tight text-muted">
@@ -348,13 +350,39 @@ export function EventPanel({
               </label>
               <label className="flex min-w-0 items-center gap-2">
                 <span className={lbl}>Generator</span>
-                <DraftInput
-                  type="text"
-                  value={event.runSheet.generatorId ?? ''}
-                  onCommit={(v) => setRunSheet(event.id, { generatorId: v === '' ? null : v })}
-                  className={cx(inputCls, 'h-7 min-w-0 flex-1')}
-                />
+                {!genNeeded && event.runSheet.generatorId === null ? (
+                  <button
+                    type="button"
+                    className="inline-flex h-7 shrink-0 items-center rounded-md bg-surface-3 px-2 text-[11.5px] font-medium whitespace-nowrap text-muted hover:text-ink"
+                    title="These trailers run without power. Tap to type a generator anyway."
+                    onClick={() => setRunSheet(event.id, { generatorId: '' })}
+                  >
+                    Not needed
+                  </button>
+                ) : (
+                  <DraftInput
+                    type="text"
+                    list={`gen-options-${event.id}`}
+                    value={event.runSheet.generatorId ?? ''}
+                    placeholder={genNeeded ? 'Which one?' : 'Not needed'}
+                    onCommit={(v) => setRunSheet(event.id, { generatorId: v === '' ? null : v })}
+                    className={cx(inputCls, 'h-7 min-w-0 flex-1', event.runSheet.generatorId && NO_GENERATOR.test(event.runSheet.generatorId) && 'text-muted')}
+                  />
+                )}
+                <datalist id={`gen-options-${event.id}`}>
+                  {genUnits.map((n) => <option key={n} value={n} />)}
+                  <option value="Venue power" />
+                </datalist>
               </label>
+              {genNeeded && event.runSheet.generatorId === null && (
+                <span className="col-span-2 -mt-1 flex flex-wrap gap-1.5">
+                  {[...genUnits, 'Venue power'].map((n) => (
+                    <button key={n} type="button" onClick={() => setRunSheet(event.id, { generatorId: n })} className={cx('h-6 rounded-full px-2.5 text-[11px] font-medium', n === 'Venue power' ? 'bg-surface-3 text-ink-2 hover:bg-[#e8e8e4]' : 'bg-yellow/40 text-ink hover:bg-yellow/70')}>
+                      {n}
+                    </button>
+                  ))}
+                </span>
+              )}
               {gen && !gen.returned && <span className="col-span-2 text-[11px] text-bad-ink">Generator not back in warehouse · {gen.where}</span>}
             </div>
             )}

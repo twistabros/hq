@@ -27,19 +27,19 @@ export const staff: Staff[] = [
 ]
 
 export const trailers: Trailer[] = [
-  { id: '2fryer', name: '2 Fryer', gasChecked: '2026-11-28', oilChecked: '2026-12-03', oilEventsSince: 1, tyresChecked: '2026-06-10', regoDue: '2027-05-01', gasCompliance: '2027-09-01', status: 'ready' },
-  { id: 'small', name: 'Small Trailer', gasChecked: '2026-12-01', oilChecked: '2026-11-20', oilEventsSince: 3, tyresChecked: '2026-09-02', regoDue: '2027-03-01', gasCompliance: '2027-07-01', status: 'ready' },
-  { id: 'crown', name: 'Crown', gasChecked: '2026-12-01', oilChecked: '2026-11-26', oilEventsSince: 3, tyresChecked: '2026-10-05', regoDue: '2027-04-01', gasCompliance: '2027-08-01', status: 'ready' },
-  { id: 'crown2', name: 'Crown 2', gasChecked: '2026-12-01', oilChecked: '2026-11-15', oilEventsSince: 5, tyresChecked: '2026-10-05', regoDue: '2027-04-01', gasCompliance: '2027-08-01', status: 'ready' },
-  { id: 'crown3', name: 'Crown 3', gasChecked: '2026-11-14', oilChecked: '2026-11-29', oilEventsSince: 2, tyresChecked: '2026-09-14', regoDue: '2027-03-01', gasCompliance: '2027-07-01', status: 'gas-due' },
-  { id: 'crown4', name: 'Crown 4', gasChecked: '2026-12-01', oilChecked: '2026-11-22', oilEventsSince: 2, tyresChecked: '2026-10-05', regoDue: '2027-04-01', gasCompliance: '2027-08-01', status: 'ready' },
-  { id: 'wsmall', name: 'Werribee Small', gasChecked: '2026-11-30', oilChecked: '2026-11-10', oilEventsSince: 0, tyresChecked: '2026-07-20', regoDue: '2027-01-15', gasCompliance: '2027-03-01', status: 'ready' },
-  { id: 'wbig', name: 'Werribee Big', gasChecked: '2026-11-30', oilChecked: '2026-11-30', oilEventsSince: 1, tyresChecked: '2026-07-20', regoDue: '2027-01-15', gasCompliance: '2027-03-01', status: 'ready' },
-  { id: 'b1', name: 'B1', gasChecked: '2026-12-01', oilChecked: '2026-11-16', oilEventsSince: 4, tyresChecked: '2026-08-11', regoDue: '2027-06-01', gasCompliance: '2027-02-01', status: 'ready' },
-  { id: 'b2', name: 'B2', gasChecked: '2026-11-16', oilChecked: '2026-11-02', oilEventsSince: 6, tyresChecked: '2026-08-11', regoDue: '2027-06-01', gasCompliance: '2027-02-01', status: 'gas-due' },
-  { id: 'alien', name: 'Alien Fries', otherBrand: true, gasChecked: '2026-12-01', oilChecked: '2026-11-25', oilEventsSince: 1, tyresChecked: '2026-09-30', regoDue: '2027-02-01', gasCompliance: '2027-05-01', status: 'ready' },
-  { id: 'chubby', name: 'Chubby Spuds', otherBrand: true, gasChecked: '2026-12-03', oilChecked: '2026-11-25', oilEventsSince: 2, tyresChecked: '2026-09-30', regoDue: '2027-02-01', gasCompliance: '2027-05-01', status: 'ready' },
-  { id: 'juice', name: 'Juice Box', otherBrand: true, gasChecked: '2026-11-20', oilChecked: '2026-11-20', oilEventsSince: 0, tyresChecked: '2026-11-28', regoDue: '2027-01-01', gasCompliance: '2027-05-01', status: 'service', note: 'Tyre blowout 28 Nov · Werribee Tyres · back Thu' },
+  { id: '2fryer', name: '2 Fryer', gasChecked: '2026-11-28', oilChecked: '2026-12-03', oilEventsSince: 1, tyresChecked: '2026-06-10', regoDue: '2027-05-01', gasCompliance: '2027-09-01', needsGenerator: true, status: 'ready' },
+  { id: 'small', name: 'Small Trailer', gasChecked: '2026-12-01', oilChecked: '2026-11-20', oilEventsSince: 3, tyresChecked: '2026-09-02', regoDue: '2027-03-01', gasCompliance: '2027-07-01', needsGenerator: true, status: 'ready' },
+  { id: 'crown', name: 'Crown', gasChecked: '2026-12-01', oilChecked: '2026-11-26', oilEventsSince: 3, tyresChecked: '2026-10-05', regoDue: '2027-04-01', gasCompliance: '2027-08-01', needsGenerator: true, status: 'ready' },
+  { id: 'crown2', name: 'Crown 2', gasChecked: '2026-12-01', oilChecked: '2026-11-15', oilEventsSince: 5, tyresChecked: '2026-10-05', regoDue: '2027-04-01', gasCompliance: '2027-08-01', needsGenerator: true, status: 'ready' },
+  { id: 'crown3', name: 'Crown 3', gasChecked: '2026-11-14', oilChecked: '2026-11-29', oilEventsSince: 2, tyresChecked: '2026-09-14', regoDue: '2027-03-01', gasCompliance: '2027-07-01', needsGenerator: true, status: 'gas-due' },
+  { id: 'crown4', name: 'Crown 4', gasChecked: '2026-12-01', oilChecked: '2026-11-22', oilEventsSince: 2, tyresChecked: '2026-10-05', regoDue: '2027-04-01', gasCompliance: '2027-08-01', needsGenerator: true, status: 'ready' },
+  { id: 'wsmall', name: 'Werribee Small', gasChecked: '2026-11-30', oilChecked: '2026-11-10', oilEventsSince: 0, tyresChecked: '2026-07-20', regoDue: '2027-01-15', gasCompliance: '2027-03-01', needsGenerator: true, status: 'ready' },
+  { id: 'wbig', name: 'Werribee Big', gasChecked: '2026-11-30', oilChecked: '2026-11-30', oilEventsSince: 1, tyresChecked: '2026-07-20', regoDue: '2027-01-15', gasCompliance: '2027-03-01', needsGenerator: true, status: 'ready' },
+  { id: 'b1', name: 'B1', gasChecked: '2026-12-01', oilChecked: '2026-11-16', oilEventsSince: 4, tyresChecked: '2026-08-11', regoDue: '2027-06-01', gasCompliance: '2027-02-01', needsGenerator: true, status: 'ready' },
+  { id: 'b2', name: 'B2', gasChecked: '2026-11-16', oilChecked: '2026-11-02', oilEventsSince: 6, tyresChecked: '2026-08-11', regoDue: '2027-06-01', gasCompliance: '2027-02-01', needsGenerator: true, status: 'gas-due' },
+  { id: 'alien', name: 'Alien Fries', otherBrand: true, gasChecked: '2026-12-01', oilChecked: '2026-11-25', oilEventsSince: 1, tyresChecked: '2026-09-30', regoDue: '2027-02-01', gasCompliance: '2027-05-01', needsGenerator: true, status: 'ready' },
+  { id: 'chubby', name: 'Chubby Spuds', otherBrand: true, gasChecked: '2026-12-03', oilChecked: '2026-11-25', oilEventsSince: 2, tyresChecked: '2026-09-30', regoDue: '2027-02-01', gasCompliance: '2027-05-01', needsGenerator: true, status: 'ready' },
+  { id: 'juice', name: 'Juice Box', otherBrand: true, gasChecked: '2026-11-20', oilChecked: '2026-11-20', oilEventsSince: 0, tyresChecked: '2026-11-28', regoDue: '2027-01-01', gasCompliance: '2027-05-01', needsGenerator: true, status: 'service', note: 'Tyre blowout 28 Nov · Werribee Tyres · back Thu' },
 ]
 
 export const cars: Car[] = [

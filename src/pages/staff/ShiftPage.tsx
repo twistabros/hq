@@ -110,7 +110,7 @@ export function ShiftPage() {
               ['Potato', e.potato != null ? `${e.potato} boxes` : 'TBC', 'text-[#8a5a00]'],
               ...(e.price ? [['Price', e.price] as [string, React.ReactNode]] : []),
               ['Lights', e.lights ?? 'TBC'],
-              ['Generator', e.generator ?? 'TBC · check with us'],
+              ['Generator', e.generator ? <span className={/^(no\b|none\b|not needed|venue power|site power|mains)/i.test(e.generator) ? 'text-muted' : undefined}>{e.generator}</span> : 'TBC · check with us'],
             ] as [string, React.ReactNode, string?][]
           ).map(([k, val, c]) => (
             <div key={k} className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-x-2.5 border-t border-line-2 py-2.5 text-[15px] first:border-t-0 first:pt-0">

@@ -34,6 +34,8 @@ export interface Trailer {
   id: string
   name: string
   otherBrand?: boolean
+  /** false for setups that never need power (Small Trailer, fryers, B1/B2, Toys Marquee) */
+  needsGenerator: boolean
   gasChecked: string
   oilChecked: string
   oilEventsSince: number

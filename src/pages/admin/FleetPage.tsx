@@ -153,8 +153,15 @@ function WeekTab() {
                   <div key={t.id} className={cx(rowCls, 'h-[50px]', clash && 'bg-brand-tint')}>
                     <span className="flex min-w-0 items-center gap-2.5">
                       <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-3"><TrailerIcon width={18} height={18} /></span>
-                      <button type="button" className={nameBtn} onClick={() => useEditTarget.getState().open({ kind: 'trailer', item: t })}>{t.name}</button>
-                      {t.otherBrand && <Tag>Other brand</Tag>}
+                      <span className="flex min-w-0 flex-col items-start gap-0.5">
+                        <button type="button" className={nameBtn} onClick={() => useEditTarget.getState().open({ kind: 'trailer', item: t })}>{t.name}</button>
+                        {(t.otherBrand || !t.needsGenerator) && (
+                          <span className="flex gap-1">
+                            {t.otherBrand && <Tag className="h-[16px] px-1.5 text-[10px]">Other brand</Tag>}
+                            {!t.needsGenerator && <Tag className="h-[16px] bg-surface-3 px-1.5 text-[10px] text-muted">No generator</Tag>}
+                          </span>
+                        )}
+                      </span>
                     </span>
                     <Strip xs={xs} />
                     <span className="min-w-0">

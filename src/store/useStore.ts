@@ -143,7 +143,7 @@ function mapStaff(r: Row): Staff {
 }
 function mapTrailer(r: Row): Trailer {
   return {
-    id: r.id, name: r.name, otherBrand: !!r.other_brand, gasChecked: d10(r.gas_checked), oilChecked: d10(r.oil_checked), oilEventsSince: r.oil_events_since ?? 0,
+    id: r.id, name: r.name, otherBrand: !!r.other_brand, needsGenerator: r.needs_generator !== false, gasChecked: d10(r.gas_checked), oilChecked: d10(r.oil_checked), oilEventsSince: r.oil_events_since ?? 0,
     tyresChecked: d10(r.tyres_checked), regoDue: d10(r.rego_due), gasCompliance: d10(r.gas_compliance), status: r.status, note: r.note ?? undefined,
   }
 }
@@ -375,7 +375,7 @@ export const useStore = create<Store>()((set, get) => ({
 
   addTrailer: (name, otherBrand = false) => {
     const id = crypto.randomUUID()
-    set((s) => ({ trailers: [...s.trailers, { id, name, otherBrand, gasChecked: '', oilChecked: '', oilEventsSince: 0, tyresChecked: '', regoDue: '', gasCompliance: '', status: 'ready' }] }))
+    set((s) => ({ trailers: [...s.trailers, { id, name, otherBrand, needsGenerator: true, gasChecked: '', oilChecked: '', oilEventsSince: 0, tyresChecked: '', regoDue: '', gasCompliance: '', status: 'ready' }] }))
     void db.from('trailers').insert({ id, name, other_brand: otherBrand, sort: get().trailers.length }).then(fail('add trailer'))
   },
 
@@ -384,6 +384,7 @@ export const useStore = create<Store>()((set, get) => ({
     const r: Row = {}
     if ('name' in patch) r.name = patch.name
     if ('otherBrand' in patch) r.other_brand = !!patch.otherBrand
+    if ('needsGenerator' in patch) r.needs_generator = patch.needsGenerator !== false
     if ('status' in patch) r.status = patch.status
     if ('note' in patch) r.note = patch.note ?? null
     if ('gasChecked' in patch) r.gas_checked = patch.gasChecked || null
@@ -843,6 +844,18 @@ export function byDayOrder(a: Pick<Event, 'id' | 'title' | 'start' | 'end'>, b: 
   return a.start.localeCompare(b.start) || pa - pb || a.end.localeCompare(b.end) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id)
 }
 
+/** Does this event need a generator at all? Only when at least one trailer on it needs power. A custom (typed) trailer
+ *  counts as needing power unless its name matches a fleet trailer that doesn't. No trailer yet → unknown → true. */
+export function generatorNeeded(e: Event, trailers: Trailer[]): boolean {
+  const slots = trailerSlots(e).filter((x): x is string => !!x)
+  if (!slots.length) return true
+  return slots.some((id) => {
+    const t = isCustom(id) ? trailers.find((x) => x.name.trim().toLowerCase() === id.slice(CUSTOM.length).trim().toLowerCase()) : trailers.find((x) => x.id === id)
+    return t ? t.needsGenerator : true
+  })
+}
+/** "Venue power" / "No" typed on an event means no unit goes out. */
+export const NO_GENERATOR = /^(no\b|none\b|not needed|venue power|site power|mains)/i
 export function isCustom(id: string | null | undefined): boolean {
   return !!id && id.startsWith(CUSTOM)
 }

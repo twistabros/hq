@@ -441,7 +441,7 @@ function PhotoStep({ s, stage }: { s: HomeShift; stage: 'setup' | 'packup' }) {
 /* ---------- step 5: clock off ---------- */
 
 function ClockOffStep({ s }: { s: HomeShift }) {
-  const hasGen = !!s.generator && !/^no\b/i.test(s.generator)
+  const hasGen = !!s.generator && !/^(no\b|none\b|not needed|venue power|site power|mains)/i.test(s.generator)
   const [notes, setNotes] = useState('')
   const [gen, setGen] = useState(false)
   const ready = count(s.packup_urls) >= 2
