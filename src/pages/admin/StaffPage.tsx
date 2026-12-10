@@ -40,7 +40,7 @@ export function StaffPage() {
 
   const next7 = weekDays(weekStart(addDays(TODAY, 7)))
   const monthStart = TODAY.slice(0, 8) + '01'
-  const list = useMemo(() => staff.filter((s) => showInactive || s.active), [staff, showInactive])
+  const list = useMemo(() => staff.filter((s) => showInactive || s.active).sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })), [staff, showInactive])
   // multi-select for bulk delete / make inactive. Shift-click selects a range.
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [lastPick, setLastPick] = useState<string | null>(null)
