@@ -34,7 +34,7 @@ export function DayChecklist({ date }: { date: string }) {
   return (
     <div className="mx-4 mb-1 rounded-[22px] border border-line bg-surface px-4 pt-3 pb-2 shadow-[0_4px_14px_rgba(0,0,0,.05)]">
       <div className="flex items-center justify-between">
-        <h3 className="text-[13px] font-semibold tracking-tight text-ink">To do today</h3>
+        <h3 className="text-[13px] font-semibold tracking-tight text-ink">Important today:</h3>
         <span className="text-[11px] tabular-nums text-muted">{mine.length ? `${done.length} of ${mine.length} done` : 'Management only'}</span>
       </div>
       <ul className="mt-1">
