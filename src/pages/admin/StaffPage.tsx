@@ -28,7 +28,6 @@ export function StaffPage() {
   const deleteStaff = useStore((s) => s.deleteStaff)
   const recalcDriveTimes = useStore((s) => s.recalcDriveTimes)
   const deleteStaffMany = useStore((s) => s.deleteStaffMany)
-  const [showInactive, setShowInactive] = useState(false)
   const [editing, setEditing] = useState(false)
 
   const selectedId = params.get('id')
@@ -40,7 +39,7 @@ export function StaffPage() {
 
   const next7 = weekDays(weekStart(addDays(TODAY, 7)))
   const monthStart = TODAY.slice(0, 8) + '01'
-  const list = useMemo(() => staff.filter((s) => showInactive || s.active).sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })), [staff, showInactive])
+  const list = useMemo(() => [...staff].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })), [staff])
   // multi-select for bulk delete / make inactive. Shift-click selects a range.
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [lastPick, setLastPick] = useState<string | null>(null)
@@ -105,7 +104,6 @@ export function StaffPage() {
             </span>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setShowInactive((v) => !v)}>{showInactive ? 'Hide inactive' : 'Show inactive'}</Button>
             <Button onClick={() => requestAvailability(weekStart(addDays(TODAY, 7)), staff.filter((s) => s.active).map((s) => s.id))}>Ask everyone for next week</Button>
             <Button
               variant="primary"
@@ -144,7 +142,7 @@ export function StaffPage() {
                       key={s.id}
                       type="button"
                       onClick={() => select(s.id === selectedId ? null : s.id)}
-                      className={cx('relative flex w-full flex-col items-center gap-0.5 rounded-2xl border border-line bg-surface px-2 pt-2.5 pb-2 text-center shadow-[0_1px_2px_rgba(0,0,0,.05)] active:bg-surface-2', s.id === selectedId && 'border-ink', !s.active && 'opacity-60')}
+                      className={cx('relative flex w-full flex-col items-center gap-0.5 rounded-2xl border border-line bg-surface px-2 pt-2.5 pb-2 text-center shadow-[0_1px_2px_rgba(0,0,0,.05)] active:bg-surface-2', s.id === selectedId && 'border-ink', !s.active && 'border-transparent bg-[#e5e5ea] text-[#6e6e73] shadow-none [&_img]:grayscale')}
                     >
                       {!!waiting[s.id] && <span className="absolute top-2 right-2 rounded-full bg-brand px-1.5 text-[10px] leading-[15px] font-semibold text-white">{waiting[s.id]}</span>}
                       <Avatar name={s.name} src={s.photoUrl} size={38} />
@@ -168,7 +166,7 @@ export function StaffPage() {
               return (
                 <div
                   key={s.id}
-                  className={cx('grid h-14 w-full items-center gap-3.5 border-t border-line-2 pr-4 pl-1 text-left hover:bg-surface-2', cols, s.id === selectedId && 'bg-brand-tint shadow-[inset_3px_0_0_#d40000]', picked.has(s.id) && 'bg-[#fff6d6]', !s.active && 'opacity-60')}
+                  className={cx('grid h-14 w-full items-center gap-3.5 border-t border-line-2 pr-4 pl-1 text-left hover:bg-surface-2', cols, s.id === selectedId && 'bg-brand-tint shadow-[inset_3px_0_0_#d40000]', picked.has(s.id) && 'bg-[#fff6d6]', !s.active && 'bg-[#ececef] text-[#6e6e73] [&_img]:grayscale')}
                 >
                   <label className="flex h-14 cursor-pointer items-center justify-center" onClick={(e) => e.stopPropagation()}>
                     <input type="checkbox" className="size-4 accent-brand" aria-label={`Select ${s.name}`} checked={picked.has(s.id)} onChange={(e) => pick(s.id, (e.nativeEvent as MouseEvent).shiftKey)} />
