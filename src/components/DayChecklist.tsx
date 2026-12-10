@@ -21,7 +21,6 @@ export function DayChecklist({ date }: { date: string }) {
   const toggleDayTask = useStore((s) => s.toggleDayTask)
   const renameDayTask = useStore((s) => s.renameDayTask)
   const [draft, setDraft] = useState('')
-  const [adding, setAdding] = useState(false)
   const mine = tasks.filter((t) => t.date === date)
   const open = mine.filter((t) => !t.done)
   const done = mine.filter((t) => t.done)
@@ -69,24 +68,19 @@ export function DayChecklist({ date }: { date: string }) {
           </li>
         ))}
       </ul>
-      {adding ? (
+      {blanks === 0 && (
+        /* always-there add line: type, press return (or tap away) and it becomes an item */
         <div className="flex items-start gap-3 py-2">
-          <span className="mt-[3px] inline-flex size-[18px] shrink-0 rounded-full border border-[#c7c7cc] bg-white" />
+          <span className="mt-[3px] inline-flex size-[18px] shrink-0 items-center justify-center rounded-full bg-[#8e8e93] text-[13px] leading-none text-white">+</span>
           <GrowingText
-            autoFocus
             value={draft}
-            placeholder={`Checklist ${mine.length + 1}`}
+            placeholder="Add"
             onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit() } if (e.key === 'Escape') { setDraft(''); setAdding(false) } }}
-            onBlur={() => { commit(); setAdding(false) }}
-            className="min-w-0 flex-1 text-[13.5px] text-ink placeholder:text-[#c7c7cc]"
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit() } if (e.key === 'Escape') setDraft('') }}
+            onBlur={commit}
+            className="min-w-0 flex-1 text-[13.5px] text-ink placeholder:text-[#8e8e93]"
           />
         </div>
-      ) : (
-        <button type="button" onClick={() => setAdding(true)} className="flex items-center gap-2 py-2 text-[13px] font-medium text-[#8e8e93] active:text-ink">
-          <span className="inline-flex size-[18px] items-center justify-center rounded-full bg-[#8e8e93] text-[13px] leading-none text-white">+</span>
-          Add item
-        </button>
       )}
     </div>
   )
