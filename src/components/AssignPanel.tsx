@@ -143,12 +143,12 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search staff…"
-              className="h-10 w-full rounded-xl border border-[#dcdcd9] bg-surface px-3.5 text-[14px] outline-none focus:border-ink"
+              placeholder="Search"
+              className="h-9 w-full rounded-[10px] border-0 bg-[#e9e9eb] px-3.5 text-[15px] text-ink outline-none placeholder:text-[#8e8e93] focus:bg-[#e2e2e6]"
             />
            </div>
           </div>
-          <div className="flex-1 overflow-auto bg-surface-2 pb-4">
+          <div className="flex-1 overflow-auto bg-[#f2f2f7] pb-4">
            <div className="mx-auto flex w-full max-w-[480px] flex-col gap-2 px-5">
             {/* Same look as the staff page: half-width cards, men on the left and women on the right. Best picks first within each column. */}
             {(['best', 'far', 'part', 'no'] as const).map((bucket) => {
@@ -158,7 +158,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
                 <div key={bucket}>
                   {/* the first group has no heading; the others say why they're lower down */}
                   {bucket === 'best' ? <span className="block pt-3" /> : (
-                    <p className="flex justify-between px-1 pt-3 pb-1.5 text-[11px] font-semibold tracking-[.05em] text-muted uppercase">
+                    <p className="mx-auto flex w-[92%] justify-between px-1 pt-4 pb-1.5 text-[11.5px] font-medium tracking-[.02em] text-[#6e6e73] uppercase">
                       <span>{bucket === 'far' ? 'Available, further away' : bucket === 'part' ? 'Free for part of it' : 'Said unavailable or already on · still assignable'}</span>
                       {bucket === 'part' && <span className="font-normal tracking-normal normal-case">{fmtTime(event.runSheet.leave ?? event.start)} – {fmtTime(event.end)}</span>}
                     </p>
@@ -173,16 +173,16 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
                             onClick={() => pick(r.s.id)}
                             title={r.reason ? `${r.reason}. You can still add them.` : undefined}
                             className={cx(
-                              'flex w-full flex-col items-center gap-0.5 rounded-xl border border-line bg-surface px-1.5 pt-2 pb-1.5 text-center shadow-[0_1px_2px_rgba(0,0,0,.05)] hover:border-[#b8b8b4] active:bg-surface-2',
-                              r.bucket === 'no' && 'opacity-70',
+                              'flex w-full flex-col items-center gap-0.5 rounded-2xl bg-white px-1.5 pt-2.5 pb-2 text-center shadow-[0_1px_2px_rgba(0,0,0,.05),0_6px_16px_rgba(0,0,0,.05)] transition-transform duration-150 active:scale-[.97]',
+                              r.bucket === 'no' && 'opacity-60',
                             )}
                           >
-                            <Avatar name={r.s.name} src={r.s.photoUrl} size={34} />
-                            <span className="mt-0.5 w-full truncate text-[12px] font-semibold">{r.s.name}</span>
-                            <span className="w-full truncate text-[10px] text-muted">
+                            <span className="rounded-full ring-1 ring-black/5"><Avatar name={r.s.name} src={r.s.photoUrl} size={36} /></span>
+                            <span className="mt-0.5 w-full truncate text-[12.5px] font-semibold tracking-[-.01em]">{r.s.name}</span>
+                            <span className="w-full truncate text-[10px] text-[#8e8e93]">
                               {r.reason || [r.avail === 'yes' ? 'Available' : r.avail === 'unknown' ? (r.usual ? `usually ${r.usual}` : 'No reply') : '', r.s.roles.includes('drive') ? 'drives' : '', r.s.suburb].filter(Boolean).join(' · ')}
                             </span>
-                            <span className={cx('text-[10px] font-medium', r.shiftsThisWeek <= 3 ? 'text-[#1f7a3e]' : r.shiftsThisWeek >= 5 ? 'text-[#8a5a00]' : 'text-ink-2')}>
+                            <span className={cx('mt-0.5 rounded-full px-2 py-[2px] text-[10px] font-medium', r.shiftsThisWeek <= 3 ? 'bg-[#e8f6ec] text-[#1f7a3e]' : r.shiftsThisWeek >= 5 ? 'bg-[#fff3df] text-[#8a5a00]' : 'bg-[#f2f2f7] text-ink-2')}>
                               {r.shiftsThisWeek} shift{r.shiftsThisWeek === 1 ? '' : 's'} this week
                             </span>
                           </button>
