@@ -89,6 +89,8 @@ interface Actions {
 
   logMaintenance: (entry: Omit<MaintenanceLog, 'id' | 'at'> & { at?: string }) => void
   markEquipmentReturned: (id: string) => void
+  /** Day-view tick: the team confirmed by phone/in person. */
+  setEventConfirmed: (eventId: string, on: boolean) => void
   updateStaff: (id: string, patch: Partial<Staff>) => void
   addStaff: (s: Omit<Staff, 'id'>) => string
 }
@@ -195,7 +197,7 @@ function mapEvent(r: Row, crew: Row[]): Event {
       generatorId: r.generator ?? null,
     },
     priorityNotes: r.priority_notes ?? '', managementNotes: r.management_notes ?? '', mapAttached: !!r.map_url,
-    crewStatus, rosterSentAt: toLocal(r.roster_sent_at), checklist, photos, photoUrls, reports, multiDayOf: r.multi_day_of ?? undefined, extraCars: parseExtraCars(r.auto_plan?.extraCars), crewTokens, leftAt, clock, packupUrls, source: r.source, autoPlan: r.auto_plan ?? undefined,
+    crewStatus, rosterSentAt: toLocal(r.roster_sent_at), confirmedAt: toLocal(r.confirmed_at), checklist, photos, photoUrls, reports, multiDayOf: r.multi_day_of ?? undefined, extraCars: parseExtraCars(r.auto_plan?.extraCars), crewTokens, leftAt, clock, packupUrls, source: r.source, autoPlan: r.auto_plan ?? undefined,
   }
 }
 function mapAvailability(reqs: Row[], rows: Row[]): AvailabilityWeek[] {
@@ -674,6 +676,12 @@ export const useStore = create<Store>()((set, get) => ({
       fail('maintenance')(await db.from('maintenance_log').insert({ at, what: entry.what, target: entry.target, by: entry.by, cost: entry.cost ?? null, note: entry.note ?? null }))
       if (t && Object.keys(row).length) fail('maintenance')(await db.from('trailers').update(row).eq('id', t.id))
     })()
+  },
+
+  setEventConfirmed: (eventId, on) => {
+    const at = on ? localNow() : null
+    set((s) => ({ events: s.events.map((e) => (e.id === eventId ? { ...e, confirmedAt: at } : e)) }))
+    void db.from('events').update({ confirmed_at: on ? nowIso() : null }).eq('id', eventId).then(fail('confirm event'))
   },
 
   markEquipmentReturned: (id) => {

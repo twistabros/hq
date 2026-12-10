@@ -150,6 +150,7 @@ function mk(s: EventSeed): Event {
     mapAttached: s.map ?? false,
     crewStatus,
     rosterSentAt: s.sentAt ?? (team.length && s.status && s.status !== 'unsent' ? `${s.date}T09:00` : null),
+    confirmedAt: null,
     checklist,
     photos,
     reports,

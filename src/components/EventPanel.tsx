@@ -32,6 +32,7 @@ export function EventPanel({
   wide,
   inline,
   boldTime,
+  tick,
 }: {
   event: Event
   onClose?: () => void
@@ -41,6 +42,8 @@ export function EventPanel({
   inline?: boolean
   /** trial look: the event time in bold */
   boldTime?: boolean
+  /** Day view only: a tick on the title line to mark the team confirmed by hand. */
+  tick?: boolean
 }) {
   const staff = useStore((s) => s.staff)
   const trailers = useStore((s) => s.trailers)
@@ -69,6 +72,7 @@ export function EventPanel({
   const card = inline ? '' :'max-md:mx-3 max-md:mt-3 max-md:rounded-2xl max-md:border max-md:border-line max-md:bg-surface max-md:shadow-[0_1px_2px_rgba(0,0,0,.05)]'
   const unassignStaff = useStore((s) => s.unassignStaff)
   const reorderTeam = useStore((s) => s.reorderTeam)
+  const setEventConfirmed = useStore((s) => s.setEventConfirmed)
 
   const [editing, setEditing] = useState(false)
   // Send roster waits 6 s so an accidental click can be cancelled before anything goes to staff.
@@ -143,7 +147,20 @@ export function EventPanel({
         /* day view header: number, name, status and Edit on one line, the date and time underneath */
         <div className="border-b border-line-2 px-4 pt-3 pb-2.5">
           {/* the status chip sits above the card next to the day number, so the name has the whole line */}
-          <h2 className="min-w-0 text-[16px] leading-snug font-semibold tracking-tight">{event.title}</h2>
+          <div className="flex items-start gap-2">
+            <h2 className="min-w-0 flex-1 text-[16px] leading-snug font-semibold tracking-tight">{event.title}</h2>
+            {tick && (
+              <button
+                type="button"
+                onClick={() => setEventConfirmed(event.id, !event.confirmedAt)}
+                title={event.confirmedAt ? 'Confirmed · tap to undo' : 'Tap when the team has confirmed'}
+                aria-pressed={!!event.confirmedAt}
+                className={cx('mt-px inline-flex size-7 shrink-0 items-center justify-center rounded-full border transition-colors', event.confirmedAt ? 'border-[#34c759] bg-[#34c759] text-white' : 'border-[#c7c7cc] bg-white text-[#c7c7cc]')}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+              </button>
+            )}
+          </div>
           <p className="mt-1 text-[12.5px] text-ink-2">
             {dayFull(event.date)} · {boldTime ? <span className="font-semibold text-ink">{fmtRange(event.start, event.end)}</span> : fmtRange(event.start, event.end)}
           </p>

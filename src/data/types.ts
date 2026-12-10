@@ -134,6 +134,8 @@ export interface Event {
   mapAttached: boolean
   crewStatus: Record<string, CrewStatus>
   rosterSentAt: string | null
+  /** Set by hand on the day view when the team has confirmed by phone. */
+  confirmedAt: string | null
   checklist: Record<string, string[]>
   photos: Record<string, number>
   photoUrls?: Record<string, string[]>

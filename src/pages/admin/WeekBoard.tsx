@@ -481,6 +481,7 @@ export function WeekBoard() {
                               event={e}
                               inline
                               boldTime
+                              tick
                               onAssign={(tab = 'staff', trailerSlot) => {
                                 const next = new URLSearchParams(params)
                                 next.set('event', e.id)
