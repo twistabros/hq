@@ -53,7 +53,6 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
   const carsOnEvent = [event.runSheet.carId, ...extraCars].filter(Boolean) as string[]
   const sendRoster = useStore((s) => s.sendRoster)
 
-  const slot = event.runSheet.team.length + 1
   const needsTow = !event.runSheet.team.some((id) => staff.find((s) => s.id === id)?.roles.includes('drive'))
 
   const ranked = useMemo(() => {
@@ -116,10 +115,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
               {dayLong(event.date)} · {fmtRange(event.start, event.end)} · {trailerSlots(event).map((x) => trailerLabel(trailers, x)).filter(Boolean).join(' + ') || 'no trailer'}
             </p>
             <h2 className="truncate text-[15px] font-semibold tracking-tight">{event.title}</h2>
-            <p className="mt-1 text-[12.5px] text-ink-2">
-              Team spot <b className="font-semibold">{Math.min(slot, event.neededCrew)} of {event.neededCrew}</b>
-              {needsTow && ' · needs a driver'}
-            </p>
+            {needsTow && <p className="mt-1 text-[12.5px] text-ink-2">Needs a driver</p>}
           </div>
           <Button variant="ghost" onClick={onClose} aria-label="Close">
             <XIcon />
