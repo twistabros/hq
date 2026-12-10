@@ -142,7 +142,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Search"
-              className="h-9 w-full rounded-[10px] border-0 bg-[#e9e9eb] px-3.5 text-[15px] text-ink outline-none placeholder:text-[#8e8e93] focus:bg-[#e2e2e6]"
+              className="h-9 w-full rounded-[10px] border-0 bg-[#e9e9eb] px-3.5 text-center text-[15px] text-ink outline-none placeholder:text-[#8e8e93] focus:bg-[#e2e2e6]"
             />
            </div>
           </div>
