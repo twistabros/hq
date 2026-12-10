@@ -34,7 +34,7 @@ export function DayChecklist({ date }: { date: string }) {
     <div className="mx-4 mb-1 rounded-[20px] bg-white px-4 pt-3.5 pb-1 shadow-[0_1px_2px_rgba(0,0,0,.04),0_10px_30px_rgba(0,0,0,.07)]">
       <div className="relative pb-1 text-center">
         <h3 className="text-[16px] font-bold tracking-[-.02em] text-ink">Important today:</h3>
-        <span className="absolute top-0 right-0 text-[13px] font-medium text-[#8e8e93]">Moe Read</span>
+        <span className="absolute top-0 left-0 text-[13px] font-medium text-[#8e8e93]">Moe Read</span>
       </div>
       <ul>
         {[...open, ...done].map((t) => (
