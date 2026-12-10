@@ -793,6 +793,8 @@ export function eventStatus(e: Event, today: string): EventStatus {
   if (team.length === 0) return 'unrostered'
   if (team.some((id) => e.crewStatus[id] === 'declined')) return 'declined'
   if (team.length < e.neededCrew) return 'needs'
+  // the hand tick on the day view counts as confirmed, so a ticked event isn't "pending" any more
+  if (e.confirmedAt) return 'confirmed'
   if (team.some((id) => e.crewStatus[id] !== 'confirmed')) return 'unconfirmed'
   return 'confirmed'
 }
