@@ -32,9 +32,11 @@ export function DayChecklist({ date }: { date: string }) {
   const blanks = Math.max(0, 2 - mine.length)
   return (
     <div className="mx-4 mb-1 rounded-[20px] bg-white px-4 pt-3.5 pb-1 shadow-[0_1px_2px_rgba(0,0,0,.04),0_10px_30px_rgba(0,0,0,.07)]">
-      <div className="relative pb-1 text-center">
+      {/* one line: 'Moe Read' on the left, the heading dead centre */}
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center pb-1">
+        <span className="text-[13px] font-medium text-[#8e8e93]">Moe Read</span>
         <h3 className="text-[16px] font-bold tracking-[-.02em] text-ink">Important today:</h3>
-        <span className="absolute top-0 left-0 text-[13px] font-medium text-[#8e8e93]">Moe Read</span>
+        <span />
       </div>
       <ul>
         {[...open, ...done].map((t) => (
