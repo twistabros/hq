@@ -21,6 +21,10 @@ export function DayChecklist({ date }: { date: string }) {
   const toggleDayTask = useStore((s) => s.toggleDayTask)
   const renameDayTask = useStore((s) => s.renameDayTask)
   const [draft, setDraft] = useState('')
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+  const copy = (t: { id: string; text: string }) => {
+    void navigator.clipboard?.writeText(t.text).then(() => { setCopiedId(t.id); setTimeout(() => setCopiedId((c) => (c === t.id ? null : c)), 1800) })
+  }
   const mine = tasks.filter((t) => t.date === date)
   const open = mine.filter((t) => !t.done)
   const done = mine.filter((t) => t.done)
@@ -56,6 +60,14 @@ export function DayChecklist({ date }: { date: string }) {
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur() } }}
               className={cx('min-w-0 flex-1 text-[14.5px] tracking-[-.01em] transition-colors', t.done ? 'text-[#b4b4b8] line-through decoration-[#b4b4b8]' : 'text-ink')}
             />
+            <button
+              type="button"
+              onClick={() => copy(t)}
+              title="Copy this line"
+              className={cx('shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors', copiedId === t.id ? 'bg-[#34c759] text-white' : 'bg-[#f2f2f7] text-[#6e6e73] active:bg-[#e5e5ea]')}
+            >
+              {copiedId === t.id ? 'Copied' : 'Copy'}
+            </button>
           </li>
         ))}
         {Array.from({ length: blanks }, (_, i) => (
