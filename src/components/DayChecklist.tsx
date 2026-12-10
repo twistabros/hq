@@ -31,54 +31,54 @@ export function DayChecklist({ date }: { date: string }) {
   // Two blank lines are always there to type into; more come from the + button.
   const blanks = Math.max(0, 2 - mine.length)
   return (
-    <div className="mx-4 mb-1 rounded-[22px] border border-line bg-surface px-4 pt-3 pb-2 shadow-[0_4px_14px_rgba(0,0,0,.05)]">
-      <div className="flex items-center justify-between">
-        <h3 className="text-[13px] font-semibold tracking-tight text-ink">Important today:</h3>
-        <span className="text-[11px] tabular-nums text-muted">{mine.length ? `${done.length} of ${mine.length} done` : 'Management only'}</span>
+    <div className="mx-4 mb-1 rounded-[20px] bg-white px-4 pt-3.5 pb-1 shadow-[0_1px_2px_rgba(0,0,0,.04),0_10px_30px_rgba(0,0,0,.07)]">
+      <div className="flex items-baseline justify-between pb-1">
+        <h3 className="text-[16px] font-bold tracking-[-.02em] text-ink">Important today:</h3>
+        <span className="text-[12px] font-medium tabular-nums text-[#8e8e93]">{mine.length ? `${done.length}/${mine.length}` : ''}</span>
       </div>
-      <ul className="mt-1">
+      <ul>
         {[...open, ...done].map((t) => (
-          <li key={t.id} className="flex items-start gap-3 border-b border-line-2 py-2 last:border-b-0">
+          <li key={t.id} className="flex items-start gap-3 py-[9px] [&+li]:border-t [&+li]:border-[#f0f0f2]">
             <button
               type="button"
               aria-label={t.done ? 'Mark not done' : 'Mark done'}
               onClick={() => toggleDayTask(t.id)}
-              className={cx('mt-[3px] inline-flex size-[18px] shrink-0 items-center justify-center rounded-full border transition-colors', t.done ? 'border-[#8e8e93] bg-[#8e8e93] text-white' : 'border-[#c7c7cc] bg-white')}
+              className={cx('mt-[2px] inline-flex size-[21px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-all duration-200 active:scale-90', t.done ? 'border-ink bg-ink text-white' : 'border-[#c7c7cc] bg-white')}
             >
-              {t.done && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
+              {t.done && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
             </button>
             <GrowingText
               defaultValue={t.text}
               key={t.text}
               onBlur={(e) => { if (e.target.value.trim() !== t.text) renameDayTask(t.id, e.target.value) }}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur() } }}
-              className={cx('min-w-0 flex-1 text-[13.5px]', t.done ? 'text-[#aeaeb2] line-through' : 'text-ink')}
+              className={cx('min-w-0 flex-1 text-[14.5px] tracking-[-.01em] transition-colors', t.done ? 'text-[#b4b4b8] line-through decoration-[#b4b4b8]' : 'text-ink')}
             />
           </li>
         ))}
         {Array.from({ length: blanks }, (_, i) => (
-          <li key={`blank-${i}`} className="flex items-start gap-3 border-b border-line-2 py-2 last:border-b-0">
-            <span className="mt-[3px] inline-flex size-[18px] shrink-0 rounded-full border border-[#c7c7cc] bg-white" />
+          <li key={`blank-${i}`} className="flex items-start gap-3 py-[9px] [&+li]:border-t [&+li]:border-[#f0f0f2]">
+            <span className="mt-[2px] inline-flex size-[21px] shrink-0 rounded-full border-[1.5px] border-[#c7c7cc] bg-white" />
             <GrowingText
               placeholder={`Checklist ${mine.length + i + 1}`}
               onBlur={(e) => { if (e.target.value.trim()) { addDayTask(date, e.target.value); e.target.value = '' } }}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur() } }}
-              className="min-w-0 flex-1 text-[13.5px] text-ink placeholder:text-[#c7c7cc]"
+              className="min-w-0 flex-1 text-[14.5px] tracking-[-.01em] text-ink placeholder:text-[#c7c7cc]"
             />
           </li>
         ))}
       </ul>
       {blanks === 0 && (
         /* always-there add line: type, press return (or tap away) and it becomes an item */
-        <div className="flex items-start gap-3 py-2">
-          <span className="mt-[3px] inline-flex size-[18px] shrink-0 items-center justify-center rounded-full bg-[#8e8e93] text-[13px] leading-none text-white">+</span>
+        <div className="flex items-start gap-3 border-t border-[#f0f0f2] py-[9px]">
+          <span className="mt-[2px] inline-flex size-[21px] shrink-0 items-center justify-center rounded-full bg-[#8e8e93] text-[15px] leading-none font-medium text-white">+</span>
           <GrowingText
             value={draft}
             placeholder="Add"
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit() } if (e.key === 'Escape') setDraft('') }}
             onBlur={commit}
-            className="min-w-0 flex-1 text-[13.5px] text-ink placeholder:font-semibold placeholder:text-[#8e8e93]"
+            className="min-w-0 flex-1 text-[14.5px] tracking-[-.01em] text-ink placeholder:font-semibold placeholder:text-[#8e8e93]"
           />
         </div>
       )}
