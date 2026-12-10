@@ -64,7 +64,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
         const clash = eventsFor(events, s.id, event.date).find((e) => e.id !== event.id && overlaps(e, event))
         const drive = driveToVenue(s, event)
         const shiftsThisWeek = events.filter((e) => thisWeek.includes(e.date) && e.runSheet.team.includes(s.id)).length
-        let bucket: 'best' | 'far' | 'part' | 'no' = 'best'
+        let bucket: 'best' | 'part' | 'no' = 'best'
         let reason = ''
         if (clash) {
           bucket = 'no'
@@ -75,8 +75,6 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
         } else if (avail === 'part') {
           bucket = 'part'
           reason = `Only free ${slotLong(availability.find((w) => w.weekStart === weekStart(event.date))?.replies[s.id]?.days[event.date]).toLowerCase()}`
-        } else if (drive.mins > 60) {
-          bucket = 'far'
         }
         const u = s.usualWeek?.[dowOf(event.date)]
         const usual = avail === 'unknown' && u ? (u === 'no' ? "can't" : slotLong(u).toLowerCase()) : null
@@ -84,7 +82,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
       })
       .filter((r) => !q || r.s.name.toLowerCase().includes(q.toLowerCase()))
       .sort((a, b) => {
-        const order = { best: 0, far: 1, part: 2, no: 3 }
+        const order = { best: 0, part: 1, no: 2 }
         if (order[a.bucket] !== order[b.bucket]) return order[a.bucket] - order[b.bucket]
         if (a.avail !== b.avail) {
           const rank = { yes: 0, part: 1, unknown: 2, no: 3 }
@@ -151,7 +149,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
           <div className="flex-1 overflow-auto bg-[#f2f2f7] pb-4">
            <div className="mx-auto flex w-full max-w-[480px] flex-col gap-2 px-5">
             {/* Same look as the staff page: half-width cards, men on the left and women on the right. Best picks first within each column. */}
-            {(['best', 'far', 'part', 'no'] as const).map((bucket) => {
+            {(['best', 'part', 'no'] as const).map((bucket) => {
               const rows = ranked.filter((r) => r.bucket === bucket)
               if (!rows.length) return null
               return (
@@ -159,7 +157,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
                   {/* the first group has no heading; the others say why they're lower down */}
                   {bucket === 'best' ? <span className="block pt-3" /> : (
                     <p className="mx-auto flex w-[92%] justify-between px-1 pt-4 pb-1.5 text-[11.5px] font-medium tracking-[.02em] text-[#6e6e73] uppercase">
-                      <span>{bucket === 'far' ? 'Available, further away' : bucket === 'part' ? 'Free for part of it' : 'Said unavailable or already on · still assignable'}</span>
+                      <span>{bucket === 'part' ? 'Free for part of it' : 'Said unavailable or already on · still assignable'}</span>
                       {bucket === 'part' && <span className="font-normal tracking-normal normal-case">{fmtTime(event.runSheet.leave ?? event.start)} – {fmtTime(event.end)}</span>}
                     </p>
                   )}
