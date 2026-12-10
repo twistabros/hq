@@ -226,7 +226,7 @@ export function EventPanel({
               <span className="block font-medium">{event.venue}</span>
               <span className="block text-white/75">{event.address}</span>
             </span>
-            <span className={cx('mt-0.5 shrink-0 rounded-md px-2.5 py-1 text-[12px] leading-[1.2] font-semibold transition-colors', copied ? 'bg-[#34c759] text-white' : 'bg-white/15 text-white/80')}>{copied ? 'Copied' : 'Copy'}</span>
+            <span className={cx('mt-0.5 inline-flex h-6 w-[60px] shrink-0 items-center justify-center rounded-md text-[12px] leading-none font-semibold transition-colors', copied ? 'bg-[#34c759] text-white' : 'bg-white/15 text-white/80')}>{copied ? 'Copied' : 'Copy'}</span>
           </button>
         </div>
 

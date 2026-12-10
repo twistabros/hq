@@ -64,7 +64,7 @@ export function DayChecklist({ date }: { date: string }) {
               type="button"
               onClick={() => copy(t)}
               title="Copy this line"
-              className={cx('shrink-0 rounded-md px-2.5 py-1 text-[12px] leading-[1.2] font-semibold transition-colors', copiedId === t.id ? 'bg-[#34c759] text-white' : 'bg-[#f2f2f7] text-[#6e6e73] active:bg-[#e5e5ea]')}
+              className={cx('inline-flex h-6 w-[60px] shrink-0 items-center justify-center rounded-md text-[12px] leading-none font-semibold transition-colors', copiedId === t.id ? 'bg-[#34c759] text-white' : 'bg-[#f2f2f7] text-[#6e6e73] active:bg-[#e5e5ea]')}
             >
               {copiedId === t.id ? 'Copied' : 'Copy'}
             </button>
