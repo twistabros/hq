@@ -139,9 +139,9 @@ export function StaffPage() {
               <span className="flex-1" />
               {pickedStaff.length > 0 && <button type="button" onClick={askPicked} className="h-8 rounded-md bg-yellow px-3 font-semibold text-ink hover:brightness-95">Ask availability</button>}
               {pickedStaff.length > 0 && pickedStaff.some((x) => x.active) && (
-                <button type="button" onClick={bulkInactive} className="h-8 rounded-md border border-white/30 px-3 font-medium hover:bg-white/10">Make inactive</button>
+                <button type="button" onClick={bulkInactive} className="h-7 rounded-md border border-white/30 px-2.5 text-[12px] font-medium hover:bg-white/10">Make inactive</button>
               )}
-              {pickedStaff.length > 0 && <button type="button" onClick={bulkDelete} className="h-8 rounded-md bg-brand px-3 font-semibold hover:brightness-110">Delete {pickedStaff.length}</button>}
+              {pickedStaff.length > 0 && <button type="button" onClick={bulkDelete} className="h-7 rounded-md bg-brand px-2.5 text-[12px] font-semibold hover:brightness-110">Delete {pickedStaff.length}</button>}
             </div>
           )}
           {/* Phone: two columns of half-width cards, men on the left and women on the right. The full table is for bigger screens. */}
