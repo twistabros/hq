@@ -176,7 +176,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
                             )}
                           >
                             <span className="rounded-full ring-1 ring-black/5"><Avatar name={r.s.name} src={r.s.photoUrl} size={36} /></span>
-                            <span className="mt-0.5 w-full truncate text-[12.5px] font-semibold tracking-[-.01em]">{r.s.name}</span>
+                            <span className="mt-0.5 w-full truncate text-[11.5px] font-semibold tracking-[-.01em]">{r.s.name}</span>
                             <span className="w-full truncate text-[10px] text-[#8e8e93]">
                               {r.reason || [r.avail === 'yes' ? 'Available' : r.avail === 'unknown' ? (r.usual ? `usually ${r.usual}` : 'No reply') : '', r.s.roles.includes('drive') ? 'drives' : '', r.s.suburb].filter(Boolean).join(' · ')}
                             </span>
