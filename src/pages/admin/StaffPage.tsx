@@ -149,7 +149,7 @@ export function StaffPage() {
                       {!!waiting[s.id] && <span className="absolute top-2 right-2 rounded-full bg-brand px-1.5 text-[10px] leading-[15px] font-semibold text-white">{waiting[s.id]}</span>}
                       <Avatar name={s.name} src={s.photoUrl} size={46} />
                       <span className="w-full truncate text-[13px] font-semibold">{s.name}</span>
-                      <span className="text-[11px] text-muted">{s.active ? `${st.shifts} shift${st.shifts === 1 ? '' : 's'}${s.trial ? ' · trial' : ''}` : 'Inactive'}</span>
+                      <span className="text-[11px] text-muted">{[s.dob ? `${ageOf(s.dob)} yrs` : '', s.active ? `${st.shifts} shift${st.shifts === 1 ? '' : 's'}${s.trial ? ' · trial' : ''}` : 'Inactive'].filter(Boolean).join(' · ')}</span>
                     </button>
                   )
                 })}
@@ -179,7 +179,7 @@ export function StaffPage() {
                     <span className="min-w-0">
                       <span className="flex items-center gap-1.5 truncate text-[13.5px] font-medium">{s.name}{!!waiting[s.id] && <span className="rounded-full bg-brand px-1.5 text-[10.5px] leading-[16px] font-semibold text-white" title="Messages waiting for a reply">{waiting[s.id]} msg</span>}</span>
                       <span className="block truncate text-[11.5px] text-muted">
-                        since {s.since.slice(0, 4)}{s.trial ? ' · trial' : ''}{!s.active ? ' · inactive' : ''}
+                        {s.dob ? `${ageOf(s.dob)} yrs · ` : ''}since {s.since.slice(0, 4)}{s.trial ? ' · trial' : ''}{!s.active ? ' · inactive' : ''}
                       </span>
                     </span>
                   </span>
