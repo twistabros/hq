@@ -13,7 +13,7 @@ export const statusMeta: Record<ReturnType<typeof eventStatus>, { label: string;
   unrostered: { label: 'Unrostered', tone: 'bad' },
   needs: { label: 'Needs staff', tone: 'bad' },
   declined: { label: 'Someone declined', tone: 'bad' },
-  unconfirmed: { label: 'Awaiting reply', tone: 'warn' },
+  unconfirmed: { label: 'Pending', tone: 'warn' },
   confirmed: { label: 'Confirmed', tone: 'ok' },
   done: { label: 'Done', tone: 'neutral' },
 }

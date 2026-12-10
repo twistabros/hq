@@ -337,7 +337,7 @@ export function WeekBoard() {
           </p>
           <div className="flex flex-wrap gap-3.5 text-xs text-muted">
             <span className="inline-flex items-center gap-1.5"><Dot tone="ok" />Confirmed</span>
-            <span className="inline-flex items-center gap-1.5"><Dot tone="warn" />Awaiting reply</span>
+            <span className="inline-flex items-center gap-1.5"><Dot tone="warn" />Pending</span>
             <span className="inline-flex items-center gap-1.5"><Dot tone="neutral" />Needs staff</span>
           </div>
         </div>
@@ -455,7 +455,7 @@ export function WeekBoard() {
                                 </span> confirmed</>
                               )}
                               {ok > 0 && <> · <span className="font-semibold text-ok-ink">{ok}</span> rostered</>}
-                              {waiting > 0 && <> · <span className="font-semibold text-warn-ink">{waiting}</span> awaiting reply</>}
+                              {waiting > 0 && <> · <span className="font-semibold text-warn-ink">{waiting}</span> pending</>}
                               {need > 0 && <> · <span className="font-semibold">{need}</span> {need === 1 ? 'needs' : 'need'} staff</>}
                             </>
                           )}
