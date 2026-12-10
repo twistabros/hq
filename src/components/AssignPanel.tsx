@@ -175,10 +175,10 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
                               r.bucket === 'no' && 'opacity-60',
                             )}
                           >
-                            <span className="rounded-full ring-1 ring-black/5"><Avatar name={r.s.name} src={r.s.photoUrl} size={30} /></span>
+                            <span className={cx('rounded-full ring-black/5', r.avail === 'yes' ? 'ring-2 ring-[#34c759]' : 'ring-1')} title={r.avail === 'yes' ? 'Said available' : undefined}><Avatar name={r.s.name} src={r.s.photoUrl} size={30} /></span>
                             <span className="mt-1 w-full truncate text-[11px] font-semibold tracking-[-.01em]">{r.s.name}</span>
                             <span className="w-full truncate text-[9.5px] text-[#8e8e93]">
-                              {r.reason || [r.avail === 'yes' ? 'Available' : r.avail === 'unknown' ? (r.usual ? `usually ${r.usual}` : 'No reply') : '', r.s.suburb].filter(Boolean).join(' · ')}
+                              {r.reason || r.s.suburb || '\u00a0'}
                             </span>
                             <span className={cx('mt-1 rounded-full px-1.5 py-[1px] text-[9.5px] font-medium', r.shiftsThisWeek <= 3 ? 'bg-[#e8f6ec] text-[#1f7a3e]' : r.shiftsThisWeek >= 5 ? 'bg-[#fff3df] text-[#8a5a00]' : 'bg-[#f2f2f7] text-ink-2')}>
                               {r.shiftsThisWeek} shift{r.shiftsThisWeek === 1 ? '' : 's'} this week

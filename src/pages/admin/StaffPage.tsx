@@ -382,7 +382,7 @@ function EditForm({ s, onChange, onAddressChange }: { s: Staff; onChange: (p: Pa
           ))}
         </div>
       </Field>
-      <Field label="Date of birth"><input type="date" className={inputCls} value={d.dob ?? ''} max={TODAY} onChange={(e) => edit({ dob: e.target.value || null })} onBlur={flush} />{d.dob && <span className="mt-1 block text-[12px] text-muted">{ageOf(d.dob)} years old</span>}</Field>
+      <Field label="Date of birth"><input type="date" className={inputCls} value={d.dob ?? ''} max={TODAY} onChange={(e) => { const v = e.target.value; edit({ dob: v && ageOf(v) >= 12 ? v : null }) }} onBlur={flush} />{d.dob && <span className="mt-1 block text-[12px] text-muted">{ageOf(d.dob)} years old</span>}</Field>
       <Field label="Home address">
         <AddressInput
           value={d.address ?? ''}
