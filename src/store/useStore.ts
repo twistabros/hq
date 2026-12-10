@@ -776,7 +776,8 @@ export function carClashes(events: Event[], date: string): Set<string> {
 }
 
 export function initials(name: string): string {
-  return name.split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase()
+  // letters only: "Monika (Werribee)" → MW, "Abdullah 🚗" → A
+  return name.split(/\s+/).map((p) => (p.match(/\p{L}/u) ?? [''])[0]).join('').slice(0, 2).toUpperCase()
 }
 
 export function firstName(name: string): string {

@@ -106,7 +106,6 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
     if (notify) sendRoster(event.id, [staffId])
   }
 
-  let lastBucket = ''
 
   return (
     <aside className="flex h-full w-full flex-col bg-surface md:w-[400px] md:border-l md:border-line">
@@ -155,47 +154,44 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
           </div>
           <div className="flex-1 overflow-auto bg-surface-2 pb-4">
            <div className="mx-auto flex w-full max-w-[480px] flex-col gap-2 px-5">
-            {ranked.map((r) => {
-              const showHeader = r.bucket !== lastBucket
-              lastBucket = r.bucket
+            {/* Same look as the staff page: half-width cards, men on the left and women on the right. Best picks first within each column. */}
+            {(['best', 'far', 'part', 'no'] as const).map((bucket) => {
+              const rows = ranked.filter((r) => r.bucket === bucket)
+              if (!rows.length) return null
               return (
-                <div key={r.s.id}>
-                  {showHeader && (
-                    <p className="flex justify-between px-1 pt-3 pb-1.5 text-[11px] font-semibold tracking-[.05em] text-muted uppercase">
-                      <span>{r.bucket === 'best' ? 'Best picks' : r.bucket === 'far' ? 'Available, further away' : r.bucket === 'part' ? 'Free for part of it' : 'Said unavailable or already on · still assignable'}</span>
-                      {r.bucket === 'best' && <span className="font-normal tracking-normal normal-case">available · free · nearest</span>}
-                      {r.bucket === 'part' && <span className="font-normal tracking-normal normal-case">{fmtTime(event.runSheet.leave ?? event.start)} – {fmtTime(event.end)}</span>}
-                    </p>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => pick(r.s.id)}
-                    title={r.bucket === 'no' ? `${r.reason}. You can still add them.` : undefined}
-                    className={cx(
-                      'grid w-full grid-cols-[40px_minmax(0,1fr)_76px] items-center gap-3 rounded-2xl border border-line bg-surface px-3.5 py-3 text-left shadow-[0_1px_2px_rgba(0,0,0,.05)] hover:border-[#b8b8b4] active:bg-surface-2',
-                      r.bucket === 'no' && 'opacity-70',
-                    )}
-                  >
-                    <Avatar name={r.s.name} src={r.s.photoUrl} size={40} />
-                    <span className="min-w-0">
-                      <span className="block truncate text-[13px] font-medium">{r.s.name}</span>
-                      <span className="block truncate text-[11.5px] text-muted">
-                        {r.reason ||
-                          [
-                            r.avail === 'yes' ? 'Available' : r.avail === 'unknown' ? (r.usual ? `No reply · usually ${r.usual}` : 'No reply yet') : '',
-                            r.s.roles.includes('drive') ? 'drives' : '',
-                            r.s.roles.includes('english') ? 'English' : '',
-                            r.s.suburb,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                      </span>
-                    </span>
-                    <span className={cx('text-right text-xs font-medium', r.shiftsThisWeek <= 3 ? 'text-[#1f7a3e]' : r.shiftsThisWeek >= 5 ? 'text-[#8a5a00]' : '')}>
-                      {r.shiftsThisWeek} shift{r.shiftsThisWeek === 1 ? '' : 's'}
-                      <small className="block font-normal text-muted">this week</small>
-                    </span>
-                  </button>
+                <div key={bucket}>
+                  <p className="flex justify-between px-1 pt-3 pb-1.5 text-[11px] font-semibold tracking-[.05em] text-muted uppercase">
+                    <span>{bucket === 'best' ? 'Best picks' : bucket === 'far' ? 'Available, further away' : bucket === 'part' ? 'Free for part of it' : 'Said unavailable or already on · still assignable'}</span>
+                    {bucket === 'best' && <span className="font-normal tracking-normal normal-case">available · free · nearest</span>}
+                    {bucket === 'part' && <span className="font-normal tracking-normal normal-case">{fmtTime(event.runSheet.leave ?? event.start)} – {fmtTime(event.end)}</span>}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {[rows.filter((r) => r.s.gender !== 'f'), rows.filter((r) => r.s.gender === 'f')].map((col, k) => (
+                      <div key={k} className="flex flex-col gap-2.5">
+                        {col.map((r) => (
+                          <button
+                            key={r.s.id}
+                            type="button"
+                            onClick={() => pick(r.s.id)}
+                            title={r.reason ? `${r.reason}. You can still add them.` : undefined}
+                            className={cx(
+                              'flex w-full flex-col items-center gap-1 rounded-2xl border border-line bg-surface px-2 pt-3 pb-2.5 text-center shadow-[0_1px_2px_rgba(0,0,0,.05)] hover:border-[#b8b8b4] active:bg-surface-2',
+                              r.bucket === 'no' && 'opacity-70',
+                            )}
+                          >
+                            <Avatar name={r.s.name} src={r.s.photoUrl} size={46} />
+                            <span className="w-full truncate text-[13px] font-semibold">{r.s.name}</span>
+                            <span className="w-full truncate text-[11px] text-muted">
+                              {r.reason || [r.avail === 'yes' ? 'Available' : r.avail === 'unknown' ? (r.usual ? `usually ${r.usual}` : 'No reply') : '', r.s.roles.includes('drive') ? 'drives' : '', r.s.suburb].filter(Boolean).join(' · ')}
+                            </span>
+                            <span className={cx('text-[11px] font-medium', r.shiftsThisWeek <= 3 ? 'text-[#1f7a3e]' : r.shiftsThisWeek >= 5 ? 'text-[#8a5a00]' : 'text-ink-2')}>
+                              {r.shiftsThisWeek} shift{r.shiftsThisWeek === 1 ? '' : 's'} this week
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )
             })}
