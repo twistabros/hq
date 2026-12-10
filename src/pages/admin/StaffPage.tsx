@@ -107,14 +107,14 @@ export function StaffPage() {
   return (
     <div className="flex min-h-screen md:h-full md:min-h-0">
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 md:px-6">
-          <div className="flex items-center gap-3">
+        <header className="flex flex-nowrap items-center justify-between gap-2 border-b border-line bg-surface px-4 py-3 md:px-6">
+          <div className="flex min-w-0 items-center gap-2 md:gap-3">
             <h1 className="text-[16px] font-semibold tracking-tight">Staff</h1>
-            <span className="text-[12.5px] text-muted">
-              {staff.filter((s) => s.active).length} active · {staff.filter((s) => !s.active).length} inactive
+            <span className="truncate text-[12.5px] text-muted">
+              {staff.filter((s) => s.active).length} active<span className="max-[400px]:hidden"> · {staff.filter((s) => !s.active).length} inactive</span>
             </span>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex shrink-0 gap-2">
             <Button onClick={() => { setSelecting((v) => !v); setPicked(new Set()); select(null) }}>{selecting ? 'Cancel' : 'Select'}</Button>
             <Button
               variant="primary"
