@@ -134,7 +134,7 @@ export function StaffPage() {
             </div>
           )}
           {/* Phone: two columns of half-width cards, men on the left and women on the right. The full table is for bigger screens. */}
-          <div className="grid grid-cols-2 gap-3 px-1 md:hidden">
+          <div className="mx-auto grid w-[94%] grid-cols-2 gap-3 md:hidden">
             {[list.filter((s) => s.gender !== 'f'), list.filter((s) => s.gender === 'f')].map((col, k) => (
               <div key={k} className="flex flex-col gap-3">
                 {col.map((s) => {
