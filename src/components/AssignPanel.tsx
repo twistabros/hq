@@ -163,9 +163,9 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
                       {bucket === 'part' && <span className="font-normal tracking-normal normal-case">{fmtTime(event.runSheet.leave ?? event.start)} – {fmtTime(event.end)}</span>}
                     </p>
                   )}
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-2 gap-2">
                     {[rows.filter((r) => r.s.gender !== 'f'), rows.filter((r) => r.s.gender === 'f')].map((col, k) => (
-                      <div key={k} className="flex flex-col gap-2.5">
+                      <div key={k} className="flex flex-col gap-2">
                         {col.map((r) => (
                           <button
                             key={r.s.id}
@@ -173,16 +173,16 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
                             onClick={() => pick(r.s.id)}
                             title={r.reason ? `${r.reason}. You can still add them.` : undefined}
                             className={cx(
-                              'flex w-full flex-col items-center gap-1 rounded-2xl border border-line bg-surface px-2 pt-3 pb-2.5 text-center shadow-[0_1px_2px_rgba(0,0,0,.05)] hover:border-[#b8b8b4] active:bg-surface-2',
+                              'flex w-full flex-col items-center gap-0.5 rounded-xl border border-line bg-surface px-2 pt-2.5 pb-2 text-center shadow-[0_1px_2px_rgba(0,0,0,.05)] hover:border-[#b8b8b4] active:bg-surface-2',
                               r.bucket === 'no' && 'opacity-70',
                             )}
                           >
-                            <Avatar name={r.s.name} src={r.s.photoUrl} size={46} />
-                            <span className="w-full truncate text-[13px] font-semibold">{r.s.name}</span>
-                            <span className="w-full truncate text-[11px] text-muted">
+                            <Avatar name={r.s.name} src={r.s.photoUrl} size={40} />
+                            <span className="mt-0.5 w-full truncate text-[12.5px] font-semibold">{r.s.name}</span>
+                            <span className="w-full truncate text-[10.5px] text-muted">
                               {r.reason || [r.avail === 'yes' ? 'Available' : r.avail === 'unknown' ? (r.usual ? `usually ${r.usual}` : 'No reply') : '', r.s.roles.includes('drive') ? 'drives' : '', r.s.suburb].filter(Boolean).join(' · ')}
                             </span>
-                            <span className={cx('text-[11px] font-medium', r.shiftsThisWeek <= 3 ? 'text-[#1f7a3e]' : r.shiftsThisWeek >= 5 ? 'text-[#8a5a00]' : 'text-ink-2')}>
+                            <span className={cx('text-[10.5px] font-medium', r.shiftsThisWeek <= 3 ? 'text-[#1f7a3e]' : r.shiftsThisWeek >= 5 ? 'text-[#8a5a00]' : 'text-ink-2')}>
                               {r.shiftsThisWeek} shift{r.shiftsThisWeek === 1 ? '' : 's'} this week
                             </span>
                           </button>
