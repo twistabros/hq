@@ -74,7 +74,7 @@ export function DayChecklist({ date }: { date: string }) {
           <span className="mt-[2px] inline-flex size-[21px] shrink-0 items-center justify-center rounded-full bg-[#8e8e93] text-[15px] leading-none font-medium text-white">+</span>
           <GrowingText
             value={draft}
-            placeholder="Add"
+            placeholder="Add text"
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit() } if (e.key === 'Escape') setDraft('') }}
             onBlur={commit}
