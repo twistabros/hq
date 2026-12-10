@@ -79,6 +79,19 @@ export function EventPanel({
   const [countdown, setCountdown] = useState<number | null>(null)
   const [justSent, setJustSent] = useState(false) // green 'sent' state for 6 s after a send
   const [copied, setCopied] = useState(false) // 'Copied' flash after tapping the address
+  // Day-view tick: a 5 s countdown before it locks in, so a stray tap can be undone.
+  const [tickIn, setTickIn] = useState<number | null>(null)
+  useEffect(() => {
+    if (tickIn === null) return
+    if (tickIn <= 0) { setEventConfirmed(event.id, true); setTickIn(null); return }
+    const t = setTimeout(() => setTickIn((n) => (n === null ? null : n - 1)), 1000)
+    return () => clearTimeout(t)
+  }, [tickIn, event.id, setEventConfirmed])
+  const onTick = () => {
+    if (tickIn !== null) setTickIn(null) // cancelled in time
+    else if (event.confirmedAt) setEventConfirmed(event.id, false)
+    else setTickIn(5)
+  }
   const copyAddress = () => {
     const text = event.address || event.venue // just the street address, ready to paste into Google Maps
     void navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800) })
@@ -150,15 +163,21 @@ export function EventPanel({
           <div className="flex items-start gap-2">
             <h2 className="min-w-0 flex-1 text-[16px] leading-snug font-semibold tracking-tight">{event.title}</h2>
             {tick && (
-              <button
-                type="button"
-                onClick={() => setEventConfirmed(event.id, !event.confirmedAt)}
-                title={event.confirmedAt ? 'Confirmed · tap to undo' : 'Tap when the team has confirmed'}
-                aria-pressed={!!event.confirmedAt}
-                className={cx('mt-px inline-flex size-7 shrink-0 items-center justify-center rounded-full border transition-colors', event.confirmedAt ? 'border-[#34c759] bg-[#34c759] text-white' : 'border-[#c7c7cc] bg-white text-[#c7c7cc]')}
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-              </button>
+              <span className="flex shrink-0 items-center gap-1.5">
+                {tickIn !== null && <span className="text-[11px] font-medium text-[#8e8e93]">Undo · {tickIn}</span>}
+                <button
+                  type="button"
+                  onClick={onTick}
+                  title={tickIn !== null ? 'Tap to cancel' : event.confirmedAt ? 'Confirmed · tap to undo' : 'Tap when the team has confirmed'}
+                  aria-pressed={!!event.confirmedAt}
+                  className={cx(
+                    'mt-px inline-flex size-7 items-center justify-center rounded-full border transition-colors',
+                    event.confirmedAt ? 'border-[#34c759] bg-[#34c759] text-white' : tickIn !== null ? 'border-[#34c759] bg-[#e8f8ec] text-[#34c759]' : 'border-[#c7c7cc] bg-white text-[#c7c7cc]',
+                  )}
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                </button>
+              </span>
             )}
           </div>
           <p className="mt-1 text-[12.5px] text-ink-2">
