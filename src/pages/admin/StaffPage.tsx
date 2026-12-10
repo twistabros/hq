@@ -134,9 +134,9 @@ export function StaffPage() {
             </div>
           )}
           {/* Phone: two columns of half-width cards, men on the left and women on the right. The full table is for bigger screens. */}
-          <div className="mx-auto grid w-[94%] grid-cols-2 gap-3 md:hidden">
+          <div className="mx-auto grid w-[90%] grid-cols-2 gap-2.5 md:hidden">
             {[list.filter((s) => s.gender !== 'f'), list.filter((s) => s.gender === 'f')].map((col, k) => (
-              <div key={k} className="flex flex-col gap-3">
+              <div key={k} className="flex flex-col gap-2.5">
                 {col.map((s) => {
                   const st = stats(s)
                   return (
@@ -144,12 +144,12 @@ export function StaffPage() {
                       key={s.id}
                       type="button"
                       onClick={() => select(s.id === selectedId ? null : s.id)}
-                      className={cx('relative flex w-full flex-col items-center gap-1 rounded-2xl border border-line bg-surface px-2 pt-3 pb-2.5 text-center shadow-[0_1px_2px_rgba(0,0,0,.05)] active:bg-surface-2', s.id === selectedId && 'border-ink', !s.active && 'opacity-60')}
+                      className={cx('relative flex w-full flex-col items-center gap-0.5 rounded-2xl border border-line bg-surface px-2 pt-2.5 pb-2 text-center shadow-[0_1px_2px_rgba(0,0,0,.05)] active:bg-surface-2', s.id === selectedId && 'border-ink', !s.active && 'opacity-60')}
                     >
                       {!!waiting[s.id] && <span className="absolute top-2 right-2 rounded-full bg-brand px-1.5 text-[10px] leading-[15px] font-semibold text-white">{waiting[s.id]}</span>}
-                      <Avatar name={s.name} src={s.photoUrl} size={46} />
-                      <span className="w-full truncate text-[13px] font-semibold">{s.name}</span>
-                      <span className="text-[11px] text-muted">{[s.dob ? `${ageOf(s.dob)} yrs` : '', s.active ? `${st.shifts} shift${st.shifts === 1 ? '' : 's'}${s.trial ? ' · trial' : ''}` : 'Inactive'].filter(Boolean).join(' · ')}</span>
+                      <Avatar name={s.name} src={s.photoUrl} size={38} />
+                      <span className="mt-0.5 w-full truncate text-[12px] font-semibold">{s.name}</span>
+                      <span className="text-[10.5px] text-muted">{[s.dob ? `${ageOf(s.dob)} yrs` : '', s.active ? `${st.shifts} shift${st.shifts === 1 ? '' : 's'}${s.trial ? ' · trial' : ''}` : 'Inactive'].filter(Boolean).join(' · ')}</span>
                     </button>
                   )
                 })}
