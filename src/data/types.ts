@@ -4,8 +4,10 @@ export interface Staff {
   id: string
   name: string
   phone: string
-  /** for emailing them their staff-app link */
+  /** for emailing them their staff-app link (no longer shown in HQ) */
   email?: string
+  /** date of birth, YYYY-MM-DD · HQ shows the age next to it */
+  dob?: string | null
   /** when we last emailed them their link */
   linkEmailedAt?: string | null
   suburb: string

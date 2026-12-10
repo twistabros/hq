@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { reliabilityOf, useStore } from '../../store/useStore'
 import type { Role, Staff } from '../../data/types'
-import { TODAY, addDays, dayShort, fmtPhone, stamp, toLocal, weekDays, weekStart } from '../../lib/date'
+import { TODAY, addDays, dayShort, fmtPhone, stamp, weekDays, weekStart } from '../../lib/date'
 import { Avatar, Button, CardHeader, Field, Tag, cx, inputCls } from '../../components/ui'
 import { AddressInput } from '../../components/AddressInput'
 import { XIcon } from '../../components/icons'
@@ -28,16 +28,12 @@ export function StaffPage() {
   const deleteStaff = useStore((s) => s.deleteStaff)
   const recalcDriveTimes = useStore((s) => s.recalcDriveTimes)
   const deleteStaffMany = useStore((s) => s.deleteStaffMany)
-  const emailStaffLinks = useStore((s) => s.emailStaffLinks)
-  const emailReady = !!(useStore((s) => s.settings.email) as { key_last4?: string; from?: string } | undefined)?.key_last4
   const [showInactive, setShowInactive] = useState(false)
-  const [mail, setMail] = useState<{ busy?: boolean; msg?: string; bad?: boolean } | null>(null)
   const [editing, setEditing] = useState(false)
 
   const selectedId = params.get('id')
   const selected = staff.find((s) => s.id === selectedId) ?? null
   const select = (id: string | null) => {
-    setMail(null)
     setParams(id ? { id } : {}, { replace: true })
     setEditing(false)
   }
@@ -68,29 +64,6 @@ export function StaffPage() {
     deleteStaffMany(pickedStaff.map((x) => x.id))
     if (selectedId && picked.has(selectedId)) select(null)
     setPicked(new Set())
-  }
-  /** email each of these staff their staff-app link */
-  const emailLinks = async (who: Staff[]) => {
-    const can = who.filter((x) => x.active && /\S+@\S+\.\S+/.test(x.email ?? ''))
-    const skip = who.length - can.length
-    if (!emailReady) return setMail({ bad: true, msg: 'Email isn\'t set up yet. Add your Resend key on the Account page.' })
-    if (!can.length) return setMail({ bad: true, msg: who.length === 1 ? `Add an email address for ${who[0].name.split(' ')[0]} first (Edit).` : 'None of them has an email address yet.' })
-    const names = can.map((x) => x.name)
-    const list = names.length > 6 ? `${names.slice(0, 6).join(', ')} and ${names.length - 6} more` : names.join(', ')
-    if (!confirm(`Email ${can.length === 1 ? `${can[0].name} (${can[0].email})` : `${can.length} staff (${list})`} their staff-app link?${skip ? `\n\n${skip} without an email address (or inactive) will be skipped.` : ''}`)) return
-    setMail({ busy: true, msg: `Sending ${can.length} email${can.length === 1 ? '' : 's'}…` })
-    const r = await emailStaffLinks(can.map((x) => x.id))
-    if (r.error) return setMail({ bad: true, msg: `Couldn't send: ${r.error}` })
-    const sent = r.sent?.length ?? 0
-    const failed = r.failed ?? []
-    setMail({
-      bad: failed.length > 0,
-      msg: [
-        sent ? `✓ Emailed ${sent === 1 ? r.sent![0].name?.split(' ')[0] + ' at ' + r.sent![0].to : `${sent} staff`} their link.` : '',
-        failed.length ? `Not sent: ${failed.map((f) => `${f.name} (${f.error})`).join(', ')}.` : '',
-        skip ? `${skip} skipped, no email address.` : '',
-      ].filter(Boolean).join(' '),
-    })
   }
   const bulkInactive = () => {
     pickedStaff.forEach((x) => x.active && updateStaff(x.id, { active: false }))
@@ -154,14 +127,12 @@ export function StaffPage() {
               <button type="button" className="text-white/70 hover:text-white" onClick={() => setPicked(allPicked ? new Set() : new Set(list.map((x) => x.id)))}>{allPicked ? 'Clear' : `Select all ${list.length}`}</button>
               {!allPicked && <button type="button" className="text-white/70 hover:text-white" onClick={() => setPicked(new Set())}>Clear</button>}
               <span className="flex-1" />
-              <button type="button" onClick={() => void emailLinks(pickedStaff)} className="h-8 rounded-md border border-white/30 px-3 font-medium hover:bg-white/10">Email links</button>
               {pickedStaff.some((x) => x.active) && (
                 <button type="button" onClick={bulkInactive} className="h-8 rounded-md border border-white/30 px-3 font-medium hover:bg-white/10">Make inactive</button>
               )}
               <button type="button" onClick={bulkDelete} className="h-8 rounded-md bg-brand px-3 font-semibold hover:brightness-110">Delete {pickedStaff.length}</button>
             </div>
           )}
-          {mail && !selected && <MailNote mail={mail} onClose={() => setMail(null)} className="mb-3 min-w-[860px]" />}
           {/* Phone: one rounded card per person, tap to open. The full table is for bigger screens. */}
           <div className="flex flex-col gap-2.5 md:hidden">
             {list.map((s) => {
@@ -304,10 +275,9 @@ export function StaffPage() {
                 </div>
                 <dl className="grid grid-cols-[100px_minmax(0,1fr)] gap-x-3 gap-y-2 px-4 py-3.5 text-[13px]">
                   <dt className="text-muted">Phone</dt><dd className="font-medium tabular-nums">{fmtPhone(selected.phone) || '—'}</dd>
-                  <dt className="text-muted">Email</dt>
-                  <dd className="min-w-0 font-medium break-words">
-                    {selected.email || <button type="button" className="text-muted underline hover:text-ink" onClick={() => setEditing(true)}>Add email</button>}
-                    {selected.linkEmailedAt && <span className="block text-[11.5px] font-normal text-muted">Link emailed {stamp(toLocal(selected.linkEmailedAt) ?? selected.linkEmailedAt)}</span>}
+                  <dt className="text-muted">Born</dt>
+                  <dd className="min-w-0 font-medium">
+                    {selected.dob ? <>{fmtDob(selected.dob)} <span className="font-normal text-muted">· {ageOf(selected.dob)} yrs</span></> : <button type="button" className="text-muted underline hover:text-ink" onClick={() => setEditing(true)}>Add date of birth</button>}
                   </dd>
                   <dt className="text-muted">Home</dt><dd className="font-medium">{selected.address || selected.suburb}</dd>
                   <dt className="text-muted">Can do</dt><dd className="font-medium">{selected.roles.map((r) => roleLabel[r]).join(' · ') || '—'}</dd>
@@ -334,17 +304,7 @@ export function StaffPage() {
                     </Row>
                   )
                 })}
-                {mail && <MailNote mail={mail} onClose={() => setMail(null)} className="mx-4 mt-3" />}
                 <div className="mt-auto flex gap-2 border-t border-line-2 px-4 py-3">
-                  <button
-                    type="button"
-                    disabled={mail?.busy}
-                    onClick={() => void emailLinks([selected])}
-                    title={selected.email ? `Email their staff-app link to ${selected.email}` : 'Add an email address first'}
-                    className="inline-flex h-[30px] flex-1 items-center justify-center rounded-md border border-[#dcdcd9] px-2 text-[12.5px] font-medium whitespace-nowrap text-ink-2 hover:border-[#b8b8b4] disabled:opacity-50"
-                  >
-                    {selected.linkEmailedAt ? 'Email again' : 'Email link'}
-                  </button>
                   <a href={`sms:${selected.phone.replace(/\s/g, '')}`} className="inline-flex h-[30px] flex-1 items-center justify-center rounded-md border border-[#dcdcd9] px-2 whitespace-nowrap text-[12.5px] font-medium text-ink-2 hover:border-[#b8b8b4]">Text {selected.name.split(' ')[0]}</a>
                   <Link to={`/me/${selected.linkToken ?? ''}`} className="inline-flex h-[30px] flex-1 items-center justify-center rounded-md border border-[#dcdcd9] px-2 whitespace-nowrap text-[12.5px] font-medium text-ink-2 hover:border-[#b8b8b4]">
                     View as {selected.name.split(' ')[0]}
@@ -359,13 +319,16 @@ export function StaffPage() {
   )
 }
 
-function MailNote({ mail, onClose, className }: { mail: { busy?: boolean; msg?: string; bad?: boolean }; onClose: () => void; className?: string }) {
-  return (
-    <div className={cx('flex items-start gap-2 rounded-lg border px-3 py-2 text-[12.5px]', mail.busy ? 'border-line bg-surface-2 text-ink-2' : mail.bad ? 'border-[#f3b4b4] bg-bad-tint text-bad-ink' : 'border-[#b9e6c6] bg-ok-tint text-ok-ink', className)}>
-      <span className="min-w-0 flex-1">{mail.msg}</span>
-      {!mail.busy && <button type="button" aria-label="Dismiss" onClick={onClose} className="shrink-0 opacity-60 hover:opacity-100">×</button>}
-    </div>
-  )
+/** Age in whole years from a YYYY-MM-DD date of birth, as of today (Melbourne). */
+function ageOf(dob: string): number {
+  const [y, m, d] = dob.split('-').map(Number)
+  const [ty, tm, td] = TODAY.split('-').map(Number)
+  return ty - y - (tm < m || (tm === m && td < d) ? 1 : 0)
+}
+/** 14 Mar 1998 */
+function fmtDob(dob: string): string {
+  const [y, m, d] = dob.split('-').map(Number)
+  return `${d} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]} ${y}`
 }
 
 function Stat({ v, l, tone }: { v: React.ReactNode; l: string; tone?: 'ok' }) {
@@ -416,7 +379,7 @@ function EditForm({ s, onChange, onAddressChange }: { s: Staff; onChange: (p: Pa
     <div className="flex flex-col gap-3 px-4 py-3.5">
       <Field label="Name"><input className={inputCls} value={d.name} onChange={(e) => edit({ name: e.target.value })} onBlur={flush} /></Field>
       <Field label="Phone"><input className={inputCls} inputMode="tel" value={d.phone} onChange={(e) => edit({ phone: e.target.value })} onBlur={() => { const f = fmtPhone(d.phone); if (f !== d.phone) edit({ phone: f }); flush() }} /></Field>
-      <Field label="Email"><input type="email" className={inputCls} value={d.email ?? ''} placeholder="for emailing them their app link" onChange={(e) => edit({ email: e.target.value })} onBlur={flush} /></Field>
+      <Field label="Date of birth"><input type="date" className={inputCls} value={d.dob ?? ''} max={TODAY} onChange={(e) => edit({ dob: e.target.value || null })} onBlur={flush} />{d.dob && <span className="mt-1 block text-[12px] text-muted">{ageOf(d.dob)} years old</span>}</Field>
       <Field label="Home address">
         <AddressInput
           value={d.address ?? ''}

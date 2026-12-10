@@ -136,7 +136,7 @@ async function callEmail(body: object): Promise<EmailResult> {
 
 function mapStaff(r: Row): Staff {
   return {
-    id: r.id, name: r.name, phone: r.phone ?? '', email: r.email ?? '', linkEmailedAt: r.link_emailed_at ?? null, suburb: r.suburb ?? '', kmToWarehouse: r.km_to_warehouse ?? 0, minToWarehouse: r.min_to_warehouse ?? 0,
+    id: r.id, name: r.name, phone: r.phone ?? '', email: r.email ?? '', dob: r.dob ?? null, linkEmailedAt: r.link_emailed_at ?? null, suburb: r.suburb ?? '', kmToWarehouse: r.km_to_warehouse ?? 0, minToWarehouse: r.min_to_warehouse ?? 0,
     roles: r.roles ?? [], since: r.since ?? '', licence: r.licence ?? '', usualDays: r.usual_days ?? '', notes: r.notes ?? '', active: !!r.active,
     reliability: r.reliability ?? null, trial: !!r.trial, linkToken: r.link_token, photoUrl: r.photo_url ?? null, usualWeek: r.usual_avail ?? {},
   }
@@ -689,6 +689,7 @@ export const useStore = create<Store>()((set, get) => ({
     if ('name' in patch) r.name = patch.name
     if ('phone' in patch) r.phone = patch.phone
     if ('email' in patch) r.email = (patch.email ?? '').trim()
+    if ('dob' in patch) r.dob = patch.dob || null
     if ('suburb' in patch) r.suburb = patch.suburb
     if ('address' in patch) r.address = patch.address ?? ''
     if ('kmToWarehouse' in patch) r.km_to_warehouse = patch.kmToWarehouse
