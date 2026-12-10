@@ -42,6 +42,17 @@ export function StaffPage() {
   const list = useMemo(() => [...staff].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })), [staff])
   // multi-select for bulk delete / make inactive. Shift-click selects a range.
   const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [selecting, setSelecting] = useState(false)
+  const [asked, setAsked] = useState<number | null>(null)
+  const askPicked = () => {
+    const ids = pickedStaff.map((x) => x.id)
+    if (ids.length === 0) return
+    requestAvailability(weekStart(addDays(TODAY, 7)), ids)
+    setAsked(ids.length)
+    setPicked(new Set())
+    setSelecting(false)
+    setTimeout(() => setAsked(null), 4000)
+  }
   const [lastPick, setLastPick] = useState<string | null>(null)
   const shown = new Set(list.map((x) => x.id))
   const pickedShown = [...picked].filter((id) => shown.has(id))
@@ -104,7 +115,7 @@ export function StaffPage() {
             </span>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => requestAvailability(weekStart(addDays(TODAY, 7)), staff.filter((s) => s.active).map((s) => s.id))}>Ask everyone for next week</Button>
+            <Button onClick={() => { setSelecting((v) => !v); setPicked(new Set()); select(null) }}>{selecting ? 'Cancel' : 'Select'}</Button>
             <Button
               variant="primary"
               onClick={() => {
@@ -119,16 +130,18 @@ export function StaffPage() {
         </header>
 
         <section className="min-h-0 flex-1 overflow-auto px-4 py-4 md:px-5">
-          {pickedStaff.length > 0 && (
-            <div className="sticky top-0 z-10 mb-3 flex min-w-[860px] flex-wrap items-center gap-2 rounded-[10px] border border-ink bg-ink px-3 py-2 text-[13px] text-white">
-              <b className="font-semibold">{pickedStaff.length} selected</b>
+          {asked !== null && <p className="mb-3 rounded-[10px] bg-ok-tint px-3 py-2 text-center text-[13px] font-medium text-ok-ink">Asking {asked} {asked === 1 ? 'person' : 'people'} for next week…</p>}
+          {(pickedStaff.length > 0 || selecting) && (
+            <div className="sticky top-0 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-[10px] border border-ink bg-ink px-3 py-2 text-[13px] text-white md:min-w-[860px]">
+              <b className="font-semibold">{pickedStaff.length === 0 ? 'Tap the staff to ask' : `${pickedStaff.length} selected`}</b>
               <button type="button" className="text-white/70 hover:text-white" onClick={() => setPicked(allPicked ? new Set() : new Set(list.map((x) => x.id)))}>{allPicked ? 'Clear' : `Select all ${list.length}`}</button>
               {!allPicked && <button type="button" className="text-white/70 hover:text-white" onClick={() => setPicked(new Set())}>Clear</button>}
               <span className="flex-1" />
-              {pickedStaff.some((x) => x.active) && (
+              {pickedStaff.length > 0 && <button type="button" onClick={askPicked} className="h-8 rounded-md bg-yellow px-3 font-semibold text-ink hover:brightness-95">Ask availability</button>}
+              {pickedStaff.length > 0 && pickedStaff.some((x) => x.active) && (
                 <button type="button" onClick={bulkInactive} className="h-8 rounded-md border border-white/30 px-3 font-medium hover:bg-white/10">Make inactive</button>
               )}
-              <button type="button" onClick={bulkDelete} className="h-8 rounded-md bg-brand px-3 font-semibold hover:brightness-110">Delete {pickedStaff.length}</button>
+              {pickedStaff.length > 0 && <button type="button" onClick={bulkDelete} className="h-8 rounded-md bg-brand px-3 font-semibold hover:brightness-110">Delete {pickedStaff.length}</button>}
             </div>
           )}
           {/* Phone: two columns of half-width cards, men on the left and women on the right. The full table is for bigger screens. */}
@@ -141,9 +154,10 @@ export function StaffPage() {
                     <button
                       key={s.id}
                       type="button"
-                      onClick={() => select(s.id === selectedId ? null : s.id)}
-                      className={cx('relative flex w-full flex-col items-center gap-0.5 rounded-2xl border border-line bg-surface px-2 pt-2.5 pb-2 text-center shadow-[0_1px_2px_rgba(0,0,0,.05)] active:bg-surface-2', s.id === selectedId && 'border-ink', !s.active && 'border-transparent bg-[#e5e5ea] text-[#6e6e73] shadow-none [&_img]:grayscale')}
+                      onClick={() => (selecting ? pick(s.id, false) : select(s.id === selectedId ? null : s.id))}
+                      className={cx('relative flex w-full flex-col items-center gap-0.5 rounded-2xl border border-line bg-surface px-2 pt-2.5 pb-2 text-center shadow-[0_1px_2px_rgba(0,0,0,.05)] active:bg-surface-2', s.id === selectedId && 'border-ink', !s.active && 'border-transparent bg-[#e5e5ea] text-[#6e6e73] shadow-none [&_img]:grayscale', selecting && picked.has(s.id) && 'border-ink bg-[#fff6d6] ring-2 ring-yellow')}
                     >
+                      {selecting && <span className={cx('absolute top-2 left-2 inline-flex size-[18px] items-center justify-center rounded-full border text-[11px] leading-none font-bold', picked.has(s.id) ? 'border-ink bg-yellow text-ink' : 'border-[#c7c7cc] bg-white')}>{picked.has(s.id) ? '✓' : ''}</span>}
                       {!!waiting[s.id] && <span className="absolute top-2 right-2 rounded-full bg-brand px-1.5 text-[10px] leading-[15px] font-semibold text-white">{waiting[s.id]}</span>}
                       <Avatar name={s.name} src={s.photoUrl} size={38} />
                       <span className="mt-0.5 w-full truncate text-[12px] font-semibold">{s.name}</span>
