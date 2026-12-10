@@ -74,6 +74,11 @@ export function EventPanel({
   // Send roster waits 6 s so an accidental click can be cancelled before anything goes to staff.
   const [countdown, setCountdown] = useState<number | null>(null)
   const [justSent, setJustSent] = useState(false) // green 'sent' state for 6 s after a send
+  const [copied, setCopied] = useState(false) // 'Copied' flash after tapping the address
+  const copyAddress = () => {
+    const text = event.address || event.venue // just the street address, ready to paste into Google Maps
+    void navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800) })
+  }
   const timerRef = useRef<number | null>(null)
   const cancelSend = () => {
     if (timerRef.current != null) window.clearInterval(timerRef.current)
@@ -179,13 +184,14 @@ export function EventPanel({
       <div className={cx(!inline && 'flex-1 overflow-auto max-md:bg-surface-2 max-md:pb-4')}>
         {/* where */}
         <div className={cx('border-y border-[#111111] bg-[#111111] px-4 py-3 text-white', !inline && 'max-md:mx-3 max-md:mt-3 max-md:rounded-2xl max-md:border')}>
-          <div className="flex items-start gap-2.5">
+          <button type="button" onClick={copyAddress} title="Tap to copy the address" className="flex w-full items-start gap-2.5 text-left active:opacity-80">
             <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-white/15 text-white"><PinIcon width={15} height={15} /></span>
-            <div className="min-w-0 text-[12.5px]">
-              <p className="font-medium">{event.venue}</p>
-              <p className="text-white/75">{event.address}</p>
-            </div>
-          </div>
+            <span className="min-w-0 flex-1 text-[12.5px]">
+              <span className="block font-medium">{event.venue}</span>
+              <span className="block text-white/75">{event.address}</span>
+            </span>
+            <span className={cx('mt-1 shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors', copied ? 'bg-[#34c759] text-white' : 'bg-white/15 text-white/80')}>{copied ? 'Copied' : 'Copy'}</span>
+          </button>
         </div>
 
         {/* run sheet */}
