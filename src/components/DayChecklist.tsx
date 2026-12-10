@@ -1,6 +1,14 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState, type TextareaHTMLAttributes } from 'react'
 import { useStore } from '../store/useStore'
 import { cx } from './ui'
+
+/** A one-line box that grows to fit as you type, so long items wrap onto a second line instead of scrolling sideways. */
+function GrowingText({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  const fit = () => { const el = ref.current; if (!el) return; el.style.height = '0px'; el.style.height = `${el.scrollHeight}px` }
+  useLayoutEffect(fit)
+  return <textarea ref={ref} rows={1} {...props} onInput={(e) => { fit(); props.onInput?.(e) }} className={cx('block w-full resize-none overflow-hidden bg-transparent leading-[1.4] outline-none', className)} />
+}
 
 /**
  * Management's to-do list for one day, above event 1 on the day view. Staff never see it.
@@ -40,38 +48,38 @@ export function DayChecklist({ date }: { date: string }) {
             >
               {t.done && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
             </button>
-            <input
+            <GrowingText
               defaultValue={t.text}
               key={t.text}
               onBlur={(e) => { if (e.target.value.trim() !== t.text) renameDayTask(t.id, e.target.value) }}
-              onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
-              className={cx('min-w-0 flex-1 bg-transparent text-[13.5px] leading-[1.4] outline-none', t.done ? 'text-[#aeaeb2] line-through' : 'text-ink')}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur() } }}
+              className={cx('min-w-0 flex-1 text-[13.5px]', t.done ? 'text-[#aeaeb2] line-through' : 'text-ink')}
             />
           </li>
         ))}
         {Array.from({ length: blanks }, (_, i) => (
-          <li key={`blank-${i}`} className="flex items-center gap-3 border-b border-line-2 py-2 last:border-b-0">
-            <span className="inline-flex size-[18px] shrink-0 rounded-full border border-[#c7c7cc] bg-white" />
-            <input
+          <li key={`blank-${i}`} className="flex items-start gap-3 border-b border-line-2 py-2 last:border-b-0">
+            <span className="mt-[3px] inline-flex size-[18px] shrink-0 rounded-full border border-[#c7c7cc] bg-white" />
+            <GrowingText
               placeholder={`Checklist ${mine.length + i + 1}`}
               onBlur={(e) => { if (e.target.value.trim()) { addDayTask(date, e.target.value); e.target.value = '' } }}
-              onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
-              className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-[#c7c7cc]"
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur() } }}
+              className="min-w-0 flex-1 text-[13.5px] text-ink placeholder:text-[#c7c7cc]"
             />
           </li>
         ))}
       </ul>
       {adding ? (
-        <div className="flex items-center gap-3 py-2">
-          <span className="inline-flex size-[18px] shrink-0 rounded-full border border-[#c7c7cc] bg-white" />
-          <input
+        <div className="flex items-start gap-3 py-2">
+          <span className="mt-[3px] inline-flex size-[18px] shrink-0 rounded-full border border-[#c7c7cc] bg-white" />
+          <GrowingText
             autoFocus
             value={draft}
             placeholder={`Checklist ${mine.length + 1}`}
             onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setDraft(''); setAdding(false) } }}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit() } if (e.key === 'Escape') { setDraft(''); setAdding(false) } }}
             onBlur={() => { commit(); setAdding(false) }}
-            className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-[#c7c7cc]"
+            className="min-w-0 flex-1 text-[13.5px] text-ink placeholder:text-[#c7c7cc]"
           />
         </div>
       ) : (
