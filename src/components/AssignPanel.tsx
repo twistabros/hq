@@ -146,7 +146,7 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
             />
            </div>
           </div>
-          <div className="flex-1 overflow-auto bg-[#f2f2f7] pb-4">
+          <div className="flex-1 overflow-auto bg-surface-2 pb-4">
            <div className="mx-auto flex w-full max-w-[480px] flex-col gap-2 px-5">
             {/* Same look as the staff page: half-width cards, men on the left and women on the right. Best picks first within each column. */}
             {(['best', 'part', 'no'] as const).map((bucket) => {
