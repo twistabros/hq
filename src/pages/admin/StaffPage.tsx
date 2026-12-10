@@ -133,34 +133,28 @@ export function StaffPage() {
               <button type="button" onClick={bulkDelete} className="h-8 rounded-md bg-brand px-3 font-semibold hover:brightness-110">Delete {pickedStaff.length}</button>
             </div>
           )}
-          {/* Phone: one rounded card per person, tap to open. The full table is for bigger screens. */}
-          <div className="flex flex-col gap-2.5 md:hidden">
-            {list.map((s) => {
-              const st = stats(s)
-              const sub = [s.roles.map((r) => roleLabel[r]).join(', '), s.suburb].filter(Boolean).join(' · ')
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => select(s.id === selectedId ? null : s.id)}
-                  className={cx('flex w-full items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3.5 text-left shadow-[0_1px_2px_rgba(0,0,0,.05)] active:bg-surface-2', s.id === selectedId && 'border-ink', !s.active && 'opacity-60')}
-                >
-                  <Avatar name={s.name} src={s.photoUrl} size={48} />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5 text-[15.5px] font-semibold">
-                      <span className="truncate">{s.name}</span>
-                      {!!waiting[s.id] && <span className="shrink-0 rounded-full bg-brand px-1.5 text-[10.5px] leading-[16px] font-semibold text-white">{waiting[s.id]}</span>}
-                    </span>
-                    <span className="block truncate text-[12.5px] text-muted">{sub || (s.active ? 'No details yet' : 'Inactive')}{s.trial ? ' · trial' : ''}</span>
-                  </span>
-                  <span className="shrink-0 text-right text-[11.5px] text-muted">
-                    <b className="block text-[14px] font-semibold text-ink">{st.shifts}</b>
-                    shifts
-                  </span>
-                  <span aria-hidden className="shrink-0 text-[18px] leading-none text-faint">›</span>
-                </button>
-              )
-            })}
+          {/* Phone: two columns of half-width cards, men on the left and women on the right. The full table is for bigger screens. */}
+          <div className="grid grid-cols-2 gap-2.5 md:hidden">
+            {[list.filter((s) => s.gender !== 'f'), list.filter((s) => s.gender === 'f')].map((col, k) => (
+              <div key={k} className="flex flex-col gap-2.5">
+                {col.map((s) => {
+                  const st = stats(s)
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => select(s.id === selectedId ? null : s.id)}
+                      className={cx('relative flex w-full flex-col items-center gap-1.5 rounded-2xl border border-line bg-surface px-2 pt-3.5 pb-3 text-center shadow-[0_1px_2px_rgba(0,0,0,.05)] active:bg-surface-2', s.id === selectedId && 'border-ink', !s.active && 'opacity-60')}
+                    >
+                      {!!waiting[s.id] && <span className="absolute top-2 right-2 rounded-full bg-brand px-1.5 text-[10.5px] leading-[16px] font-semibold text-white">{waiting[s.id]}</span>}
+                      <Avatar name={s.name} src={s.photoUrl} size={52} />
+                      <span className="w-full truncate text-[14px] font-semibold">{s.name}</span>
+                      <span className="text-[11.5px] text-muted">{s.active ? `${st.shifts} shift${st.shifts === 1 ? '' : 's'}${s.trial ? ' · trial' : ''}` : 'Inactive'}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
           </div>
           <div className="hidden min-w-[860px] overflow-hidden rounded-[10px] border border-line bg-surface md:block">
             <div className={cx('grid h-9 items-center gap-3.5 bg-surface-2 pr-4 pl-1 text-[11.5px] font-semibold tracking-[.04em] text-muted uppercase', cols)}>
@@ -379,6 +373,15 @@ function EditForm({ s, onChange, onAddressChange }: { s: Staff; onChange: (p: Pa
     <div className="flex flex-col gap-3 px-4 py-3.5">
       <Field label="Name"><input className={inputCls} value={d.name} onChange={(e) => edit({ name: e.target.value })} onBlur={flush} /></Field>
       <Field label="Phone"><input className={inputCls} inputMode="tel" value={d.phone} onChange={(e) => edit({ phone: e.target.value })} onBlur={() => { const f = fmtPhone(d.phone); if (f !== d.phone) edit({ phone: f }); flush() }} /></Field>
+      <Field label="Gender">
+        <div className="flex gap-2">
+          {(['m', 'f'] as const).map((g) => (
+            <button key={g} type="button" onClick={() => { edit({ gender: d.gender === g ? null : g }); flush() }} className={cx('h-9 rounded-md border px-4 text-[13.5px] font-medium', d.gender === g ? 'border-ink bg-ink text-white' : 'border-[#dcdcd9] bg-surface hover:border-ink')}>
+              {g === 'm' ? 'Man' : 'Woman'}
+            </button>
+          ))}
+        </div>
+      </Field>
       <Field label="Date of birth"><input type="date" className={inputCls} value={d.dob ?? ''} max={TODAY} onChange={(e) => edit({ dob: e.target.value || null })} onBlur={flush} />{d.dob && <span className="mt-1 block text-[12px] text-muted">{ageOf(d.dob)} years old</span>}</Field>
       <Field label="Home address">
         <AddressInput

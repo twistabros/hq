@@ -8,6 +8,8 @@ export interface Staff {
   email?: string
   /** date of birth, YYYY-MM-DD · HQ shows the age next to it */
   dob?: string | null
+  /** m / f · the phone list puts women in the right-hand column */
+  gender?: 'm' | 'f' | null
   /** when we last emailed them their link */
   linkEmailedAt?: string | null
   suburb: string
