@@ -439,6 +439,8 @@ export function WeekBoard() {
                       const ok = sts.filter((x) => x === 'confirmed' || x === 'done').length
                       const waiting = sts.filter((x) => x === 'unconfirmed').length
                       const need = evs.length - ok - waiting
+                      // the hand tick on each card (day view only): how many of today's events management has confirmed
+                      const ticked = evs.filter((e) => e.confirmedAt).length
                       return (
                         <p className="text-[12px] font-normal tracking-normal normal-case text-ink-2">
                           {evs.length === 0 ? (
@@ -446,6 +448,12 @@ export function WeekBoard() {
                           ) : (
                             <>
                               <b className="font-semibold">{evs.length} {evs.length === 1 ? 'event' : 'events'}</b>
+                              {span === 1 && (
+                                <> · <span className={cx('inline-flex items-center gap-1 font-semibold', ticked === evs.length ? 'text-[#1f7a3e]' : 'text-ink')}>
+                                  <span className={cx('inline-flex size-[14px] items-center justify-center rounded-full border', ticked > 0 ? 'border-[#34c759] bg-[#34c759] text-white' : 'border-[#c7c7cc] text-[#c7c7cc]')}><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
+                                  {ticked}
+                                </span> confirmed</>
+                              )}
                               {ok > 0 && <> · <span className="font-semibold text-ok-ink">{ok}</span> rostered</>}
                               {waiting > 0 && <> · <span className="font-semibold text-warn-ink">{waiting}</span> awaiting reply</>}
                               {need > 0 && <> · <span className="font-semibold">{need}</span> {need === 1 ? 'needs' : 'need'} staff</>}
