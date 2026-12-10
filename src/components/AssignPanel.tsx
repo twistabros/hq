@@ -160,11 +160,13 @@ export function AssignPanel({ event, onClose, initialTab = 'staff', trailerSlot 
               if (!rows.length) return null
               return (
                 <div key={bucket}>
-                  <p className="flex justify-between px-1 pt-3 pb-1.5 text-[11px] font-semibold tracking-[.05em] text-muted uppercase">
-                    <span>{bucket === 'best' ? 'Best picks' : bucket === 'far' ? 'Available, further away' : bucket === 'part' ? 'Free for part of it' : 'Said unavailable or already on · still assignable'}</span>
-                    {bucket === 'best' && <span className="font-normal tracking-normal normal-case">available · free · nearest</span>}
-                    {bucket === 'part' && <span className="font-normal tracking-normal normal-case">{fmtTime(event.runSheet.leave ?? event.start)} – {fmtTime(event.end)}</span>}
-                  </p>
+                  {/* the first group has no heading; the others say why they're lower down */}
+                  {bucket === 'best' ? <span className="block pt-3" /> : (
+                    <p className="flex justify-between px-1 pt-3 pb-1.5 text-[11px] font-semibold tracking-[.05em] text-muted uppercase">
+                      <span>{bucket === 'far' ? 'Available, further away' : bucket === 'part' ? 'Free for part of it' : 'Said unavailable or already on · still assignable'}</span>
+                      {bucket === 'part' && <span className="font-normal tracking-normal normal-case">{fmtTime(event.runSheet.leave ?? event.start)} – {fmtTime(event.end)}</span>}
+                    </p>
+                  )}
                   <div className="grid grid-cols-2 gap-2.5">
                     {[rows.filter((r) => r.s.gender !== 'f'), rows.filter((r) => r.s.gender === 'f')].map((col, k) => (
                       <div key={k} className="flex flex-col gap-2.5">
