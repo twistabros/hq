@@ -3,6 +3,7 @@ import { supabase, SITE } from '../lib/supabase'
 import { covers } from '../lib/avail'
 import type {
   AvailabilityWeek,
+  DayTask,
   Avail,
   Car,
   CrewStatus,
@@ -32,6 +33,7 @@ export interface State {
   availability: AvailabilityWeek[]
   messages: Message[]
   maintenanceLog: MaintenanceLog[]
+  dayTasks: DayTask[]
   settings: Record<string, any>
   syncing: boolean
   status: 'idle' | 'loading' | 'ready' | 'error'
@@ -89,6 +91,10 @@ interface Actions {
 
   logMaintenance: (entry: Omit<MaintenanceLog, 'id' | 'at'> & { at?: string }) => void
   markEquipmentReturned: (id: string) => void
+  addDayTask: (date: string, text: string) => void
+  toggleDayTask: (id: string) => void
+  renameDayTask: (id: string, text: string) => void
+  removeDayTask: (id: string) => void
   /** Day-view tick: the team confirmed by phone/in person. */
   setEventConfirmed: (eventId: string, on: boolean) => void
   updateStaff: (id: string, patch: Partial<Staff>) => void
@@ -213,6 +219,9 @@ function mapAvailability(reqs: Row[], rows: Row[]): AvailabilityWeek[] {
 function mapMessage(r: Row): Message {
   return { id: r.id, at: toLocal(r.at) as string, to: r.to_all ? 'all' : r.to_staff ?? '', kind: r.kind, text: r.body, eventId: r.event_id ?? undefined }
 }
+function mapDayTask(r: Row): DayTask {
+  return { id: r.id, date: r.date, text: r.text, done: !!r.done, position: r.position ?? 0 }
+}
 function mapLog(r: Row): MaintenanceLog {
   return { id: r.id, at: d10(r.at), what: r.what, target: r.target, by: r.by ?? '', cost: r.cost != null ? Number(r.cost) : undefined, note: r.note ?? undefined }
 }
@@ -258,12 +267,12 @@ const localId = (p: string) => `${p}_${Date.now().toString(36)}${(seq++).toStrin
 /* ---------- the store ---------- */
 
 export const useStore = create<Store>()((set, get) => ({
-  staff: [], trailers: [], cars: [], equipment: [], events: [], availability: [], messages: [], maintenanceLog: [], settings: {}, syncing: false,
+  staff: [], trailers: [], cars: [], equipment: [], events: [], availability: [], messages: [], maintenanceLog: [], dayTasks: [], settings: {}, syncing: false,
   status: 'idle', error: null, lastSync: null,
 
   load: async () => {
     if (get().status === 'idle') set({ status: 'loading' })
-    const [st, tr, ca, eq, ev, cr, ar, av, ms, ml, se] = await Promise.all([
+    const [st, tr, ca, eq, ev, cr, ar, av, ms, ml, se, dt] = await Promise.all([
       db.from('staff').select('*').order('name'),
       db.from('trailers').select('*').order('sort'),
       db.from('cars').select('*').order('sort'),
@@ -275,8 +284,9 @@ export const useStore = create<Store>()((set, get) => ({
       db.from('messages').select('*').order('at'),
       db.from('maintenance_log').select('*').order('at', { ascending: false }),
       db.from('settings').select('*'),
+      db.from('day_checklist').select('*').order('position').order('created_at'),
     ])
-    const err = [st, tr, ca, eq, ev, cr, ar, av, ms, ml, se].find((x) => x.error)?.error
+    const err = [st, tr, ca, eq, ev, cr, ar, av, ms, ml, se, dt].find((x) => x.error)?.error
     if (err) {
       set({ status: 'error', error: err.message })
       return
@@ -291,6 +301,7 @@ export const useStore = create<Store>()((set, get) => ({
       availability: mapAvailability(ar.data ?? [], av.data ?? []),
       messages: (ms.data ?? []).map(mapMessage),
       maintenanceLog: (ml.data ?? []).map(mapLog),
+      dayTasks: (dt.data ?? []).map(mapDayTask),
       settings: Object.fromEntries((se.data ?? []).map((r: Row) => [r.key, r.value])),
       status: 'ready', error: null, lastSync: localNow(),
     })
@@ -682,6 +693,34 @@ export const useStore = create<Store>()((set, get) => ({
     const at = on ? localNow() : null
     set((s) => ({ events: s.events.map((e) => (e.id === eventId ? { ...e, confirmedAt: at } : e)) }))
     void db.from('events').update({ confirmed_at: on ? nowIso() : null }).eq('id', eventId).then(fail('confirm event'))
+  },
+
+  addDayTask: (date, text) => {
+    const t = text.trim()
+    if (!t) return
+    const id = localId('dt')
+    const position = get().dayTasks.filter((x) => x.date === date).length
+    set((s) => ({ dayTasks: [...s.dayTasks, { id, date, text: t, done: false, position }] }))
+    void db.from('day_checklist').insert({ date, text: t, position }).select('id').single().then((r) => {
+      fail('checklist')(r)
+      if (r.data) set((s) => ({ dayTasks: s.dayTasks.map((x) => (x.id === id ? { ...x, id: r.data.id } : x)) }))
+    })
+  },
+  toggleDayTask: (id) => {
+    const t = get().dayTasks.find((x) => x.id === id)
+    if (!t) return
+    set((s) => ({ dayTasks: s.dayTasks.map((x) => (x.id === id ? { ...x, done: !x.done } : x)) }))
+    void db.from('day_checklist').update({ done: !t.done }).eq('id', id).then(fail('checklist'))
+  },
+  renameDayTask: (id, text) => {
+    const t = text.trim()
+    if (!t) return get().removeDayTask(id)
+    set((s) => ({ dayTasks: s.dayTasks.map((x) => (x.id === id ? { ...x, text: t } : x)) }))
+    void db.from('day_checklist').update({ text: t }).eq('id', id).then(fail('checklist'))
+  },
+  removeDayTask: (id) => {
+    set((s) => ({ dayTasks: s.dayTasks.filter((x) => x.id !== id) }))
+    void db.from('day_checklist').delete().eq('id', id).then(fail('checklist'))
   },
 
   markEquipmentReturned: (id) => {

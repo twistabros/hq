@@ -177,6 +177,15 @@ export interface Message {
   eventId?: string
 }
 
+/** One line of the management to-do list for a day (day view only). */
+export interface DayTask {
+  id: string
+  date: string
+  text: string
+  done: boolean
+  position: number
+}
+
 export interface MaintenanceLog {
   id: string
   at: string

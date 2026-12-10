@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight } from '../../components/icons'
 import { EventPanel, statusMeta } from '../../components/EventPanel'
 import { AssignPanel } from '../../components/AssignPanel'
 import { EventForm } from '../../components/EventForm'
+import { DayChecklist } from '../../components/DayChecklist'
 import type { Event } from '../../data/types'
 
 /** Dandenong Market sells at one fixed price every trading day. */
@@ -462,6 +463,7 @@ export function WeekBoard() {
                 const weekend = parse(d).getDay() === 0 || parse(d).getDay() === 6
                 return (
                   <div key={d} className={cx('@container flex min-w-0 flex-col border-l border-line-2 first:border-l-0', view === 'days' && span === 1 ? 'w-full gap-7 pt-7 pb-6' : 'gap-2 p-2', weekend && !(view === 'days' && span === 1) && 'bg-[#fcfcfa]')}>
+                    {view === 'days' && span === 1 && <DayChecklist date={d} />}
                     {byDay[d].length === 0 && <p className="mt-6 text-center text-[11.5px] text-faint">No events</p>}
                     {view === 'days' && span === 1
                       ? /* Day view: every event written out in full, one after another. Nothing to tap into. */
