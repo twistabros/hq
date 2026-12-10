@@ -78,7 +78,7 @@ export function DayChecklist({ date }: { date: string }) {
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit() } if (e.key === 'Escape') setDraft('') }}
             onBlur={commit}
-            className="min-w-0 flex-1 text-[13.5px] text-ink placeholder:text-[#8e8e93]"
+            className="min-w-0 flex-1 text-[13.5px] text-ink placeholder:font-semibold placeholder:text-[#8e8e93]"
           />
         </div>
       )}
