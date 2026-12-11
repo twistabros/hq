@@ -216,7 +216,6 @@ const SUNSET = [20 * 60 + 45, 20 * 60 + 20, 19 * 60 + 45, 17 * 60 + 55, 17 * 60 
 const needsLights = (date: string, end: string) => toMin(end) >= SUNSET[Number(date.slice(5, 7)) - 1] - 30
 
 /** Small trailers can go behind any towing car; the rest need a large tow. */
-const towNeed = (name: string): 'small' | 'large' => (/small/i.test(name) ? 'small' : 'large')
 
 /* ---------- push channel ---------- */
 
@@ -326,8 +325,6 @@ Deno.serve(async (req) => {
 
     const { data: trailerRows } = await db.from('trailers').select('id, name, other_brand, status, sort').order('sort')
     const trailers = (trailerRows ?? []) as { id: string; name: string; other_brand: boolean; status: string }[]
-    const { data: carRows } = await db.from('cars').select('id, name, tows').order('sort')
-    const cars = (carRows ?? []) as { id: string; name: string; tows: 'large' | 'small' | 'none' }[]
     const { data: lightRows } = await db.from('equipment').select('id, name').eq('kind', 'lights').order('name')
     const lightsKit = (lightRows ?? []) as { id: string; name: string }[]
     const { data: existing } = await db.from('events').select('id, gcal_id, title, date, start_time, end_time, venue, address, km, mins, cancelled, removed_at, trailer_id, trailer_custom, car_id, car_custom, crowd, arrival, leave_time, lights, priority_notes, management_notes, needed_crew, auto_plan').not('gcal_id', 'is', null)
@@ -378,12 +375,8 @@ Deno.serve(async (req) => {
       }
       if (trailerId) d.trailers.add(trailerId)
       const tr = trailers.find((t) => t.id === trailerId)
-      // car: a free car that can tow it (other brands bring their own)
-      if (tr && !tr.other_brand && mayAssign && !cur?.car_id && !cur?.car_custom && !done.car) {
-        const need = towNeed(tr.name)
-        const car = cars.find((c) => !d.cars.has(c.id) && (c.tows === 'large' || (need === 'small' && c.tows === 'small')))
-        if (car) { out.car_id = car.id; done.car = `tows ${need}, free that day`; d.cars.add(car.id) }
-      } else if (cur?.car_id) d.cars.add(cur.car_id)
+      // car: never picked automatically. Management chooses the car on the roster; the sync only notes what's booked that day.
+      if (cur?.car_id) d.cars.add(cur.car_id)
       // lights: needed if it runs past about sunset
       const end = String(row.end_time ?? cur?.end_time ?? '').slice(0, 5)
       if (!done.lights && !has('lights') && end && !allDay) {
