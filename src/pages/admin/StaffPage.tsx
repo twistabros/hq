@@ -38,7 +38,9 @@ export function StaffPage() {
   }
 
   const next7 = weekDays(weekStart(addDays(TODAY, 7)))
-  const monthStart = TODAY.slice(0, 8) + '01'
+  // the shift count is this week's: Monday to Sunday, upcoming days included
+  const wk0 = weekStart(TODAY)
+  const wk1 = addDays(wk0, 6)
   const list = useMemo(() => [...staff].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })), [staff])
   // multi-select for bulk delete / make inactive. Shift-click selects a range.
   const [picked, setPicked] = useState<Set<string>>(new Set())
@@ -81,15 +83,15 @@ export function StaffPage() {
   }
 
   const stats = (s: Staff) => {
-    const month = events.filter((e) => e.date >= monthStart && e.date <= TODAY && e.runSheet.team.includes(s.id))
-    // Hours actually worked this month: from each clock-on to its clock-off in the staff app. A shift still on the clock isn't counted yet.
-    const hours = month.reduce((n, e) => {
+    const week = events.filter((e) => e.date >= wk0 && e.date <= wk1 && e.runSheet.team.includes(s.id))
+    // Hours actually worked this week: from each clock-on to its clock-off in the staff app. A shift still on the clock isn't counted yet.
+    const hours = week.reduce((n, e) => {
       const c = e.clock?.[s.id]
       if (!c?.on || !c.off) return n
       const ms = new Date(c.off).getTime() - new Date(c.on).getTime()
       return ms > 0 ? n + ms / 3_600_000 : n
     }, 0)
-    return { shifts: month.length, hours: Math.round(hours * 10) / 10, reliability: reliabilityOf(s.id, events, TODAY) ?? s.reliability }
+    return { shifts: week.length, hours: Math.round(hours * 10) / 10, reliability: reliabilityOf(s.id, events, TODAY) ?? s.reliability }
   }
 
   const cell = (sid: string, d: string) => {
@@ -272,7 +274,7 @@ export function StaffPage() {
                     const st = stats(selected)
                     return (
                       <>
-                        <Stat v={st.shifts} l="shifts this month" />
+                        <Stat v={st.shifts} l="shifts this week" />
                         <Stat v={`${st.hours} h`} l="hours clocked" />
                         <Stat v={st.reliability == null ? '—' : `${st.reliability}%`} l="reliability" tone={st.reliability != null && st.reliability >= 95 ? 'ok' : undefined} />
                       </>
