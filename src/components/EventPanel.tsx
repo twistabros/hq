@@ -396,7 +396,7 @@ export function EventPanel({
                   <DraftInput
                     type="text"
                     value={event.runSheet.generatorId ?? ''}
-                    placeholder={genNeeded ? 'Which one?' : 'Not needed'}
+                    placeholder={genNeeded ? '' : 'Not needed'}
                     onCommit={(v) => setRunSheet(event.id, { generatorId: v === '' ? null : v })}
                     className={cx(inputCls, 'w-[88px] min-w-0', event.runSheet.generatorId && NO_GENERATOR.test(event.runSheet.generatorId) && 'text-muted')}
                   />
