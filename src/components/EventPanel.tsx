@@ -669,6 +669,8 @@ const CHIP_CSS: React.CSSProperties = { touchAction: COARSE ? 'none' : undefined
 function TeamSlots({ event, staff, onRemove, onReorder, onSend, onFill }: { event: Event; staff: Staff[]; onRemove: (id: string) => void; onReorder: (order: string[]) => void; onSend: (id: string) => void; onFill: () => void }) {
   const [dragging, setDragging] = useState<string | null>(null)
   const [over, setOver] = useState<number | null>(null)
+  // touch drag: where the finger started and how far it has moved, so the chip can follow it
+  const [drag, setDrag] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null)
   const team = event.runSheet.team
   // No empty circles: the row is just the people on the event, then one + button. Add as many as you like.
 
@@ -690,7 +692,7 @@ function TeamSlots({ event, staff, onRemove, onReorder, onSend, onFill }: { even
       window.setTimeout(() => setBubble((bb) => (bb?.id === id && bb.sent ? null : bb)), 1800)
     }, 1000)
   }
-  useEffect(() => { closeBubble(); setDragging(null); setOver(null) }, [event.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { closeBubble(); setDragging(null); setOver(null); setDrag(null) }, [event.id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => stopTick, [])
   // a tap anywhere else closes an open bubble (not while it's counting down: that needs an explicit Cancel)
   useEffect(() => {
@@ -731,7 +733,7 @@ function TeamSlots({ event, staff, onRemove, onReorder, onSend, onFill }: { even
             onDragOver={(e) => { e.preventDefault(); setOver(i) }}
             onDragLeave={() => setOver((o) => (o === i ? null : o))}
             onDrop={(e) => { e.preventDefault(); const d = e.dataTransfer.getData('text/staff') || dragging; if (d) moveTo(d, i); setDragging(null); setOver(null) }}
-            className={cx('relative flex min-w-0 max-w-max flex-[1_1_0] items-center rounded-md transition-shadow', isOver && 'ring-2 ring-ink ring-offset-1')}
+            className={cx('relative flex min-w-0 max-w-max flex-[1_1_0] items-center rounded-md transition-shadow', isOver && 'ring-2 ring-ink ring-offset-1', dragging === id && drag && 'z-20 pointer-events-none')}
           >
             <TeamChip
               id={id}
@@ -741,12 +743,13 @@ function TeamSlots({ event, staff, onRemove, onReorder, onSend, onFill }: { even
               status={cs}
               open={!!bb}
               counting={bb?.left != null}
-              dimmed={dragging === id}
+              dimmed={dragging === id && !drag}
+              lifted={dragging === id && drag ? { dx: drag.dx, dy: drag.dy } : null}
               onTap={() => { if (bubble?.left != null) return; setBubble(bb ? null : { id, left: null }) }}
               onRemove={() => onRemove(id)}
-              onDragStart={() => { setBubble(null); setDragging(id) }}
-              onDragMove={(x, y) => setOver(slotAt(x, y))}
-              onDragEnd={(x, y) => { const at = slotAt(x, y); if (at != null) moveTo(id, at); setDragging(null); setOver(null) }}
+              onDragStart={(x, y) => { setBubble(null); setDragging(id); setDrag({ x, y, dx: 0, dy: 0 }) }}
+              onDragMove={(x, y) => { setDrag((d) => (d ? { ...d, dx: x - d.x, dy: y - d.y } : d)); setOver(slotAt(x, y)) }}
+              onDragEnd={(x, y) => { const at = slotAt(x, y); if (at != null) moveTo(id, at); setDragging(null); setOver(null); setDrag(null) }}
               onNativeDragStart={(e) => { setBubble(null); e.dataTransfer.setData('text/staff', id); e.dataTransfer.effectAllowed = 'move'; setDragging(id) }}
               onNativeDragEnd={() => { setDragging(null); setOver(null) }}
               onKey={(e) => {
@@ -803,29 +806,41 @@ function TeamSlots({ event, staff, onRemove, onReorder, onSend, onFill }: { even
 }
 
 /** One name on the team row. Tap opens its bubble; a finger that moves drags it; the mouse drags natively. */
-function TeamChip({ id, index, name, photo, status, open, counting, dimmed, onTap, onRemove, onDragStart, onDragMove, onDragEnd, onNativeDragStart, onNativeDragEnd, onKey }: {
+function TeamChip({ id, index, name, photo, status, open, counting, dimmed, lifted, onTap, onRemove, onDragStart, onDragMove, onDragEnd, onNativeDragStart, onNativeDragEnd, onKey }: {
   id: string; index: number; name: string; photo?: string | null; status: CrewStatus; open: boolean; counting: boolean; dimmed: boolean
+  /** while a finger drags the chip: how far it has moved from where the hold started */
+  lifted: { dx: number; dy: number } | null
   onTap: () => void; onRemove: () => void
-  onDragStart: () => void; onDragMove: (x: number, y: number) => void; onDragEnd: (x: number, y: number) => void
+  onDragStart: (x: number, y: number) => void; onDragMove: (x: number, y: number) => void; onDragEnd: (x: number, y: number) => void
   onNativeDragStart: (e: React.DragEvent) => void; onNativeDragEnd: () => void
   onKey: (e: React.KeyboardEvent) => void
 }) {
-  // touch drag: after 14 px of movement the chip follows the finger; a touch that doesn't move is a tap (click)
-  const touch = useRef<{ x: number; y: number; drag: boolean } | null>(null)
+  // touch drag: hold the chip for a moment (or slide it 14 px) and it lifts and follows the finger; let go over
+  // another name or the + to drop it there. A short tap that doesn't move is a tap (click).
+  const touch = useRef<{ x: number; y: number; drag: boolean; timer: number | null; moved: boolean } | null>(null)
+  const start = (x: number, y: number) => { const t = touch.current; if (!t || t.drag) return; t.drag = true; t.moved = true; onDragStart(x, y); onDragMove(x, y) }
+  const clearHold = () => { const t = touch.current; if (t?.timer != null) { window.clearTimeout(t.timer); t.timer = null } }
   const touchHandlers = COARSE
     ? {
-        onTouchStart: (e: React.TouchEvent) => { if (e.touches.length === 1 && !(e.target as HTMLElement).closest('button')) touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, drag: false } },
+        onTouchStart: (e: React.TouchEvent) => {
+          if (e.touches.length !== 1 || (e.target as HTMLElement).closest('button')) return
+          const p = e.touches[0]
+          touch.current = { x: p.clientX, y: p.clientY, drag: false, moved: false, timer: window.setTimeout(() => start(p.clientX, p.clientY), 260) }
+        },
         onTouchMove: (e: React.TouchEvent) => {
           const t = touch.current; const p = e.touches[0]
           if (!t || !p) return
-          if (!t.drag) { if (Math.hypot(p.clientX - t.x, p.clientY - t.y) <= 14) return; t.drag = true; onDragStart() }
+          if (!t.drag) { if (Math.hypot(p.clientX - t.x, p.clientY - t.y) <= 14) return; clearHold(); start(p.clientX, p.clientY) }
           onDragMove(p.clientX, p.clientY)
         },
-        onTouchEnd: (e: React.TouchEvent) => { const t = touch.current; touch.current = null; if (t?.drag) { const p = e.changedTouches[0]; onDragEnd(p?.clientX ?? 0, p?.clientY ?? 0) } },
-        onTouchCancel: () => { if (touch.current?.drag) onDragEnd(-1, -1); touch.current = null },
+        onTouchEnd: (e: React.TouchEvent) => { clearHold(); const t = touch.current; touch.current = null; if (t?.drag) { const p = e.changedTouches[0]; onDragEnd(p?.clientX ?? 0, p?.clientY ?? 0) } },
+        onTouchCancel: () => { clearHold(); if (touch.current?.drag) onDragEnd(-1, -1); touch.current = null },
         onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
       }
     : {}
+  // after a hold-and-drag, iOS can still fire a click: swallow it so the bubble doesn't pop open
+  const justDragged = useRef(false)
+  useEffect(() => { if (lifted) justDragged.current = true }, [lifted])
   return (
     <span
       data-chip={id}
@@ -833,15 +848,16 @@ function TeamChip({ id, index, name, photo, status, open, counting, dimmed, onTa
       onDragStart={(e) => onNativeDragStart(e)}
       onDragEnd={onNativeDragEnd}
       {...touchHandlers}
-      onClick={(e) => { if (!(e.target as HTMLElement).closest('button')) onTap() }}
+      onClick={(e) => { if (justDragged.current) { justDragged.current = false; return } if (!(e.target as HTMLElement).closest('button')) onTap() }}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap() } else onKey(e) }}
       tabIndex={0}
       role="button"
       aria-expanded={open}
       title={`${name} · ${crewMeta[status].label.toLowerCase()} · tap to send their roster · drag to move`}
-      style={CHIP_CSS}
+      style={lifted ? { ...CHIP_CSS, transform: `translate(${lifted.dx}px, ${lifted.dy}px) scale(1.06)`, transition: 'none' } : CHIP_CSS}
       className={cx(
         'relative flex min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-md border py-[3px] pr-1 pl-[3px] text-[13px] font-medium transition-[transform,background-color,box-shadow] select-none [-webkit-touch-callout:none] [-webkit-user-drag:none] [-webkit-user-select:none]',
+        lifted && 'z-20 shadow-[0_8px_20px_rgba(0,0,0,.18)] bg-surface',
         status === 'confirmed' ? 'border-[#9fd9b3] bg-ok-tint text-ok-ink' : status === 'sent' ? 'border-[#f0d27a] bg-warn-tint text-warn-ink' : status === 'declined' ? 'border-[#f0b3b3] bg-bad-tint text-bad-ink' : 'border-[#dcdcd9] bg-surface',
         dimmed && 'opacity-40',
         open && !counting && 'ring-2 ring-ink/40',
