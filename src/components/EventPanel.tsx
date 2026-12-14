@@ -124,7 +124,6 @@ export function EventPanel({
   const carName = carLabel(cars, event.runSheet.carId)
   const gen = findGenerator(equipment, event.runSheet.generatorId)
   const genNeeded = generatorNeeded(event, trailers)
-  const genUnits = equipment.filter((q) => q.kind === 'generator').map((q) => q.name)
   const tClash = trailerClashes(events, event.date)
   const cClash = carClashes(events, event.date)
   const unsent = event.runSheet.team.filter((id) => event.crewStatus[id] === 'unsent')
@@ -396,17 +395,12 @@ export function EventPanel({
                 ) : (
                   <DraftInput
                     type="text"
-                    list={`gen-options-${event.id}`}
                     value={event.runSheet.generatorId ?? ''}
                     placeholder={genNeeded ? 'Which one?' : 'Not needed'}
                     onCommit={(v) => setRunSheet(event.id, { generatorId: v === '' ? null : v })}
                     className={cx(inputCls, 'w-[88px] min-w-0', event.runSheet.generatorId && NO_GENERATOR.test(event.runSheet.generatorId) && 'text-muted')}
                   />
                 )}
-                <datalist id={`gen-options-${event.id}`}>
-                  {genUnits.map((n) => <option key={n} value={n} />)}
-                  <option value="Venue power" />
-                </datalist>
               </label>
               {/* the filled count shares the line, bottom-right */}
               <span className="ml-auto self-end pb-1.5 text-[11px] leading-none font-medium text-muted">{filled} of 7 filled</span>
