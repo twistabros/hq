@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { reliabilityOf, useStore } from '../../store/useStore'
-import type { Role, Staff } from '../../data/types'
-import { TODAY, addDays, dayShort, fmtPhone, stamp, weekDays, weekStart } from '../../lib/date'
+import type { Event, Role, Staff } from '../../data/types'
+import { TODAY, addDays, dayShort, fmtPhone, stamp, weekDays, weekLabel, weekStart } from '../../lib/date'
 import { Avatar, Button, CardHeader, Field, Tag, cx, inputCls } from '../../components/ui'
 import { AddressInput } from '../../components/AddressInput'
 import { XIcon } from '../../components/icons'
@@ -303,15 +303,8 @@ export function StaffPage() {
                   </Row>
                 ))}
                 {events.filter((e) => e.date >= TODAY && e.runSheet.team.includes(selected.id)).length === 0 && <p className="px-4 py-2.5 text-xs text-muted">Nothing rostered.</p>}
-                <CardHeader className="border-t">Recent</CardHeader>
-                {events.filter((e) => e.date < TODAY && e.runSheet.team.includes(selected.id)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map((e) => {
-                  const r = e.reports[selected.id]
-                  return (
-                    <Row key={e.id} t={dayShort(e.date)}>
-                      {e.title} · <span className={r ? 'text-[#1f7a3e]' : 'text-[#8a5a00]'}>{r ? `report ${stamp(r.submittedAt)}` : 'report missing'}</span>
-                    </Row>
-                  )
-                })}
+                <CardHeader className="border-t">Shifts by week</CardHeader>
+                <WeekHistory staffId={selected.id} />
                 <div className="mt-auto flex gap-2 border-t border-line-2 px-4 py-3">
                   <a href={`sms:${selected.phone.replace(/\s/g, '')}`} className="inline-flex h-[30px] flex-1 items-center justify-center rounded-md border border-[#dcdcd9] px-2 whitespace-nowrap text-[12.5px] font-medium text-ink-2 hover:border-[#b8b8b4]">Text {selected.name.split(' ')[0]}</a>
                   <Link to={`/me/${selected.linkToken ?? ''}`} className="inline-flex h-[30px] flex-1 items-center justify-center rounded-md border border-[#dcdcd9] px-2 whitespace-nowrap text-[12.5px] font-medium text-ink-2 hover:border-[#b8b8b4]">
@@ -344,6 +337,62 @@ function Stat({ v, l, tone }: { v: React.ReactNode; l: string; tone?: 'ok' }) {
     <div className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg border border-line bg-surface-2 px-3 py-2.5">
       <b className={cx('text-[18px] font-semibold', tone === 'ok' && 'text-[#1f7a3e]')}>{v}</b>
       <span className="text-[11px] text-muted">{l}</span>
+    </div>
+  )
+}
+
+/**
+ * Every week the person has worked, newest first: "Mon 8 – Sun 14 Dec · 3 shifts". Tap a week to see the dates and
+ * events in it. Weeks with nothing on them are skipped. The current week sits at the top, upcoming days included.
+ */
+function WeekHistory({ staffId }: { staffId: string }) {
+  const events = useStore((s) => s.events)
+  const [open, setOpen] = useState<string | null>(null)
+  const [all, setAll] = useState(false)
+  const weeks = useMemo(() => {
+    const by = new Map<string, Event[]>()
+    for (const e of events) if (e.runSheet.team.includes(staffId)) { const w = weekStart(e.date); by.set(w, [...(by.get(w) ?? []), e]) }
+    return [...by.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([w, evs]) => ({ w, evs: evs.sort((a, b) => a.date.localeCompare(b.date)) }))
+  }, [events, staffId])
+  const shown = all ? weeks : weeks.slice(0, 8)
+  if (weeks.length === 0) return <p className="px-4 py-2.5 text-xs text-muted">No shifts yet.</p>
+  return (
+    <div>
+      {shown.map(({ w, evs }) => {
+        const thisWeek = w === weekStart(TODAY)
+        const isOpen = open === w
+        return (
+          <div key={w} className="border-t border-line-2 first:border-t-0">
+            <button type="button" onClick={() => setOpen(isOpen ? null : w)} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-[12.5px] active:bg-surface-2">
+              <span className="min-w-0 flex-1 truncate font-medium">
+                Mon {weekLabel(w).replace(' – ', ' – Sun ')}
+                {thisWeek && <span className="ml-1.5 rounded-full bg-yellow px-1.5 text-[10px] font-semibold text-ink">this week</span>}
+              </span>
+              <span className="shrink-0 text-muted">{evs.length} shift{evs.length === 1 ? '' : 's'}</span>
+              <span className={cx('shrink-0 text-[10px] text-muted transition-transform', isOpen && 'rotate-90')}>›</span>
+            </button>
+            {isOpen && (
+              <div className="bg-surface-2 pb-1">
+                {evs.map((e) => {
+                  const r = e.reports[staffId]
+                  const past = e.date < TODAY
+                  return (
+                    <Row key={e.id} t={dayShort(e.date)}>
+                      <Link to={`/events/${e.id}`} className="hover:text-brand">{e.title}</Link>
+                      {past
+                        ? <> · <span className={r ? 'text-[#1f7a3e]' : 'text-[#8a5a00]'}>{r ? `report ${stamp(r.submittedAt)}` : 'report missing'}</span></>
+                        : <> · leave {e.runSheet.leave ?? '—'}<span className={cx('ml-1.5', e.crewStatus[staffId] === 'confirmed' ? 'text-[#1f7a3e]' : 'text-[#8a5a00]')}>{e.crewStatus[staffId] === 'confirmed' ? '✓' : e.crewStatus[staffId]}</span></>}
+                    </Row>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        )
+      })}
+      {weeks.length > shown.length && (
+        <button type="button" onClick={() => setAll(true)} className="w-full border-t border-line-2 px-4 py-2 text-left text-[12px] text-muted hover:text-ink">Show all {weeks.length} weeks</button>
+      )}
     </div>
   )
 }
